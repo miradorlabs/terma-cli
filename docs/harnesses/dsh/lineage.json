@@ -3,8 +3,8 @@
   "harness": "dsh",
   "window": {
     "oldest": "0.2.0-rc.2",
-    "newest": "0.3.0-rc.5",
-    "builds": 10
+    "newest": "0.4.0-rc.1",
+    "builds": 11
   },
   "items": {
     "cli.commands.dsh headless": {
@@ -314,6 +314,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.DSH_TELEMETRY_MODE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.DSH_USER_AGENT_SUFFIX": {
       "kind": "env_var",
@@ -738,8 +749,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -749,8 +760,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -1101,6 +1112,50 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-auxiliary-model": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-auxiliary-model.candidates": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-auxiliary-model.model": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-auxiliary-model.reasoningEffort": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -1563,6 +1618,28 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-exec-host": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-exec-host.workspaces": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -3153,6 +3230,61 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-exec-host-policy": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-policy.localAlias": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-policy.parameter": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-policy.separator": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-policy.style": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-exec-host-ssh": {
       "kind": "setting",
       "ranges": [
@@ -3279,6 +3411,17 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.connectTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -4005,8 +4148,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -4874,8 +5017,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -4885,8 +5028,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -4901,6 +5044,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-experimental-translator.llmMaxOutputTokens": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-translator.llmTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-experimental-translator.maxResponseBytes": {
       "kind": "setting",
@@ -4990,6 +5155,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-experimental-worktree.maxBaseBranches": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-worktree.maxBaseListBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-experimental-worktree.maxOutputBytes": {
       "kind": "setting",
       "ranges": [
@@ -5022,6 +5209,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-experimental-worktree.queryTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-experimental-worktree.retainOnArchive": {
       "kind": "setting",
@@ -8873,6 +9071,325 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-session-search-sqlite": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.activeSearchRefreshMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.backgroundPauseMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.buildSessions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.buildSliceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.busyTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.candidateDepth": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.candidateLimit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.candidateWindow": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.compressDocBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.defaultFields": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.defaultLimit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.indexPath": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.indexThinking": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.indexToolResults": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.journalMode": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxLimit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxLiveBufferEvents": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxMessageBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxToolCallBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxToolResultBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.maxWarmupPauseMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.queryWaitMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.refreshIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.snippetChars": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.warmup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.warmupCooldownMultiplier": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.warmupDelayMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-search-sqlite.weights": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.4.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-session-telemetry-otel": {
       "kind": "setting",
       "ranges": [
@@ -10946,8 +11463,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -10957,8 +11474,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -10968,8 +11485,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -10979,8 +11496,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -10990,8 +11507,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -11001,8 +11518,8 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -11573,8 +12090,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -11584,8 +12101,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -11595,8 +12112,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -11606,8 +12123,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -11617,8 +12134,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12057,8 +12574,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12068,8 +12585,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12079,8 +12596,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12090,8 +12607,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12750,8 +13267,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12761,8 +13278,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12772,8 +13289,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12783,8 +13300,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12794,8 +13311,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -12805,8 +13322,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.3.0-rc.5",
+          "removed": "0.4.0-rc.1"
         }
       ],
       "since_bounded": false

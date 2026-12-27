@@ -3,6 +3,884 @@
   "harness": "dsh",
   "steps": [
     {
+      "version": "0.4.0-rc.1",
+      "previous": "0.3.0-rc.5",
+      "changes": [
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.1 → 1.4.0",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-workflow",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-workflow: {\"name\":\"@deepseek-ai/dsh-tool-workflow\",\"version\":\"\\u003… → none",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-workflow-ptc",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-workflow-ptc: {\"name\":\"@deepseek-ai/dsh-workflow-ptc\",\"version\":\"\\u003c… → none",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-auxiliary-model",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-auxiliary-model: none → {\"name\":\"@deepseek-ai/dsh-auxiliary-model\",\"version\":\"\\u0…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-session-environment",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-session-environment: none → {\"name\":\"@deepseek-ai/dsh-session-environment\",\"version\":…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-session-search-sqlite",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-session-search-sqlite: none → {\"name\":\"@deepseek-ai/dsh-session-search-sqlite\",\"version…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+0 −275 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.subagent_fork.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "subagent_fork tool description changed (+81 −230 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.subagent_fork.input_schema.properties.prompt.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "subagent_fork tool parameter prompt: description changed (+60 −83 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.workflow",
+          "category": "tools",
+          "op": "removed",
+          "title": "Tool removed: workflow",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-agent-team.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-agent-team description changed (+51 −25 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-agent-tool-presentation",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-agent-tool-presentation",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-agent-tool-presentation.mode",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-agent-tool-presentation.mode",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-auxiliary-model",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-auxiliary-model",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-auxiliary-model.candidates",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-auxiliary-model.candidates",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-auxiliary-model.model",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-auxiliary-model.model",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-auxiliary-model.reasoningEffort",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-auxiliary-model.reasoningEffort",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-client-product-analytics.appVersion.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-client-product-analytics.appVersion description changed (+11 −7 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-client-product-analytics.enabled.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-client-product-analytics.enabled description changed (+13 −32 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-client-ui-exec-host",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-client-ui-exec-host",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-client-ui-exec-host.workspaces",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-client-ui-exec-host.workspaces",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-client-ui-sidebar-documentpreview.newFilePreview.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-client-ui-sidebar-documentpreview.newFilePreview description changed (+65 −83 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-cua-macos.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-cua-macos description changed (+15 −37 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-cua-macos.sourceSigning.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-cua-macos.sourceSigning description changed (+67 −175 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-cua-mcp.consent.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-cua-mcp.consent description changed (+124 −143 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-policy",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-policy",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-exec-host-policy.localAlias",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-policy.localAlias",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-exec-host-policy.parameter",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-policy.parameter",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-policy.separator",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-policy.separator",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-policy.style",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-policy.style",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-exec-host-ssh.bootstrap.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-exec-host-ssh.bootstrap description changed (+130 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs description changed (+61 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-ssh.connectTimeoutMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-exec-host-ssh.connectTimeoutMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-exec-host-ssh.node.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-exec-host-ssh.node description changed (+101 −32 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-exec-host-ssh.ssh.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-exec-host-ssh.ssh description changed (+26 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-experimental-client-ui-forge.maxBranches.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+0 −42 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-experimental-client-ui-forge.worktreePrefix",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-experimental-client-ui-forge.worktreePrefix",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-experimental-translator description changed (+10 −6 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.deepseekMaxOutputTokens",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-experimental-translator.deepseekMaxOutputTokens",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.deepseekTimeoutMs",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-experimental-translator.deepseekTimeoutMs",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.llmMaxOutputTokens",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-experimental-translator.llmMaxOutputTokens",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.llmTimeoutMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-experimental-translator.llmTimeoutMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-translator.maxResponseBytes.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-experimental-translator.maxResponseBytes description changed (+38 −29 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-experimental-worktree.maxBaseBranches",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-experimental-worktree.maxBaseBranches",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-worktree.maxBaseListBytes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-experimental-worktree.maxBaseListBytes",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-experimental-worktree.queryTimeoutMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-experimental-worktree.queryTimeoutMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-file-reference-local.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-file-reference-local description changed (+4 −9 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.disableNodeApi.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-ptc-runtime-node.disableNodeApi description changed (+13 −126 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.executionMode.enum.per-call",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting dsh-ptc-runtime-node.executionMode lost value per-call",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.executionMode.enum.vm-script",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting dsh-ptc-runtime-node.executionMode lost value vm-script",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.executionMode.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-ptc-runtime-node.executionMode description changed (+48 −91 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.replScoped.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-ptc-runtime-node.replScoped description changed (+45 −213 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-ptc-runtime-node.scriptPersistence.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-ptc-runtime-node.scriptPersistence description changed (+47 −78 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.activeSearchRefreshMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.activeSearchRefreshMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.backgroundPauseMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.backgroundPauseMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.buildSessions",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.buildSessions",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.buildSliceMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.buildSliceMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.busyTimeoutMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.busyTimeoutMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.candidateDepth",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.candidateDepth",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.candidateLimit",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.candidateLimit",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.candidateWindow",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.candidateWindow",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.compressDocBytes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.compressDocBytes",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.defaultFields",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.defaultFields",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.defaultLimit",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.defaultLimit",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.indexPath",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.indexPath",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.indexThinking",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.indexThinking",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.indexToolResults",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.indexToolResults",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.journalMode",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.journalMode",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxLimit",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxLimit",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxLiveBufferEvents",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxLiveBufferEvents",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxMessageBytes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxMessageBytes",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxToolCallBytes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxToolCallBytes",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxToolResultBytes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxToolResultBytes",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.maxWarmupPauseMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.maxWarmupPauseMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.queryWaitMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.queryWaitMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.refreshIntervalMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.refreshIntervalMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.snippetChars",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.snippetChars",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.warmup",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.warmup",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.warmupCooldownMultiplier",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.warmupCooldownMultiplier",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.warmupDelayMs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.warmupDelayMs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-session-search-sqlite.weights",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-session-search-sqlite.weights",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-system-prompt.includeHarnessIdentity.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-system-prompt.includeHarnessIdentity description changed (+147 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-system-prompt.includeRuntimeContext.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-system-prompt.includeRuntimeContext description changed (+99 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-system-prompt.toolOrder.type",
+          "category": "config",
+          "op": "changed",
+          "title": "Type of dsh-system-prompt.toolOrder: array → array|null",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-system-prompt.toolOrder.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-system-prompt.toolOrder description changed (+153 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host.allowHostSwitch",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host.allowHostSwitch",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host.localAlias",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host.localAlias",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host.parameter",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host.parameter",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host.separator",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host.separator",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-tool-exec-host.style",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-exec-host.style",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-ralph",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-ralph",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-ralph.maxHandoffChars",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-ralph.maxHandoffChars",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-ralph.maxResultChars",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-ralph.maxResultChars",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-ralph.maxRounds",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-ralph.maxRounds",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-ralph.subagentProvider",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-ralph.subagentProvider",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-todo.allowParallelInProgress.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-tool-todo.allowParallelInProgress description changed (+14 −44 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.dsh-tool-workflow",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-workflow",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-workflow.enableRunInBackground",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-workflow.enableRunInBackground",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-workflow.maxResultChars",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-workflow.maxResultChars",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-workflow.toolName",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-tool-workflow.toolName",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc.maxConcurrentAgents",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc.maxConcurrentAgents",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc.maxItemsPerCall",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc.maxItemsPerCall",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc.maxTotalAgents",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc.maxTotalAgents",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc.provider",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc.provider",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-workflow-ptc.syncTimeoutMs",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: dsh-workflow-ptc.syncTimeoutMs",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.DSH_TELEMETRY_MODE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: DSH_TELEMETRY_MODE",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.3.0-rc.5",
       "previous": "0.3.0-rc.4",
       "changes": []

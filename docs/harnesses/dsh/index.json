@@ -11,20 +11,64 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-    "latest": "0.3.0-rc.5",
+    "latest": "0.4.0-rc.1",
     "support": "supported",
-    "versions_tracked": 10,
+    "versions_tracked": 11,
     "first_tracked": "2026-09-29",
     "last_change": {
-      "from": "0.3.0-rc.4",
-      "to": "0.3.0-rc.5",
-      "at": "2026-12-26T09:18:40.298040378Z",
-      "released_at": "2026-12-23T08:53:49.713Z",
-      "changes": 0,
-      "categories": {}
+      "from": "0.3.0-rc.5",
+      "to": "0.4.0-rc.1",
+      "at": "2026-12-27T15:31:17.030009914Z",
+      "released_at": "2026-12-26T16:31:22.367Z",
+      "changes": 109,
+      "categories": {
+        "config": 99,
+        "model": 6,
+        "prompt": 1,
+        "tools": 3
+      }
     }
   },
   "versions": [
+    {
+      "version": "0.4.0-rc.1",
+      "released_at": "2026-12-26T16:31:22.367Z",
+      "captured_at": "2026-12-27T15:31:17.030009914Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.5",
+      "changes": 109,
+      "categories": {
+        "config": 99,
+        "model": 6,
+        "prompt": 1,
+        "tools": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 69,
+        "notable": 40
+      },
+      "undocumented": 78,
+      "highlights": [
+        "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.1 → 1.4.0",
+        "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-workflow: {\"name\":\"@deepseek-ai/dsh-tool-workflow\",\"version\":\"\\u003… → none",
+        "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-workflow-ptc: {\"name\":\"@deepseek-ai/dsh-workflow-ptc\",\"version\":\"\\u003c… → none"
+      ],
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10885572,
+          "after": 11300436
+        }
+      },
+      "attempted_at": "2026-12-27T15:31:17.030009914Z",
+      "attempts": 1
+    },
     {
       "version": "0.3.0-rc.5",
       "released_at": "2026-12-23T08:53:49.713Z",

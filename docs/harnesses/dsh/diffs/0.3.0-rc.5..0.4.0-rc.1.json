@@ -1,0 +1,3532 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.3.0-rc.5",
+  "to": "0.4.0-rc.1",
+  "generated_at": "2026-12-27T15:31:17.030009914Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.5...dsh-v0.4.0-rc.1"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1",
+    "text": "[中文](#cn-v0.4.0-rc.1) | [English](#en-v0.4.0-rc.1)\n\n作为 0.4.0 系列的首个候选版本，本版本汇总了自 v0.3.0-rc.5 以来的主要用户和开发者相关变更。\n\n<h3 id=\"cn-v0.4.0-rc.1\">新增功能</h3>\n\n- 新增会话全文搜索：侧边栏可搜索会话标题、正文、思考和工具调用内容，并接入模型搜索工具。 @Magolor\n- 新增辅助模型配置，可在标题、翻译、时间线和自动审查功能中按任务选择模型，迁移方式见升级指南。 @tianyicui\n- 工作区支持配置多个本地目录。 @LegGasai\n\n### 体验优化\n\n- 改善长会话界面在加载、滚动、输入、输出、切换时的流畅度。 @imccyu\n- 改善停止后的排队消息体验，可通过输入框主按钮恢复发送队列中的消息。 @liukx0205\n- 改善会话面板的后台任务列表：隐藏尚未转入后台的前台命令，并优先显示任务描述。 @Tuyixiang\n- 聊天文本引用优化引用检测机制，保留正文的 Markdown 格式。 @yudshj\n- 新会话沿用智能体团队协作开关状态。 @Dudu-0223\n- 改进 CUA 键鼠操作，新增鼠标相对位移，并改善系统键鼠授权与目标应用激活机制。 @CreatixChu, @Tuyixiang\n- CUA 在审批、提问或方案评审等待时显示暂停状态，同时新增状态提示胶囊。 @Tuyixiang\n- 插件管理采用双栏导航并固定搜索框，连接器与自定义 MCP 服务器在侧栏呈现，优化 Computer Use 详情。 @lsdsjy, @winewill, @Yifffan\n- 改进 MCP 服务器导入：新增 Kimi Code、ZCode 和 Antigravity 来源，并优化导入列表的展示与提示。 @grllll\n- 改善插件与连接器推荐卡布局、间距、图标和异常处理。 @Yifffan\n- 改善对话输入框的统计展示，生成速度在会话首个步骤结束后显示，轮数和步数按会话统计展示。 @tianyicui\n- 改善 Forge 变更视图中大型 diff 的悬停交互流畅度。 @yudshj\n- 改善侧栏 PDF 与 Office 文档预览：长文档滚动和缩放更流畅。 @yudshj\n\n### 问题修复\n\n- 修复 Fork 子代理未包含当次轮次上下文的问题。 @Dudu-0223\n- 修复 DeepSeek 模型低像素预算下图片缩小造成不必要的画质损失的问题。 @Kingwl\n- 修复自定义模型发送长截图时请求被模型服务拒绝的问题。 @CreatixChu\n- 修复修改系统提示词的身份、运行时上下文和工具顺序配置时触发服务重启的问题。 @LegGasai\n- 修复 Windows CUA 在多显示器缩放比例不同时点击和拖拽位置偏移的问题。 @huoyaoyuan\n- 修复 macOS 系统窗口截屏选中 CUA 提示面板导致失败的问题。 @yudshj\n- 修复 macOS CUA 对常见按键别名报未知键名的问题。 @turtle2099, @CreatixChu\n- 修复在自定义 MCP 服务器页面保存密钥后「测试连接」一直不可用、需切换页面才能恢复的问题。 @grllll\n- 修复 QQ 与飞书 IM 渠道的图片显示、文件上传、斜杠命令识别、键盘按钮交互，以及宿主重启后的流式续写和中断来源判断问题。 @std-microblock\n- 修复 Windows 上并发创建 Session 时 Session 列表偶发读取失败的问题。 @tianyicui\n- 修复 Windows 上代码评审页读取 GitHub 数据的问题，并在需要时提示安装 gh 或 glab。 @LegGasai\n- LiveShare 支持分享 PTC 会话、支持在输入框中上传图片和文件。 @mektpoy\n- 修复工作区变更快照非预期触发仓库 Git 过滤器、钩子和文件监视器的问题。 @CreatixChu\n- 修复查看智能体工具摘要把根智能体计入子智能体数量的问题。 @yudshj\n- 修复模型流式输出时模型选择菜单和上下文用量面板偏离触发按钮的问题。 @LegGasai\n- 修复登录后空白页面中问候语偶现的问题。 @ZiyaZhang\n- 修复在右侧栏嵌入页面松开鼠标后浮窗继续跟随指针的问题。 @yudshj\n- 修复切换会话时右侧栏布局过渡导致正文重排和阅读位置偏移的问题。 @turtle2099, @07akioni, @Yifffan, @std4453\n- 修复桌面端在插件保持长连接时更新重启超时的问题，确认弹窗会提示将被中断的会话和后台任务。 @winewill\n- 修复桌面端可能丢失更新渠道订阅的问题。 @winewill\n- 修复 Windows 版 Python SDK 运行时从非系统盘启动时找不到内置原生模块的问题。 @LegGasai\n- 修复在路径文本中点击加号菜单立即关闭的问题。 @std4453\n\n### 其他变更\n\n- 调整上下文压缩与输出上限：推迟压缩时机，触发时直接生成摘要并完整保留工具结果，以检查点替换全部已应答历史并引用近期对话。自定义配置需按升级指南适配。 @grllll\n- 同步 Cordis 上游 Fiber 任务能力：`Fiber` 新增 `signal` 与 `task()`，用于在卸载时中止并等待异步任务完成。 @shigma\n- 调整 Cordis 关联服务键名分隔符由 . 改为 :，历史写法仍兼容，请按升级指南迁移。 @shigma\n- 调整 Cordis 事件监听选项，ctx.on() 和 ctx.once() 仅接受 EventOptions 对象，请按升级指南迁移。 @shigma\n- 升级 pi-ai 依赖至 1.11.0。 @LegGasai\n- 调整模型设置默认值：新增 DeepSeek 模型默认启用文本和图片输入，Off 推理档位支持编辑 API 参数值。 @LegGasai\n- Computer Use 操作说明改为按需通过 `cua` 技能加载，减少系统提示词长度和上下文开销。 @kermanx\n- PTC 运行时统一使用 `scoped-repl` 执行模式，弃用其他模式配置选项，自定义配置需按升级指南迁移。 @kermanx\n- 调整 PTC 的 tools:sdk 提示词结构，按工具分节列出说明、入参和 tools.<name> 函数签名。 @kermanx\n- 使用 `agents.create` 代替 `AgentLoop.create` 创建 Agent，请按升级指南迁移。 @Dudu-0223\n- Agent 重构启动接口至 AgentFactory.start，开发者按升级指南迁移。 @Dudu-0223\n- Agent/SubAgent 重构接口，移除 agentCarrier、parentAgentOptionsForDelegation 导出，相关插件按升级指南迁移。 @Dudu-0223\n- Agent Loop 模型请求结束由 agent/request-finish 取代 agent/request-error 事件，请按升级指南迁移。 @grllll\n- 重构 Session fork 接口，统一分支会话创建流程，并修复崩溃后的 Session 创建分支包含崩溃轮次的问题，开发者请按照指南适配。 @liukx0205\n- SessionPersistence 新增 capabilities 和 reserveDeletion 接口。 @sjw1231\n- 支持删除指定 Workspace 所有会话接口，`workspace/session-stop` 参数调整，请按升级指南迁移。 @sjw1231\n- 移除 workflow 和 Ralph 工具，相关自定义配置需按升级指南适配。 @Dudu-0223\n- 移除子代理结构化输出协议，调用方改为读取最终回复，迁移方式见升级指南。 @Dudu-0223\n- 自定义预设和插件改为直接声明原生或 PTC 工具注册表，移除 @deepseek-ai/dsh-agent-tool-presentation，迁移方式见升级指南。 @tianyicui\n- 添加侧栏工作区操作和标记渲染插槽。 @turtle1999\n- 调整自定义消息来源 MessageSourceMap 合并声明来源为 `@deepseek-ai/dsh-llm/types`，请按升级指南迁移。 @imccyu\n- 调整系统提示词，在标准、PTC 和创造模式中引导编码助手在多步工具任务中简短汇报进展。 @Dudu-0223\n- 支持自动启用创造模式生成的插件，不需要在插件管理页面手动启用。 @Dudu-0223\n- run_code 获得沙箱提权后，程序内工具调用沿用该权限。 @kermanx\n- 默认 TypeScript 编译器调整为 7.1，TypeScript 6 作为旧版回退选项。 @imccyu\n- IM 渠道新增 Thread-as-Chat 支持并统一聊天解析与消息发送流程。 @std-microblock\n- Web 端同步桌面端产品埋点行为机制。 @lsdsjy\n- Linux 桌面端支持从应用菜单安装、修复和移除 dsh 终端命令，优化应用入口和窗口适配。 @winewill\n- Windows 桌面端支持 ARM64 原生打包、签名与更新。 @yudshj\n- 桌面端凭据文件无效时支持查看原因并重置，迁移方式见升级指南。 @LegGasai\n- 侧边栏文件预览实现切换至 CodeMirror，支持长文件流畅滚动和文件内查找。 @yudshj\n- 拆分 Forge 服务与工作树逻辑：将 Forge 拆分为 `status`、`actions`、`code`、`review`、`discussion`、`viewer` 六个子服务，工作树相关逻辑独立于 Forge 代码评审，相关接口请按升级指南迁移。 @LegGasai\n\nThis first release candidate for 0.4.0 summarizes the major user- and developer-facing changes since v0.3.0-rc.5.\n\n<h3 id=\"en-v0.4.0-rc.1\">New Features</h3>\n\n- Add session full-text search: the sidebar now searches session titles, message text, thinking, and tool calls, and the model search tools use the same index. by @Magolor\n- Added auxiliary model configuration, letting titles, translation, Timeline, and Auto review choose a model per task. See the upgrade guide for migration. by @tianyicui\n- Workspaces can now be configured with multiple local folders. by @LegGasai\n\n### Improvements\n\n- Improve responsiveness in long conversations while loading, scrolling, typing, streaming, and switching. by @imccyu\n- Improved queued messages after Stop, which can now be resumed from the composer's primary button. by @liukx0205\n- Improved the Session panel background job list: foreground commands are hidden until promoted, and task descriptions are shown first. by @Tuyixiang\n- Improve chat text quoting: refine quote detection and preserve Markdown formatting in quoted content. by @yudshj\n- New sessions inherit the agent team toggle state. by @Dudu-0223\n- Improved CUA mouse and keyboard input with relative mouse movement and better system input authorization and target app activation. by @CreatixChu, @Tuyixiang\n- CUA now shows a paused state while waiting for approvals, questions, or plan reviews, along with a new status hint pill. by @Tuyixiang\n- The plugin manager now uses two-column navigation with a sticky search bar, places Connectors and custom MCP servers in the sidebar, and improves the Computer Use details view. by @lsdsjy, @winewill, @Yifffan\n- Improved MCP server import with Kimi Code, ZCode, and Antigravity sources and refined handling of the import list. by @grllll\n- Improve the layout, spacing, icons, and error handling of plugin and connector recommendation cards. by @Yifffan\n- Improved composer statistics: generation speed now appears after the first Session step finishes, and turn and step counts come from Session stats. by @tianyicui\n- Improved hover interaction responsiveness for large diffs in the Forge changes view. by @yudshj\n- Improved sidebar PDF and Office previews with smoother scrolling and zooming for long documents. by @yudshj\n\n### Bug Fixes\n\n- Fix forked subagents missing context from the current turn. by @Dudu-0223\n- Fix unnecessary image quality loss from downscaling under the DeepSeek low pixel budget. by @Kingwl\n- Fixed requests with tall screenshots being rejected by the model service on custom models. by @CreatixChu\n- Fixed system prompt identity, runtime context, and tool order edits restarting services instead of applying live. by @LegGasai\n- Fix Windows CUA clicks and drags being offset when monitors use different display scaling. by @huoyaoyuan\n- Fixed macOS window captures selecting the CUA overlay and failing. by @yudshj\n- Fixed macOS CUA reporting unknown key names for common key aliases. by @turtle2099, @CreatixChu\n- Fix the Test connection button staying disabled after saving a secret on a custom MCP server page until you switch pages. by @grllll\n- Fixed image display, file uploads, slash command recognition, keyboard button interaction, and post-restart streaming continuity and interruption source detection in QQ and Lark IM channels. by @std-microblock\n- Fixed intermittent Session listing failures on Windows when multiple processes create Sessions at the same time. by @tianyicui\n- Fixed the code review page failing to load GitHub data on Windows, and it now prompts to install gh or glab when needed. by @LegGasai\n- LiveShare now supports sharing PTC sessions and uploading images and files from the composer. by @mektpoy\n- Fixed workspace change snapshots unexpectedly triggering repository Git filters, hooks, and file monitors. by @CreatixChu\n- Fix the view agents tool summary counting the root agent as a subagent. by @yudshj\n- Fixed the model selection menu and context usage panel drifting away from their trigger buttons while model output streams. by @LegGasai\n- Fixed greetings occasionally appearing on the blank home after sign-in. by @ZiyaZhang\n- Fixed floating windows continuing to follow the pointer after releasing the mouse in right sidebar embedded pages. by @yudshj\n- Fixed right sidebar layout transitions causing text reflow and reading position shifts when switching Sessions. by @turtle2099, @07akioni, @Yifffan, @std4453\n- Fixed Desktop update restarts timing out while plugins keep long-lived connections open, and the confirmation dialog now lists the Sessions and background jobs that will be interrupted. by @winewill\n- Fixed Desktop potentially losing its update channel subscription. by @winewill\n- Fix the Windows Python SDK runtime failing to find bundled native modules when launched from a non-system drive. by @LegGasai\n- Fixed the plus menu closing immediately when opened while typing a path. by @std4453\n\n### Chores\n\n- Adjust context compaction and output limits: compact later and generate summaries directly while keeping tool results intact; replace all answered history with a checkpoint that references recent conversation. Check custom configs against the upgrade guide. by @grllll\n- Sync upstream Cordis fiber task support: `Fiber` now exposes `signal` and `task()` to abort and await async work during unload. by @shigma\n- Adjusted the Cordis associated service key separator from . to :, with legacy keys still supported. See the upgrade guide for migration. by @shigma\n- Adjusted Cordis event listener options so ctx.on() and ctx.once() accept only an EventOptions object. See the upgrade guide for migration. by @shigma\n- Upgraded the pi-ai dependency to 1.11.0. by @LegGasai\n- Adjusted model setting defaults: new DeepSeek models now enable text and image input by default, and the Off reasoning level supports editing the API value. by @LegGasai\n- Computer Use instructions now load on demand through the `cua` skill, reducing system prompt length and context overhead. by @kermanx\n- Standardize the PTC runtime on `scoped-repl`, deprecate other execution-mode options, and follow the upgrade guide to migrate custom configs. by @kermanx\n- Adjusted the PTC tools:sdk prompt structure to list each tool's description, inputs, and tools.<name> signature in its own section. by @kermanx\n- Use `agents.create` instead of `AgentLoop.create` to create agents; see the upgrade guide for migration. by @Dudu-0223\n- Refactored Agent startup to use AgentFactory.start. Developers should follow the upgrade guide for migration. by @Dudu-0223\n- Refactored the Agent and SubAgent interfaces, removing the agentCarrier and parentAgentOptionsForDelegation exports. Plugins should follow the upgrade guide. by @Dudu-0223\n- The agent/request-finish event now replaces agent/request-error in the Agent Loop. See the upgrade guide for migration. by @grllll\n- Refactored the Session fork APIs to unify branch Session creation and fixed forks of crashed Sessions including the crashed turn. Developers should follow the migration guide. by @liukx0205\n- SessionPersistence now exposes capabilities and reserveDeletion interfaces. by @sjw1231\n- Add an API to delete all sessions in a specified Workspace, and update the `workspace/session-stop` parameters; see the upgrade guide for migration. by @sjw1231\n- Removed the workflow and Ralph tools, and custom profiles and plugins should follow the upgrade guide. by @Dudu-0223\n- Removed the subagent structured-output protocol; callers now read the final reply, and migration steps are in the upgrade guide. by @Dudu-0223\n- Custom presets and plugins now declare the native or PTC tool registry directly. The @deepseek-ai/dsh-agent-tool-presentation selector was removed; see the upgrade guide for migration. by @tianyicui\n- Added rendering slots for sidebar workspace actions and marks. by @turtle1999\n- Update custom MessageSourceMap augmentation to target `@deepseek-ai/dsh-llm/types`; see the upgrade guide for migration. by @imccyu\n- Adjusted the system prompt so the coding assistant gives brief progress updates during multi-step tool tasks in Standard, PTC, and Creator modes. by @Dudu-0223\n- Plugins generated in Creator mode are now enabled automatically, with no manual enable step in the plugin manager. by @Dudu-0223\n- Tool calls inside run_code now inherit the sandbox escalation approved for the program. by @kermanx\n- TypeScript 7.1 is now the default compiler, with TypeScript 6 available as the legacy fallback. by @imccyu\n- Added Thread-as-Chat support to IM channels and unified chat resolution and message delivery. by @std-microblock\n- Web now follows the same product analytics mechanism as Desktop. by @lsdsjy\n- Linux desktop now supports installing, repairing, and removing the dsh terminal command from the app menu, with improved app entry points and window behavior. by @winewill\n- Windows desktop now supports native ARM64 packaging, signing, and updates. by @yudshj\n- Invalid desktop credential files now show the reason and can be reset. See the upgrade guide for migration. by @LegGasai\n- Sidebar file previews now use CodeMirror, with smoother scrolling for long files and in-file search. by @yudshj\n- Split the Forge service and worktree logic: Forge is divided into the `status`, `actions`, `code`, `review`, `discussion`, and `viewer` sub-services, and worktree logic is separated from Forge code review. Migrate related interfaces per the upgrade guide. by @LegGasai\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.5...dsh-v0.4.0-rc.1"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 10885572,
+      "after": 11300436
+    }
+  },
+  "summary": {
+    "changes": 109,
+    "categories": {
+      "config": 99,
+      "model": 6,
+      "prompt": 1,
+      "tools": 3
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 69,
+      "notable": 40
+    },
+    "undocumented": 78
+  },
+  "changes": [
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/cordis-plugin-timer",
+        "version"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.1 → 1.4.0",
+      "impact": "notable",
+      "before": "1.3.1",
+      "after": "1.4.0",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-workflow",
+      "category": "model",
+      "op": "removed",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/dsh-tool-workflow"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-workflow: {\"name\":\"@deepseek-ai/dsh-tool-workflow\",\"version\":\"\\u003… → none",
+      "impact": "notable",
+      "before": {
+        "name": "@deepseek-ai/dsh-tool-workflow",
+        "version": "<version>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-workflow-ptc",
+      "category": "model",
+      "op": "removed",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/dsh-workflow-ptc"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-workflow-ptc: {\"name\":\"@deepseek-ai/dsh-workflow-ptc\",\"version\":\"\\u003c… → none",
+      "impact": "notable",
+      "before": {
+        "name": "@deepseek-ai/dsh-workflow-ptc",
+        "version": "<version>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-auxiliary-model",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/dsh-auxiliary-model"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-auxiliary-model: none → {\"name\":\"@deepseek-ai/dsh-auxiliary-model\",\"version\":\"\\u0…",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "name": "@deepseek-ai/dsh-auxiliary-model",
+        "version": "<version>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-session-environment",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/dsh-session-environment"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-session-environment: none → {\"name\":\"@deepseek-ai/dsh-session-environment\",\"version\":…",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "name": "@deepseek-ai/dsh-session-environment",
+        "version": "<version>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/dsh-session-search-sqlite",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/dsh-session-search-sqlite"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-session-search-sqlite: none → {\"name\":\"@deepseek-ai/dsh-session-search-sqlite\",\"version…",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "name": "@deepseek-ai/dsh-session-search-sqlite",
+        "version": "<version>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed (+0 −275 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -31,9 +31,6 @@\n Mark complete only when the objective is actually achieved.\n Mark blocked only after the same blocking condition persists for at least 3 consecutive goal rounds, and report that concrete condition in blocked_reason; difficulty, uncertainty, or useful remaining work is not blocked.\n \n-Use the workflow tool ONLY when the user explicitly asks for a workflow or for large multi-agent orchestration: you write a JavaScript script (the tool description documents the exact format) that fans work out across many subagents with phases and structured results.\n-For one or two delegations, prefer plain subagent calls.\n-\n Start independent delegations with `subagent` or `subagent_fork` together in one assistant message and continue useful work while they run.\n The concurrency limit of all the subagents is 8.\n When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.\n",
+      "stats": {
+        "added_chars": 0,
+        "removed_chars": 275
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/workflow/tool-workflow/src/index.ts",
+            "line": 331,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/tool-workflow/src/index.ts#L331"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "tools.subagent_fork.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "subagent_fork",
+        "description"
+      ],
+      "title": "subagent_fork tool description changed (+81 −230 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,6 +1,5 @@\n-Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn).\n-Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself.\n-You receive its result, not its intermediate steps.\n+Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn.\n+Use it for follow-up analysis, review, or other work that needs this context.\n This tool starts an independently managed subagent and immediately returns its name.\n If you are still online when it finishes, the runtime automatically delivers its completion notice.\n The notice includes the final answer unless the child sent you a message just before finishing.\n",
+      "stats": {
+        "added_chars": 81,
+        "removed_chars": 230
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/subagent/tool-subagent/src/index.ts",
+            "line": 119,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/subagent/tool-subagent/src/index.ts#L119-L121"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "tools.subagent_fork.input_schema.properties.prompt.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "subagent_fork",
+        "input_schema",
+        "properties",
+        "prompt",
+        "description"
+      ],
+      "title": "subagent_fork tool parameter prompt: description changed (+60 −83 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new.\n+The task for the subagent. Include any new instructions or context from the current step that it needs.\n",
+      "stats": {
+        "added_chars": 60,
+        "removed_chars": 83
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/subagent/tool-subagent/src/index.ts",
+            "line": 123,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/subagent/tool-subagent/src/index.ts#L123"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "tools.workflow",
+      "category": "tools",
+      "op": "removed",
+      "path": [
+        "tools",
+        "workflow"
+      ],
+      "title": "Tool removed: workflow",
+      "impact": "notable",
+      "before": {
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "properties": {
+            "args": {
+              "additionalProperties": true,
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": true,
+              "description": "The workflow identity as plain JSON, not code.",
+              "properties": {
+                "description": {
+                  "description": "One-line description of what the workflow does.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Short kebab-case workflow name.",
+                  "type": "string"
+                },
+                "phases": {
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "detail": {
+                        "description": "Optional one-line description of the phase.",
+                        "type": "string"
+                      },
+                      "model": {
+                        "description": "Optional model override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "provider": {
+                        "description": "Optional provider override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "The phase title phase() calls match by exact string.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "whenToUse": {
+                  "description": "Optional guidance on when this workflow applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "type": "object"
+            },
+            "run_in_background": {
+              "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+              "type": "boolean"
+            },
+            "script": {
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ],
+          "type": "object"
+        },
+        "name": "workflow",
+        "sha256": "5bd039290e7c7d76a25a84d85f0ea7ab24ee87d3dd1ce01f1cb4826f3b2bef1c"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-tool/src/client/tool/models/inspection-details-model.ts",
+            "line": 37,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-tool/src/client/tool/models/inspection-details-model.ts#L37"
+          },
+          {
+            "path": "packages/client/ui-tool/src/client/tool/models/inspection-details-model.ts",
+            "line": 171,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-tool/src/client/tool/models/inspection-details-model.ts#L171"
+          }
+        ],
+        "gone": true
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-agent-team.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-agent-team",
+        "description"
+      ],
+      "title": "dsh-agent-team description changed (+51 −25 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Team-service defaults and deployment limits.\n+Plain Team service options for plugin registration and direct construction.\n",
+      "stats": {
+        "added_chars": 51,
+        "removed_chars": 25
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-agent-tool-presentation",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-agent-tool-presentation"
+      ],
+      "title": "Setting no longer read: dsh-agent-tool-presentation",
+      "impact": "notable",
+      "before": {
+        "description": "Plugin config. @deprecated Select the native or PTC root registry plugin directly instead of configuring a mode.",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-agent-tool-presentation.mode",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-agent-tool-presentation.mode"
+      ],
+      "title": "Setting no longer read: dsh-agent-tool-presentation.mode",
+      "impact": "notable",
+      "before": {
+        "description": "The form this agent's model sees. `native` sends every visible schema, `ptc` sends only `run_code` plus a generated SDK. Required rather than defaulted: the deployment default is what a preset without this row already gets, so an omitted value would mean the row was composed for nothing.",
+        "enum": [
+          "native",
+          "ptc"
+        ],
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+            "line": 186,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx#L186"
+          },
+          {
+            "path": "packages/client/ui-permission-presets/src/client/locales.ts",
+            "line": 43,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-permission-presets/src/client/locales.ts#L43"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-auxiliary-model",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-auxiliary-model"
+      ],
+      "title": "New setting: dsh-auxiliary-model",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Shared default for all tasks that follow the auxiliary model.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-auxiliary-model.candidates",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-auxiliary-model.candidates"
+      ],
+      "title": "New setting: dsh-auxiliary-model.candidates",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Deployment order for Automatic. Missing entries allow the next candidate.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-sidebar-files/src/client/face.ts",
+            "line": 292,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-sidebar-files/src/client/face.ts#L292"
+          },
+          {
+            "path": "packages/context/session-reference/src/index.ts",
+            "line": 283,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/context/session-reference/src/index.ts#L283"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-auxiliary-model.model",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-auxiliary-model.model"
+      ],
+      "title": "New setting: dsh-auxiliary-model.model",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Automatic selects the first listed candidate, then the caller's primary model.",
+        "enum": [
+          "automatic"
+        ],
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/account/deepseek-chat-import/src/conversation.ts",
+            "line": 439,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/account/deepseek-chat-import/src/conversation.ts#L439"
+          },
+          {
+            "path": "packages/acp/acp/src/model-control.ts",
+            "line": 8,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/acp/acp/src/model-control.ts#L8"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-auxiliary-model.reasoningEffort",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-auxiliary-model.reasoningEffort"
+      ],
+      "title": "New setting: dsh-auxiliary-model.reasoningEffort",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Preferred level for tasks that inherit the shared model's effort.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-settings-models/src/client/AuxiliaryModels.tsx",
+            "line": 62,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-settings-models/src/client/AuxiliaryModels.tsx#L62"
+          },
+          {
+            "path": "packages/client/ui-settings-models/src/client/AuxiliaryModels.tsx",
+            "line": 74,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-settings-models/src/client/AuxiliaryModels.tsx#L74"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-client-product-analytics.appVersion.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-client-product-analytics.appVersion",
+        "description"
+      ],
+      "title": "dsh-client-product-analytics.appVersion description changed (+11 −7 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Running Desktop release, absent when unavailable.\n+Running application release, absent when unavailable.\n",
+      "stats": {
+        "added_chars": 11,
+        "removed_chars": 7
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-client-product-analytics.enabled.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-client-product-analytics.enabled",
+        "description"
+      ],
+      "title": "dsh-client-product-analytics.enabled description changed (+13 −32 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Live application collection policy; ordinary Web does not mount this service.\n+Live application collection policy for Web and Desktop.\n",
+      "stats": {
+        "added_chars": 13,
+        "removed_chars": 32
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-client-ui-exec-host",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-client-ui-exec-host"
+      ],
+      "title": "New setting: dsh-client-ui-exec-host",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Loader configuration of the Host half.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-client-ui-exec-host.workspaces",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-client-ui-exec-host.workspaces"
+      ],
+      "title": "New setting: dsh-client-ui-exec-host.workspaces",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Directory that holds the local directory of each workspace of a folder on an execution host, and the record of the host and folder it stands for. The bundle sets it to a directory of the Harness home.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/api/workspace-controller/src/client/service.ts",
+            "line": 202,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/api/workspace-controller/src/client/service.ts#L202"
+          },
+          {
+            "path": "packages/api/workspace-controller/src/feed.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/api/workspace-controller/src/feed.ts#L205"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-client-ui-sidebar-documentpreview.newFilePreview.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-client-ui-sidebar-documentpreview.newFilePreview",
+        "description"
+      ],
+      "title": "dsh-client-ui-sidebar-documentpreview.newFilePreview description changed (+65 −83 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Show code in the read-only CodeMirror editor instead of the default code body; the browser observes changes without reloading.\n+Legacy profile field, accepted for compatibility. Code always opens in the read-only CodeMirror viewer.\n",
+      "stats": {
+        "added_chars": 65,
+        "removed_chars": 83
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-cua-macos.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-cua-macos",
+        "description"
+      ],
+      "title": "dsh-cua-macos description changed (+15 −37 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Native preparation, source-build signing, operation bounds, and profile-local application grants.\n+Helper selection, operation bounds, and profile-local application grants.\n",
+      "stats": {
+        "added_chars": 15,
+        "removed_chars": 37
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-cua-macos.sourceSigning.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-cua-macos.sourceSigning",
+        "description"
+      ],
+      "title": "dsh-cua-macos.sourceSigning description changed (+67 −175 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Source-build signing: `ad-hoc` (default) binds grants to the code hash; an object selects an existing certificate in an explicitly configured keychain. Installed packages and `helperPath` keep their own signature.\n+Retained for existing profiles. Only the build environment selects the signing identity.\n",
+      "stats": {
+        "added_chars": 67,
+        "removed_chars": 175
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-cua-mcp.consent.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-cua-mcp.consent",
+        "description"
+      ],
+      "title": "dsh-cua-mcp.consent description changed (+124 −143 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Who grants application and pointer consent for the connection's Agent: `allow` grants every request for this session without a human; `elicit` forwards each request to the MCP client as a form elicitation.\n+`elicit` forwards requests for application access and system mouse or keyboard control to the MCP client. `allow` approves both kinds of requests automatically for this connection.\n",
+      "stats": {
+        "added_chars": 124,
+        "removed_chars": 143
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-policy",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-policy"
+      ],
+      "title": "New setting: dsh-exec-host-policy",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Execution-host style and host names.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-exec-host-policy.localAlias",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-policy.localAlias"
+      ],
+      "title": "New setting: dsh-exec-host-policy.localAlias",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Name the model uses for the local host.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/exec-host-policy/src/service.ts",
+            "line": 46,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/exec-host-policy/src/service.ts#L46"
+          },
+          {
+            "path": "packages/experimental/exec-host-policy/src/aliases.ts",
+            "line": 36,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/exec-host-policy/src/aliases.ts#L36"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-exec-host-policy.parameter",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-policy.parameter"
+      ],
+      "title": "New setting: dsh-exec-host-policy.parameter",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Name of the host parameter of the `parameter` style.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/exec-host-policy/src/index.ts",
+            "line": 45,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/exec-host-policy/src/index.ts#L45"
+          },
+          {
+            "path": "packages/experimental/exec-host-policy/src/index.ts",
+            "line": 56,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/exec-host-policy/src/index.ts#L56"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-policy.separator",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-policy.separator"
+      ],
+      "title": "New setting: dsh-exec-host-policy.separator",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Separator between execution host name and tool name in the `prefix` style.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+            "line": 437,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-chat/src/client/chat/MessageItem.tsx#L437"
+          },
+          {
+            "path": "packages/client/ui-context-menu/src/client/View.tsx",
+            "line": 32,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-context-menu/src/client/View.tsx#L32"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-policy.style",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-policy.style"
+      ],
+      "title": "New setting: dsh-exec-host-policy.style",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "How the model chooses an execution host. `switch`: the `change_host` tool selects the host of the following calls. `parameter`: bound tools take an optional parameter naming the host. `prefix`: each execution host receives a copy of every bound tool under a prefixed name.",
+        "enum": [
+          "switch",
+          "parameter",
+          "prefix"
+        ],
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/modules/src/protocol.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/modules/src/protocol.ts#L17"
+          },
+          {
+            "path": "packages/client/remote-connection/src/anonymous/element.ts",
+            "line": 43,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/remote-connection/src/anonymous/element.ts#L43"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-exec-host-ssh.bootstrap.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-ssh.bootstrap",
+        "description"
+      ],
+      "title": "dsh-exec-host-ssh.bootstrap description changed (+130 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Managed executable options. Each omitted field uses its default.\n+Managed executable options. They apply only when the destination's `PATH` supplies no usable executable, except that `node.version` must always satisfy the daemon's engine range. Each omitted field uses its default.\n",
+      "stats": {
+        "added_chars": 130,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs",
+        "description"
+      ],
+      "title": "dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs description changed (+61 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Node source and checksum probe budget, and maximum time without data during a ripgrep download, in milliseconds.\n+Node source and checksum probe budget, time the `rg` on the destination's `PATH` may take to report its version, and maximum time without data during a ripgrep download, in milliseconds.\n",
+      "stats": {
+        "added_chars": 61,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-ssh.connectTimeoutMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-ssh.connectTimeoutMs"
+      ],
+      "title": "New setting: dsh-exec-host-ssh.connectTimeoutMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Time in milliseconds for each OpenSSH connection to the destination, passed to OpenSSH as `ConnectTimeout` and rounded up to whole seconds. OpenSSH documents that option to cover connecting and the initial protocol handshake and key exchange. This limit does not include waiting for host-key confirmation, bootstrap transfers or commands.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/computer-use/app-cast/src/config.ts",
+            "line": 25,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/computer-use/app-cast/src/config.ts#L25"
+          },
+          {
+            "path": "packages/computer-use/app-cast/src/config.ts",
+            "line": 38,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/computer-use/app-cast/src/config.ts#L38"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-exec-host-ssh.node.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-ssh.node",
+        "description"
+      ],
+      "title": "dsh-exec-host-ssh.node description changed (+101 −32 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Use this destination executable instead of provisioning Node. Omit for managed Node. Incompatible with a local Node file.\n+Use this destination executable. Omission uses the Node on the destination's `PATH` when its version satisfies the daemon's engine range, and managed Node otherwise. Incompatible with a local Node file.\n",
+      "stats": {
+        "added_chars": 101,
+        "removed_chars": 32
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-exec-host-ssh.ssh.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-exec-host-ssh.ssh",
+        "description"
+      ],
+      "title": "dsh-exec-host-ssh.ssh description changed (+26 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-`ssh` argv prefix; it cannot contain options, so the transport's host-key options always apply. Use ssh_config for options.\n+`ssh` argv prefix; it cannot contain options, so the transport's host-key and connection-timeout options always apply. Use ssh_config for other options.\n",
+      "stats": {
+        "added_chars": 26,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-experimental-client-ui-forge.maxBranches.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-client-ui-forge.maxBranches",
+        "description"
+      ],
+      "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+0 −42 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Most local branches listed as worktree bases, and most branches in each group of base branches listed for the `branch` scope.\n+Most branches in each group of base branches listed for the `branch` scope.\n",
+      "stats": {
+        "added_chars": 0,
+        "removed_chars": 42
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-experimental-client-ui-forge.worktreePrefix",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-client-ui-forge.worktreePrefix"
+      ],
+      "title": "Setting no longer read: dsh-experimental-client-ui-forge.worktreePrefix",
+      "impact": "notable",
+      "before": {
+        "description": "Prefix of the branch and checkout directory created for a Session worktree; the first eight hexadecimal digits of the Session id's UUID, a hyphen, and four random hexadecimal digits follow it.",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/client-ui-forge/src/index.ts",
+            "line": 126,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/client-ui-forge/src/index.ts#L126"
+          },
+          {
+            "path": "packages/experimental/client-ui-forge/src/panel.ts",
+            "line": 33,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/client-ui-forge/src/panel.ts#L33"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator",
+        "description"
+      ],
+      "title": "dsh-experimental-translator description changed (+10 −6 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Routing and bounds for anonymous requests and independent native model translation.\n+Routing and bounds for anonymous requests and independent auxiliary-model translation.\n",
+      "stats": {
+        "added_chars": 10,
+        "removed_chars": 6
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.deepseekMaxOutputTokens",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator.deepseekMaxOutputTokens"
+      ],
+      "title": "Setting no longer read: dsh-experimental-translator.deepseekMaxOutputTokens",
+      "impact": "notable",
+      "before": {
+        "description": "Requested output-token cap for independent native Flash translation.",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 41,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/translator/src/index.ts#L41"
+          },
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 62,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/translator/src/index.ts#L62"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.deepseekTimeoutMs",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator.deepseekTimeoutMs"
+      ],
+      "title": "Setting no longer read: dsh-experimental-translator.deepseekTimeoutMs",
+      "impact": "notable",
+      "before": {
+        "description": "Deadline for native admission and complete translation output, in milliseconds.",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 39,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/translator/src/index.ts#L39"
+          },
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 61,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/translator/src/index.ts#L61"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.llmMaxOutputTokens",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator.llmMaxOutputTokens"
+      ],
+      "title": "New setting: dsh-experimental-translator.llmMaxOutputTokens",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Requested output-token cap for independent auxiliary translation.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 41,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/translator/src/index.ts#L41"
+          },
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 89,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/translator/src/index.ts#L89"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.llmTimeoutMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator.llmTimeoutMs"
+      ],
+      "title": "New setting: dsh-experimental-translator.llmTimeoutMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Deadline for auxiliary route selection, storage, and complete translation output, in milliseconds.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 39,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/translator/src/index.ts#L39"
+          },
+          {
+            "path": "packages/experimental/translator/src/index.ts",
+            "line": 88,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/translator/src/index.ts#L88"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-translator.maxResponseBytes.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-translator.maxResponseBytes",
+        "description"
+      ],
+      "title": "dsh-experimental-translator.maxResponseBytes description changed (+38 −29 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Maximum anonymous JSON-body bytes or paid assembled UTF-8 translation bytes.\n+Maximum anonymous JSON-body bytes or retained UTF-8 model output, including reasoning.\n",
+      "stats": {
+        "added_chars": 38,
+        "removed_chars": 29
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-experimental-worktree.maxBaseBranches",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-worktree.maxBaseBranches"
+      ],
+      "title": "New setting: dsh-experimental-worktree.maxBaseBranches",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Most local branches, and most branches of each remote, that `baseBranches` lists.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/worktree/src/index.ts",
+            "line": 167,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/worktree/src/index.ts#L167"
+          },
+          {
+            "path": "packages/experimental/worktree/src/index.ts",
+            "line": 74,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/worktree/src/index.ts#L74"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-worktree.maxBaseListBytes",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-worktree.maxBaseListBytes"
+      ],
+      "title": "New setting: dsh-experimental-worktree.maxBaseListBytes",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Maximum bytes of the ref listing `baseBranches` reads; a repository's refs can far exceed other Git output.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/worktree/src/index.ts",
+            "line": 167,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/worktree/src/index.ts#L167"
+          },
+          {
+            "path": "packages/experimental/worktree/src/index.ts",
+            "line": 76,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/worktree/src/index.ts#L76"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-experimental-worktree.queryTimeoutMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-experimental-worktree.queryTimeoutMs"
+      ],
+      "title": "New setting: dsh-experimental-worktree.queryTimeoutMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Deadline in milliseconds for one Git query of `inspectSource`, `checkMissing`, `request`, and `baseBranches`, which an interface or a waiting message waits on.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/inspector/src/host/bridge/controller.ts",
+            "line": 204,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/inspector/src/host/bridge/controller.ts#L204"
+          },
+          {
+            "path": "packages/experimental/inspector/src/shared/bridge/control-codec.ts",
+            "line": 132,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/inspector/src/shared/bridge/control-codec.ts#L132"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-file-reference-local.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-file-reference-local",
+        "description"
+      ],
+      "title": "dsh-file-reference-local description changed (+4 −9 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Local file-reference discovery configuration.\n+File-reference discovery configuration.\n",
+      "stats": {
+        "added_chars": 4,
+        "removed_chars": 9
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.disableNodeApi.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.disableNodeApi",
+        "description"
+      ],
+      "title": "dsh-ptc-runtime-node.disableNodeApi description changed (+13 −126 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,2 @@\n-Restrict the program-visible API surface in VM-backed modes (`scoped-repl`, `repl`, `vm-script`) by exposing only ECMAScript built-ins, standard timers, `console`, `inspect`, `Image`, and host bindings, rejecting `import`/`import()` (unless satisfied by a runner `ProgramImportHandler`), and disabling string/Wasm code generation in `scoped-repl` and `vm-script`.\n+Restrict the program-visible API surface in scoped REPL execution by exposing only ECMAScript built-ins, standard timers, `console`, `inspect`, `Image`, and host bindings, rejecting `import`/`import()` (unless satisfied by a runner `ProgramImportHandler`), and disabling string/Wasm code generation.\n This is not a security isolation boundary (host functions share the process, and OS file/process access is enforced by `sandbox`).\n-Unsupported with `executionMode: per-call` (rejects at load).\n",
+      "stats": {
+        "added_chars": 13,
+        "removed_chars": 126
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.executionMode.enum.per-call",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.executionMode",
+        "enum",
+        "per-call"
+      ],
+      "title": "Setting dsh-ptc-runtime-node.executionMode lost value per-call",
+      "impact": "notable",
+      "before": "per-call",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/computer-use/cua/src/config.ts",
+            "line": 9,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/computer-use/cua/src/config.ts#L9"
+          },
+          {
+            "path": "packages/ptc-runtime/ptc-runtime-node/src/config.ts",
+            "line": 75,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/ptc-runtime/ptc-runtime-node/src/config.ts#L75"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.executionMode.enum.vm-script",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.executionMode",
+        "enum",
+        "vm-script"
+      ],
+      "title": "Setting dsh-ptc-runtime-node.executionMode lost value vm-script",
+      "impact": "notable",
+      "before": "vm-script",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/computer-use/cua/src/config.ts",
+            "line": 9,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/computer-use/cua/src/config.ts#L9"
+          },
+          {
+            "path": "packages/ptc-runtime/ptc-runtime-node/src/config.ts",
+            "line": 75,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/ptc-runtime/ptc-runtime-node/src/config.ts#L75"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.executionMode.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.executionMode",
+        "description"
+      ],
+      "title": "dsh-ptc-runtime-node.executionMode description changed (+48 −91 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-persistent-in-memory, the default, retains a REPL per owner; per-call uses fresh async function bodies; vm-script uses VM contexts.\n+Removed; only the former default `'persistent-in-memory'` is accepted as a no-op.\n",
+      "stats": {
+        "added_chars": 48,
+        "removed_chars": 91
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.replScoped.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.replScoped",
+        "description"
+      ],
+      "title": "dsh-ptc-runtime-node.replScoped description changed (+45 −213 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Run persistent-in-memory programs as scoped REPL statements whose later calls receive copies of earlier top-level bindings; omitted, it is `SCOPED_REPL_BY_DEFAULT` from configuration.ts, currently true, with persistent-in-memory and false otherwise.\n+Removed; only the former default `true` is accepted as a no-op.\n",
+      "stats": {
+        "added_chars": 45,
+        "removed_chars": 213
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-ptc-runtime-node.scriptPersistence.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-ptc-runtime-node.scriptPersistence",
+        "description"
+      ],
+      "title": "dsh-ptc-runtime-node.scriptPersistence description changed (+47 −78 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Retain a Script process and context per stateOwner; only supported with executionMode: vm-script.\n+Removed; only the former default `false` is accepted as a no-op.\n",
+      "stats": {
+        "added_chars": 47,
+        "removed_chars": 78
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite"
+      ],
+      "title": "New setting: dsh-session-search-sqlite",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Index location, field selection, ranking weights, result bounds, and indexing pace of the search provider.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.activeSearchRefreshMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.activeSearchRefreshMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.activeSearchRefreshMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Shorter minimum milliseconds between stoppable background reconciliations triggered while search is actively used (`0` disables opportunistic active-search scans and keeps `refreshIntervalMs` only). Defaults to 5000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 94,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L94"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 139,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L139"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.backgroundPauseMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.backgroundPauseMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.backgroundPauseMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Minimum pause in milliseconds between background indexing slices. Defaults to 5.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 109,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L109"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 143,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L143"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.buildSessions",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.buildSessions"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.buildSessions",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Sessions one build slice reads before yielding to queries and the background cooldown. Defaults to 2.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 96,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L96"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 140,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L140"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.buildSliceMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.buildSliceMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.buildSliceMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Milliseconds of indexing after which one build slice stops, after at least one event; a longer Session continues in the next slices, and a read that must finish one Session commits it in transactions of about this duration. `0` indexes one event per slice. Defaults to 50.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 102,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L102"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 141,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L141"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.busyTimeoutMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.busyTimeoutMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.busyTimeoutMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Milliseconds SQLite waits on a concurrent index lock before failing. Defaults to 5000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/database.ts",
+            "line": 85,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/database.ts#L85"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 126,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L126"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.candidateDepth",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.candidateDepth"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.candidateDepth",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Candidate texts one cross-Session search verifies at most while no more Sessions than its limit matched; at least `candidateLimit`. Defaults to 65536.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 87,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L87"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 137,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L137"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.candidateLimit",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.candidateLimit"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.candidateLimit",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Newest candidate texts one cross-Session search ranks together. Defaults to 4096.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/context/session-reference/src/index.ts",
+            "line": 123,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/context/session-reference/src/index.ts#L123"
+          },
+          {
+            "path": "packages/context/session-reference/src/config.ts",
+            "line": 15,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/context/session-reference/src/config.ts#L15"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.candidateWindow",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.candidateWindow"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.candidateWindow",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Texts one window of a scan for short non-CJK terms verifies. Defaults to 1024.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 80,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L80"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 135,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L135"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.compressDocBytes",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.compressDocBytes"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.compressDocBytes",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Minimum UTF-8 byte length of stored doc text compressed as Zstandard (`0` stores plain text). Defaults to 2048.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 124,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L124"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 149,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L149"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.defaultFields",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.defaultFields"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.defaultFields",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Fields searched when a query omits `fields`; unindexed entries are dropped. Defaults to title, prompt, response, thinking, and tool calls.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 70,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L70"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 184,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L184"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.defaultLimit",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.defaultLimit"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.defaultLimit",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Hits returned when a query omits `limit`. Defaults to 20.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 1040,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L1040"
+          },
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 110,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L110"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.indexPath",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.indexPath"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.indexPath",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Disposable index file or `:memory:`. Omission shares a cache by store and extraction settings, or uses memory for an unidentified store.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 586,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L586"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/database.ts",
+            "line": 82,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/database.ts#L82"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.indexThinking",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.indexThinking"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.indexThinking",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Index assistant reasoning so `thinking` can be searched. Defaults to `true`.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/extract.ts",
+            "line": 12,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/extract.ts#L12"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 57,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L57"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.indexToolResults",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.indexToolResults"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.indexToolResults",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Index tool result text so `tool-result` can be searched. Defaults to `false`.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/extract.ts",
+            "line": 14,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/extract.ts#L14"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 59,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L59"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.journalMode",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.journalMode"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.journalMode",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Journal mode of the index. Defaults to `wal`."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 108,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L108"
+          },
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 124,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L124"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxLimit",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxLimit"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxLimit",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Largest accepted `limit`. Defaults to 100.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 1041,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L1041"
+          },
+          {
+            "path": "packages/extensions/cordis-host-runner/src/api-catalog.ts",
+            "line": 13039,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/extensions/cordis-host-runner/src/api-catalog.ts#L13039"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxLiveBufferEvents",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxLiveBufferEvents"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxLiveBufferEvents",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Searchable live events one Session buffers in memory before falling back to persistence reads. Defaults to 10000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 122,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L122"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 148,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L148"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxMessageBytes",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxMessageBytes"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxMessageBytes",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "UTF-8 bytes of each prompt, response, or reasoning text kept; `0` keeps all. Defaults to 1048576.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/lsp/lsp-stdio/src/index.ts",
+            "line": 208,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/lsp/lsp-stdio/src/index.ts#L208"
+          },
+          {
+            "path": "packages/team/agent-team/src/index.ts",
+            "line": 38,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/team/agent-team/src/index.ts#L38"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxToolCallBytes",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxToolCallBytes"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxToolCallBytes",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "UTF-8 bytes of tool-call arguments kept per call; `0` keeps all. Defaults to 1048576.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/extract.ts",
+            "line": 16,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/extract.ts#L16"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 61,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L61"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxToolResultBytes",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxToolResultBytes"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxToolResultBytes",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "UTF-8 bytes of tool-result text kept per result; `0` keeps all. Defaults to 4096.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/extract.ts",
+            "line": 18,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/extract.ts#L18"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 63,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L63"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.maxWarmupPauseMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.maxWarmupPauseMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.maxWarmupPauseMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Maximum adaptive pause in milliseconds between two warmup slices. Defaults to 2000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 116,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L116"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 145,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L145"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.queryWaitMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.queryWaitMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.queryWaitMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Milliseconds a query waits for outstanding indexing before it answers from the part already indexed and reports `complete: false`. Defaults to 250.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 107,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L107"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 142,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L142"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.refreshIntervalMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.refreshIntervalMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.refreshIntervalMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Minimum milliseconds between fallback full-store reconciliations triggered by queries after startup. Defaults to 86400000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/boot/remote-config/src/config.ts",
+            "line": 13,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/boot/remote-config/src/config.ts#L13"
+          },
+          {
+            "path": "packages/boot/remote-config/src/config.ts",
+            "line": 35,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/boot/remote-config/src/config.ts#L35"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.snippetChars",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.snippetChars"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.snippetChars",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Excerpt length in Unicode code points. Defaults to 160.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 1042,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L1042"
+          },
+          {
+            "path": "packages/session-query/session-query-sqlite/src/index.ts",
+            "line": 114,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-query/session-query-sqlite/src/index.ts#L114"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.warmup",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.warmup"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.warmup",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Start indexing in the background after startup instead of waiting for the first query. Defaults to `true`.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 251,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L251"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 264,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L264"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.warmupCooldownMultiplier",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.warmupCooldownMultiplier"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.warmupCooldownMultiplier",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Rest-to-work multiplier applied to warmup slice duration to reduce average background CPU use (`0` uses `backgroundPauseMs` only). Defaults to 3.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 114,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L114"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 144,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L144"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.warmupDelayMs",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.warmupDelayMs"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.warmupDelayMs",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Milliseconds after startup before warmup indexing begins. Defaults to 5000.",
+        "type": "number"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 118,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L118"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 146,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L146"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-session-search-sqlite.weights",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-session-search-sqlite.weights"
+      ],
+      "title": "New setting: dsh-session-search-sqlite.weights",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Relative ranking weight of each field.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 72,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L72"
+          },
+          {
+            "path": "packages/session-search/session-search-sqlite/src/index.ts",
+            "line": 133,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session-search/session-search-sqlite/src/index.ts#L133"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-system-prompt.includeHarnessIdentity.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-system-prompt.includeHarnessIdentity",
+        "description"
+      ],
+      "title": "dsh-system-prompt.includeHarnessIdentity description changed (+147 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Include the fixed DeepSeek Harness identity before the deployment persona (default true).\n+Include the fixed DeepSeek Harness identity before the deployment persona (default true). Each assembly reads the current value, as for {@link Config.personaPrefix}: a Session that received the identity is told that it no longer applies once the value turns false.\n",
+      "stats": {
+        "added_chars": 147,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-system-prompt.includeRuntimeContext.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-system-prompt.includeRuntimeContext",
+        "description"
+      ],
+      "title": "dsh-system-prompt.includeRuntimeContext description changed (+99 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Include optional runtime-context snapshots in model history (default true); required context remains.\n+Include optional runtime-context snapshots in model history (default true); required context remains. Each assembly and each context refresh reads the current value, and a configuration update keeps the plugin mounted.\n",
+      "stats": {
+        "added_chars": 99,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-system-prompt.toolOrder.type",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-system-prompt.toolOrder",
+        "type"
+      ],
+      "title": "Type of dsh-system-prompt.toolOrder: array → array|null",
+      "impact": "notable",
+      "before": "array",
+      "after": "array|null",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/system-prompt/src/index.ts",
+            "line": 268,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/core/system-prompt/src/index.ts#L268"
+          },
+          {
+            "path": "packages/core/system-prompt/src/index.ts",
+            "line": 286,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/core/system-prompt/src/index.ts#L286"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-system-prompt.toolOrder.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-system-prompt.toolOrder",
+        "description"
+      ],
+      "title": "dsh-system-prompt.toolOrder description changed (+153 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,5 @@\n Model-facing tool names in order, with {@link TOOL_ORDER_REST} exactly once.\n Invalid fields fail at load.\n At assembly each listed name must be offered by the scope's own or inherited contributions or declared by its root, and any other name fails the assembly; a known name the scope does not declare is absent from its order.\n-Omitted means lexicographic order.\n+Omitted or `null` means lexicographic order.\n+Each assembly reads the current value, as for {@link Config.personaPrefix}; an update with a duplicate name or without the rest entry is logged and the running order stays.\n",
+      "stats": {
+        "added_chars": 153,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host",
+      "impact": "notable",
+      "before": {
+        "description": "Execution-host style, host names, and whether the model may switch hosts.",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host.allowHostSwitch",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host.allowHostSwitch"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host.allowHostSwitch",
+      "impact": "notable",
+      "before": {
+        "description": "Whether the switch style offers `list_host` and `change_host`, shows the selected host in the model's runtime context, and lets workspace instructions and skills name the host of their paths. Without it, model context treats a selected execution host as the agent's only machine. False by default; a Host plugin can still select the host through `ctx.toolExecHosts`.",
+        "type": "boolean"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-exec-host/src/index.ts",
+            "line": 61,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/index.ts#L61"
+          },
+          {
+            "path": "packages/experimental/tool-exec-host/src/index.ts",
+            "line": 70,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/index.ts#L70"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host.localAlias",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host.localAlias"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host.localAlias",
+      "impact": "notable",
+      "before": {
+        "description": "Name the model uses for the local host.",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-exec-host/src/aliases.ts",
+            "line": 35,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/aliases.ts#L35"
+          },
+          {
+            "path": "packages/experimental/tool-exec-host/src/index.ts",
+            "line": 54,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/index.ts#L54"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host.parameter",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host.parameter"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host.parameter",
+      "impact": "notable",
+      "before": {
+        "description": "Name of the host parameter of the `parameter` style.",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-exec-host/src/index.ts",
+            "line": 48,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/index.ts#L48"
+          },
+          {
+            "path": "packages/experimental/tool-exec-host/src/index.ts",
+            "line": 66,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-exec-host/src/index.ts#L66"
+          }
+        ],
+        "gone": true
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host.separator",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host.separator"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host.separator",
+      "impact": "notable",
+      "before": {
+        "description": "Separator between execution host name and tool name in the `prefix` style.",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+            "line": 441,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-chat/src/client/chat/MessageItem.tsx#L441"
+          },
+          {
+            "path": "packages/client/ui-context-menu/src/client/View.tsx",
+            "line": 32,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-context-menu/src/client/View.tsx#L32"
+          }
+        ],
+        "gone": true
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-tool-exec-host.style",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-exec-host.style"
+      ],
+      "title": "Setting no longer read: dsh-tool-exec-host.style",
+      "impact": "notable",
+      "before": {
+        "description": "How the model chooses an execution host. `switch`: the `change_host` tool selects the host of the following calls. `parameter`: bound tools take an optional parameter naming the host. `prefix`: each execution host receives a copy of every bound tool under a prefixed name.",
+        "enum": [
+          "switch",
+          "parameter",
+          "prefix"
+        ],
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/modules/src/client/manifest.ts",
+            "line": 57,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/modules/src/client/manifest.ts#L57"
+          },
+          {
+            "path": "packages/client/remote-connection/src/anonymous/element.ts",
+            "line": 43,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/remote-connection/src/anonymous/element.ts#L43"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-ralph",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-ralph"
+      ],
+      "title": "Setting no longer read: dsh-tool-ralph",
+      "impact": "notable",
+      "before": {
+        "description": "Deployment policy for the fixed Ralph workflow.",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-ralph.maxHandoffChars",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-ralph.maxHandoffChars"
+      ],
+      "title": "Setting no longer read: dsh-tool-ralph.maxHandoffChars",
+      "impact": "notable",
+      "before": {
+        "description": "Maximum serialized characters in one structured handoff (default 16384).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 30,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L30"
+          },
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 39,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L39"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-ralph.maxResultChars",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-ralph.maxResultChars"
+      ],
+      "title": "Setting no longer read: dsh-tool-ralph.maxResultChars",
+      "impact": "notable",
+      "before": {
+        "description": "Maximum characters in a successful parent-facing terminal text (default 16384).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/lsp/tool-lsp/src/index.ts",
+            "line": 99,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/lsp/tool-lsp/src/index.ts#L99"
+          },
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 32,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L32"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-ralph.maxRounds",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-ralph.maxRounds"
+      ],
+      "title": "Setting no longer read: dsh-tool-ralph.maxRounds",
+      "impact": "notable",
+      "before": {
+        "description": "Default and deployment ceiling for one call's round count (default 256).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 28,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L28"
+          },
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 38,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L38"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-ralph.subagentProvider",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-ralph.subagentProvider"
+      ],
+      "title": "Setting no longer read: dsh-tool-ralph.subagentProvider",
+      "impact": "notable",
+      "before": {
+        "description": "Fresh structured-output provider used for every round (default `spawn`).",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 26,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L26"
+          },
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 37,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L37"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-todo.allowParallelInProgress.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-todo.allowParallelInProgress",
+        "description"
+      ],
+      "title": "dsh-tool-todo.allowParallelInProgress description changed (+14 −44 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,3 @@\n Required deployment choice for whether several todos may be `in_progress` at once.\n-True suits agents that run work concurrently — subagents, background commands, workflow fan-out — and the description then instructs the model to mark every actively worked task.\n+True suits agents that run subagents or commands concurrently, and the description then instructs the model to mark every actively worked task.\n False restores the single-active discipline: the description asks for exactly one, and a call marking more is rejected.\n",
+      "stats": {
+        "added_chars": 14,
+        "removed_chars": 44
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.dsh-tool-workflow",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-workflow"
+      ],
+      "title": "Setting no longer read: dsh-tool-workflow",
+      "impact": "notable",
+      "before": {
+        "description": "Config: the model-facing tool name plus result rendering caps.",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-workflow.enableRunInBackground",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-workflow.enableRunInBackground"
+      ],
+      "title": "Setting no longer read: dsh-tool-workflow.enableRunInBackground",
+      "impact": "notable",
+      "before": {
+        "description": "Expose `run_in_background` (default true); disabled calls are also rejected. A background run needs a live `ctx.jobs` registry with a controller serving the caller (`dsh-jobs-local` plus `dsh-tool-jobs` in the shipped composition); without one the call fails with the missing piece named.",
+        "type": "boolean"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-terminal/src/index.ts",
+            "line": 40,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-terminal/src/index.ts#L40"
+          },
+          {
+            "path": "packages/experimental/tool-terminal/src/index.ts",
+            "line": 47,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-terminal/src/index.ts#L47"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-workflow.maxResultChars",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-workflow.maxResultChars"
+      ],
+      "title": "Setting no longer read: dsh-tool-workflow.maxResultChars",
+      "impact": "notable",
+      "before": {
+        "description": "Rendered-result ceiling, in characters: a longer JSON value is truncated with a notice (default 50000).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/lsp/tool-lsp/src/index.ts",
+            "line": 99,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/lsp/tool-lsp/src/index.ts#L99"
+          },
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 32,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L32"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-workflow.toolName",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-workflow.toolName"
+      ],
+      "title": "Setting no longer read: dsh-tool-workflow.toolName",
+      "impact": "notable",
+      "before": {
+        "description": "The model-facing tool name to register (default `workflow`).",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx",
+            "line": 34,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-schedule/src/client/ScheduleCreateCard.tsx#L34"
+          },
+          {
+            "path": "packages/client/ui-trajectory/src/client/layout.ts",
+            "line": 1129,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-trajectory/src/client/layout.ts#L1129"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc",
+      "impact": "notable",
+      "before": {
+        "description": "Plugin config (all optional — `static Config` supplies the defaults).",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc.maxConcurrentAgents",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc.maxConcurrentAgents"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc.maxConcurrentAgents",
+      "impact": "notable",
+      "before": {
+        "description": "Concurrent `agent()` ceiling; `0` (the default) auto-resolves to `min(16, max(1, cores - 2))`.",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 39,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L39"
+          },
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 110,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L110"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc.maxItemsPerCall",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc.maxItemsPerCall"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc.maxItemsPerCall",
+      "impact": "notable",
+      "before": {
+        "description": "Items accepted by a single `parallel()`/`pipeline()` call (default 4096).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 43,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L43"
+          },
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 112,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L112"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc.maxTotalAgents",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc.maxTotalAgents"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc.maxTotalAgents",
+      "impact": "notable",
+      "before": {
+        "description": "Total `agent()` calls one run may start — the runaway-loop backstop (default 1000).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/experimental/tool-ralph/src/index.ts",
+            "line": 460,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/experimental/tool-ralph/src/index.ts#L460"
+          },
+          {
+            "path": "packages/extensions/cordis-host-runner/src/api-catalog.ts",
+            "line": 14175,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/extensions/cordis-host-runner/src/api-catalog.ts#L14175"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc.provider",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc.provider"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc.provider",
+      "impact": "notable",
+      "before": {
+        "description": "The `ctx.subagents` provider children run on (default `spawn`).",
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/api/session-controller/src/commands.ts",
+            "line": 442,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/api/session-controller/src/commands.ts#L442"
+          },
+          {
+            "path": "packages/client/ui-chat/src/client/chat/turn-trigger.ts",
+            "line": 66,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/client/ui-chat/src/client/chat/turn-trigger.ts#L66"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-workflow-ptc.syncTimeoutMs",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "dsh-workflow-ptc.syncTimeoutMs"
+      ],
+      "title": "Setting no longer read: dsh-workflow-ptc.syncTimeoutMs",
+      "impact": "notable",
+      "before": {
+        "description": "VM timeout for the script's initial synchronous slice (default 5000 ms).",
+        "type": "number"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 45,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L45"
+          },
+          {
+            "path": "packages/workflow/workflow-ptc/src/index.ts",
+            "line": 113,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.5/packages/workflow/workflow-ptc/src/index.ts#L113"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.DSH_TELEMETRY_MODE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "DSH_TELEMETRY_MODE"
+      ],
+      "title": "New environment variable: DSH_TELEMETRY_MODE",
+      "impact": "informational",
+      "before": null,
+      "after": "DSH_TELEMETRY_MODE",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "apps/cli/src/profile-boot.ts",
+            "line": 334,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/cli/src/profile-boot.ts#L334"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    }
+  ]
+}
