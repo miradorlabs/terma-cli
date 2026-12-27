@@ -36,6 +36,7 @@ type upstream struct {
 	srv      *httptest.Server
 	requests []upstreamRequest
 	status   int
+	answer   http.HandlerFunc
 }
 
 type upstreamRequest struct {
@@ -49,8 +50,12 @@ func newUpstream(t *testing.T) *upstream {
 		body, _ := io.ReadAll(r.Body)
 		u.mu.Lock()
 		u.requests = append(u.requests, upstreamRequest{r.URL.Path, r.Header.Get("Authorization"), body})
-		status := u.status
+		status, answer := u.status, u.answer
 		u.mu.Unlock()
+		if answer != nil {
+			answer(w, r)
+			return
+		}
 		w.WriteHeader(status)
 	}))
 	t.Cleanup(u.srv.Close)
@@ -569,6 +574,38 @@ func TestRelayRefusedKeyIsRetriedNotDropped(t *testing.T) {
 	}
 	if n := countFiles(t, r.opts.Dir); n != 2 {
 		t.Fatalf("outbox holds %d parts, want the two projects' 2", n)
+	}
+}
+
+func TestRelayKeepsRecordsTheNetworkAnsweredFor(t *testing.T) {
+	t.Parallel()
+	for name, answer := range map[string]http.HandlerFunc{
+		"sign-in page": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>Sign in to use this network</body></html>")
+		},
+		"redirect": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://login.network.test/", http.StatusFound)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := newUpstream(t)
+			u.answer = answer
+			f := newFixture()
+			r, srv := f.relay(t, u, allPolicies(u))
+			body, _ := proto.Marshal(mixedLogs())
+			post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false)
+			waitFor(t, func() bool { return r.Stats().Snapshot().Counters["upstream_retries"] >= 2 })
+			c := r.Stats().Snapshot().Counters
+			if sum(c, "dropped.upstream_") != 0 || sum(c, "forwarded.") != 0 {
+				t.Fatalf("records Terma never saw were dropped or counted as delivered: %v", c)
+			}
+			u.mu.Lock()
+			u.answer = nil
+			u.mu.Unlock()
+			waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 3 })
+		})
 	}
 }
 
