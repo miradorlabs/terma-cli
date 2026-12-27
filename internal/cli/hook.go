@@ -128,7 +128,7 @@ func (app *App) claimed(cwd string, wanted func(gitDir string) bool) {
 func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.Config, string, *hookrun.Routing) {
 	var cfg *config.Config
 	rt := hookrun.NewRouting("", nil)
-	lane, _ := readLaneAsOne(app.dir, func() string {
+	lane, _ := readLaneAsOne(app.dir, maxLaneReads, func() string {
 		c, err := loadCfg()
 		if err != nil {
 			cfg, rt = nil, hookrun.NewRouting("", nil)
