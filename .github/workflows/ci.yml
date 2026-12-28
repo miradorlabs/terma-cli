@@ -218,10 +218,44 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  # Build once per platform. Separate jobs let each matrix start as soon as its own build finishes.
+  harness-build:
+    runs-on: macos-latest
+    steps: &harness-build
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: test/e2e/go.mod
+          cache-dependency-path: |
+            go.sum
+            test/e2e/go.sum
+      - name: Build Terma and the harness suite
+        shell: bash
+        run: |
+          ext=$(go env GOEXE)
+          go build -o "test/e2e/bin/terma$ext" ./cmd/terma
+          go -C test/e2e test -c -o "bin/e2e.test$ext" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: harness-${{ runner.os }}
+          path: test/e2e/bin/
+          compression-level: 1
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  harness-build-windows:
+    runs-on: windows-latest
+    steps: *harness-build
+
   # Real harness exporters, deterministic loopback model responses and OTLP.
   # Split the serial tests by their measured runtimes. scripts/e2e-shard.sh assigns each
   # test to one shard, with `others` taking any new test that doesn't match a pattern.
   harness-telemetry:
+    needs: harness-build
+    if: ${{ !cancelled() }}
     name: harness-telemetry (${{ matrix.opencode && format('opencode-{0}', matrix.opencode) || matrix.shard }})
     runs-on: macos-latest
     timeout-minutes: 30
@@ -271,18 +305,16 @@ jobs:
       # without Terma (TestCodexSessionEndProbe), so it is reported instead of failing.
       TERMA_E2E_KNOWN_UPSTREAM: codex-session-end
     steps:
+      - run: test "${{ needs.harness-build.result }}" = success
       # Every shard's token may bill Copilot requests; none needs it in .git/config.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/download-artifact@v8
         with:
-          go-version-file: test/e2e/go.mod
-          cache-dependency-path: |
-            go.sum
-            test/e2e/go.sum
-      - name: Build Terma
-        run: go build -o test/e2e/bin/terma ./cmd/terma
+          name: harness-${{ runner.os }}
+          path: test/e2e/bin
+      - run: chmod +x test/e2e/bin/terma test/e2e/bin/e2e.test
       # The released terma the upgrade test starts from, checksum-verified when downloaded.
       - uses: actions/cache@v6
         if: matrix.shard == 'others'
@@ -308,10 +340,11 @@ jobs:
       - name: Assert harness telemetry (no provider credentials)
         env:
           SHARD: ${{ matrix.shard }}
+          TERMA_E2E_TEST_BINARY: ${{ github.workspace }}/test/e2e/bin/e2e.test
         run: |
           run=$(./scripts/e2e-shard.sh "$SHARD" "$E2E_TESTS")
           echo "shard $SHARD: $run"
-          cd test/e2e && go test -v -count=1 -timeout=25m -run "$run" .
+          cd test/e2e && "$TERMA_E2E_TEST_BINARY" -test.v -test.count=1 -test.timeout=25m -test.run "$run"
       - name: Publish coverage summary
         if: always()
         run: |
@@ -324,6 +357,8 @@ jobs:
   # providers and receiver, through `terma setup` and the local relay. Muse Code publishes
   # no build to download, so it has no shard.
   harness-telemetry-windows:
+    needs: harness-build-windows
+    if: ${{ !cancelled() }}
     name: harness-telemetry-windows (${{ matrix.shard }})
     runs-on: windows-latest
     timeout-minutes: 40
@@ -360,23 +395,20 @@ jobs:
       run:
         shell: bash
     steps:
+      - run: test "${{ needs.harness-build-windows.result }}" = success
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/download-artifact@v8
         with:
-          go-version-file: test/e2e/go.mod
-          cache-dependency-path: |
-            go.sum
-            test/e2e/go.sum
+          name: harness-${{ runner.os }}
+          path: test/e2e/bin
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Build Terma
-        run: go build -o test/e2e/bin/terma.exe ./cmd/terma
       - name: Assert harness telemetry on Windows (no provider credentials)
         working-directory: test/e2e
-        run: go test -v -count=1 -timeout=35m -run "${{ matrix.run }}" .
+        run: ./bin/e2e.test.exe -test.v -test.count=1 -test.timeout=35m -test.run "${{ matrix.run }}"
       - name: Publish coverage summary
         if: always()
         run: |
