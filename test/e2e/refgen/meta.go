@@ -266,5 +266,43 @@ func (c *changelogs) of(harness, version string) *ChangelogNote {
 	if json.Unmarshal(data, &rel) != nil || strings.TrimSpace(rel.Body) == "" {
 		return nil
 	}
-	return refdiff.BoundedNote(rel.HTMLURL, strings.TrimSpace(rel.Body))
+	note := releaseNote(harness, ChangelogNote{URL: rel.HTMLURL, Text: strings.TrimSpace(rel.Body)})
+	return &note
+}
+
+func releaseNote(harness string, note ChangelogNote) ChangelogNote {
+	if harness == "dsh" {
+		note.Text = deepSeekEnglish(note.Text)
+	}
+	return note.Bounded()
+}
+
+var (
+	deepSeekEnglishLink = regexp.MustCompile(`\[English\]\(#(en-[\w.-]+|english)\)`)
+	deepSeekHeading     = regexp.MustCompile(`^<h([23]) id="([^"]+)">([^<]+)</h[23]>$`)
+)
+
+func deepSeekEnglish(text string) string {
+	nav, body, _ := strings.Cut(text, "\n")
+	link := deepSeekEnglishLink.FindStringSubmatch(nav)
+	if !strings.HasPrefix(nav, "[中文](#") || link == nil {
+		return text
+	}
+	for line := range strings.Lines(body) {
+		body = body[len(line):]
+		heading := strings.TrimSpace(line)
+		if m := deepSeekHeading.FindStringSubmatch(heading); m != nil && m[2] == link[1] {
+			level := "###"
+			if m[1] == "2" {
+				level = "##"
+			}
+			line = strings.Replace(line, heading, level+" "+m[3], 1)
+		} else if link[1] != "english" || heading != "## English" {
+			continue
+		}
+		if strings.TrimSpace(body) != "" {
+			return line + body
+		}
+	}
+	return text
 }

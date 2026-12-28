@@ -86,8 +86,9 @@ func load(dir string) (published, error) {
 				return p, err
 			}
 			if d.Changelog != nil {
-				b := d.Changelog.Bounded()
-				d.Changelog = &b
+				if note := releaseNote(h, *d.Changelog); note != *d.Changelog {
+					d.SetChangelog(note)
+				}
 			}
 			p.diffs[h][d.From+".."+d.To] = &d
 		}
@@ -95,7 +96,7 @@ func load(dir string) (published, error) {
 		if err := readJSON(filepath.Join(dir, h, "changelog.json"), &cl); err == nil {
 			p.changelogs[h] = map[string]ChangelogNote{}
 			for v, note := range cl.Versions {
-				p.changelogs[h][v] = note.Bounded()
+				p.changelogs[h][v] = releaseNote(h, note)
 			}
 		}
 		var hi HarnessIndex

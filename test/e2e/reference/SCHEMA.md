@@ -855,7 +855,10 @@ A diff compares only the sections both snapshots have: a build captured before a
 capture existed is no evidence the next build added everything that capture sees. `sha256`
 and `chars` are derived and never read as changes. The changelog is the vendor's markdown
 changelog section for `to` (Claude Code, Copilot CLI) or the release notes of its tag
-(harnesses whose source is public).
+(harnesses whose source is public). For bilingual DeepSeek Harness releases, the reference
+uses the section linked as English in the vendor's notes and renders its heading in Markdown.
+The URL still points to the full release. If the section is missing, the reference keeps the
+original text.
 
 What the reference publishes of a changelog is bounded, so the pages that read it can rely on
 the bounds rather than guard every input: a line is at most 2,000 bytes (a longer one is cut
