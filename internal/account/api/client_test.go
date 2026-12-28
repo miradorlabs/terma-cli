@@ -255,8 +255,9 @@ func TestClient_AWebPageNeverSpendsTheSignIn(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := newTestClient(t, srv.URL, liveCredential(), "project-123")
-	if err := client.Get(t.Context(), "/v1/identity", nil, &map[string]any{}); !errors.Is(err, ErrCaptivePortal) {
-		t.Errorf("err = %v, want ErrCaptivePortal", err)
+	err := client.Get(t.Context(), "/v1/identity", nil, &map[string]any{})
+	if apiErr, ok := errors.AsType[*Error](err); !ok || !apiErr.WebPage || apiErr.StatusCode != http.StatusUnauthorized {
+		t.Errorf("err = %v, want the page's 401", err)
 	}
 	if n := refreshes.Load(); n != 0 {
 		t.Errorf("a proxy's page had the sign-in's token rotated %d times", n)

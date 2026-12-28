@@ -258,7 +258,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 			return &Meta{StatusCode: resp.StatusCode}, fmt.Errorf("%w: %w", errRetired, refusal)
 		}
 		if isAPI && apiErr.WebPage {
-			return &Meta{StatusCode: resp.StatusCode}, fmt.Errorf("HTTP %d: %w", resp.StatusCode, ErrCaptivePortal)
+			return &Meta{StatusCode: resp.StatusCode}, refusal
 		}
 		c.noteRefused(TokenSHA256(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer ")))
 		refused := func(held, current *auth.Credential) bool {

@@ -27,6 +27,9 @@ func classifyHoldingsError(err error) (holdingsFailure, int) {
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {
 		if fromNetwork(apiErr.StatusCode, apiErr.WebPage) {
+			if apiErr.FromAuthHost {
+				return holdingsOffline, 0
+			}
 			return holdingsOffline, apiErr.StatusCode
 		}
 		switch apiErr.StatusCode {
@@ -105,7 +108,7 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 			offline = newOfflineTracker(c.OfflineWait, c.OfflineWaitSet, c.InfiniteOffline, c.Rand)
 		}
 		wait, hold, ok := c.holdingsBackoff(kind, err, throttle, &offline, &short)
-		if !ok {
+		if !ok || c.Retry != nil && kind == holdingsOffline && status/100 == 4 {
 			return err
 		}
 		resumeAt := c.now().Add(wait)

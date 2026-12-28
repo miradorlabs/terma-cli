@@ -369,7 +369,8 @@ GetPage429W(w) ==
                            wFilter, wPage, wWaited, wErr, callerVars, planVars>>
 
 \* [plan-3] A network error, 302/511, a web page with a 2xx or a 4xx other than
-\* 408, 413 and 429 (captive portal), or
+\* 408, 413 and 429 (captive portal; a background run stops the project on a
+\* 4xx page instead), or
 \* 408/502/504: close idle connections and hold the shared gate for an
 \* offline backoff, spending no throttle budget, then retry from gate.wait.
 GetPageNetErrW(w) ==

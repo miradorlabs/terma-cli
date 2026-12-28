@@ -536,7 +536,8 @@ PostResp429W(w) ==
 
 \* [plan-3] The POST failed on the network (DNS, dial, reset, timeout), on a
 \* captive portal (302, 511, or a web page with a 2xx or a 4xx other than
-\* 408, 413 and 429), or right after a wake without
+\* 408, 413 and 429; a background run stops the project on a 4xx page
+\* instead), or right after a wake without
 \* network: waitOfflineOrRetry holds p.gate with zero strikes.
 PostNetErrW(w) ==
     /\ pc[w] = "inFlight"

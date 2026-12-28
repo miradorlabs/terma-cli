@@ -191,7 +191,7 @@ func tokenFailureOf(err error, exchanged bool) *tokenFailure {
 		return &tokenFailure{Code: tokenSignedOut, Message: auth.ErrSignInRetired.Error(), cause: err}
 	}
 	apiErr, isAPIErr := errors.AsType[*api.Error](err)
-	if errors.Is(err, auth.ErrNotLoggedIn) || isAPIErr && apiErr.Unauthenticated() {
+	if errors.Is(err, auth.ErrNotLoggedIn) || isAPIErr && apiErr.Unauthenticated() && !apiErr.WebPage {
 		if exchanged {
 			return &tokenFailure{Code: tokenRevoked, Message: "your Terma session has ended: run `terma setup` to sign in again", cause: err}
 		}

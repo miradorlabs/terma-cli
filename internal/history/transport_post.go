@@ -145,7 +145,7 @@ func credentialRetryable(err error) bool {
 		return true
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {
-		return apiErr.StatusCode >= 500
+		return apiErr.StatusCode >= 500 || fromNetwork(apiErr.StatusCode, apiErr.WebPage)
 	}
 	return isNetworkError(err)
 }

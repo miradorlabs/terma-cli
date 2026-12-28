@@ -276,8 +276,9 @@ func postStatus(ctx context.Context, client *http.Client, opts Options, projectI
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if fromNetwork(resp.StatusCode, sendas.IsWebPage(resp.Header.Get("Content-Type"), answer)) {
-		return 0, 0
+	code := resp.StatusCode
+	if fromNetwork(code, sendas.IsWebPage(resp.Header.Get("Content-Type"), answer)) {
+		code = 0
 	}
-	return parseRetryAfter(resp.Header.Get("Retry-After"), time.Now(), 5*time.Second), resp.StatusCode
+	return parseRetryAfter(resp.Header.Get("Retry-After"), time.Now(), 5*time.Second), code
 }
