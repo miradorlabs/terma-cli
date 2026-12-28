@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T15:31:17.030009914Z",
+  "generated_at": "2026-12-28T03:24:10.702135362Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.39161.8",
+      "released_at": "2026-12-28T02:34:51.042Z",
+      "captured_at": "2026-12-28T03:24:10.702135362Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.39161.7",
+      "changes": 4,
+      "categories": {
+        "network": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "New network request: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+        "New vendor telemetry event: desktop_update_available",
+        "New vendor telemetry event: desktop_update_download_network"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1170079039,
+          "after": 1168597500
+        }
+      },
+      "attempted_at": "2026-12-28T03:24:10.702135362Z",
+      "attempts": 1
+    },
     {
       "harness": "dsh",
       "name": "DeepSeek Harness",
@@ -597,13 +635,13 @@
         "darwin/arm64"
       ],
       "support": "supported",
-      "previous": "19.39161.7",
-      "changes": 77,
+      "previous": "19.39161.8",
+      "changes": 81,
       "categories": {
         "binary": 3,
         "cli": 30,
         "model": 38,
-        "network": 2,
+        "network": 6,
         "prompt": 1,
         "tools": 3
       },
@@ -611,7 +649,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 74
+        "notable": 78
       },
       "undocumented": null,
       "highlights": [
@@ -623,7 +661,7 @@
       "build": {
         "platform": "darwin/arm64",
         "size_bytes": {
-          "before": 1170079039,
+          "before": 1168597500,
           "after": 1109396287
         }
       },
@@ -7657,31 +7695,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "t3",
-      "name": "T3 Code",
-      "version": "0.1.5",
-      "released_at": "2026-10-29T13:12:42.48Z",
-      "captured_at": "2026-11-13T14:02:26.572801989Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.0.45",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null,
-      "attempted_at": "2026-11-13T14:02:26.572801989Z",
-      "attempts": 1
     }
   ]
 }

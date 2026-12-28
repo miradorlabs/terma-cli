@@ -469,7 +469,7 @@
     },
     {
       "version": "19.56994.0",
-      "previous": "19.39161.7",
+      "previous": "19.39161.8",
       "changes": [
         {
           "id": "model.params.safeguards.0.classifier_context.rules.allow.3.rule",
@@ -1048,6 +1048,14 @@
           "documented": null
         },
         {
+          "id": "network.egress.GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+          "impact": "notable",
+          "documented": null
+        },
+        {
           "id": "network.egress.GET downloads.claude.ai/claude-code-releases/rc/<hex>/2.1.354/darwin-arm64/claude.app.tar.zst",
           "category": "network",
           "op": "removed",
@@ -1060,6 +1068,30 @@
           "category": "network",
           "op": "added",
           "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.354/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_available",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: desktop_update_available",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_download_network",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: desktop_update_download_network",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_downloaded",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: desktop_update_downloaded",
           "impact": "notable",
           "documented": null
         },
@@ -1083,8 +1115,46 @@
           "id": "binary.app.size_bytes",
           "category": "binary",
           "op": "changed",
-          "title": "Binary app.size_bytes: 1170079039 → 1109396287",
+          "title": "Binary app.size_bytes: 1168597500 → 1109396287",
           "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
+      "version": "19.39161.8",
+      "previous": "19.39161.7",
+      "changes": [
+        {
+          "id": "network.egress.GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_available",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: desktop_update_available",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_download_network",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: desktop_update_download_network",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_downloaded",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: desktop_update_downloaded",
+          "impact": "notable",
           "documented": null
         }
       ]

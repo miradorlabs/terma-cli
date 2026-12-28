@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "from": "19.39161.7",
+  "to": "19.39161.8",
+  "generated_at": "2026-12-28T03:24:10.702135362Z",
+  "source": null,
+  "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1170079039,
+      "after": 1168597500
+    }
+  },
+  "summary": {
+    "changes": 4,
+    "categories": {
+      "network": 4
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 4
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "network.egress.GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "egress",
+        "GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update"
+      ],
+      "title": "New network request: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "host": "api.anthropic.com",
+        "method": "GET",
+        "path": "/api/desktop/darwin/arm64/squirrel/update",
+        "when": "before"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_available",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_available"
+      ],
+      "title": "New vendor telemetry event: desktop_update_available",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_download_network",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_download_network"
+      ],
+      "title": "New vendor telemetry event: desktop_update_download_network",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_downloaded",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_downloaded"
+      ],
+      "title": "New vendor telemetry event: desktop_update_downloaded",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

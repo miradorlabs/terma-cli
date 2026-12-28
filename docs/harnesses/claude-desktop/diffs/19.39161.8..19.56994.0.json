@@ -1,25 +1,25 @@
 {
   "schema_version": 1,
   "harness": "claude-desktop",
-  "from": "19.39161.7",
+  "from": "19.39161.8",
   "to": "19.56994.0",
-  "generated_at": "2026-12-23T17:22:34.50374Z",
+  "generated_at": "2026-12-28T03:24:10.702135362Z",
   "source": null,
   "changelog": null,
   "build": {
     "platform": "darwin/arm64",
     "size_bytes": {
-      "before": 1170079039,
+      "before": 1168597500,
       "after": 1109396287
     }
   },
   "summary": {
-    "changes": 77,
+    "changes": 81,
     "categories": {
       "binary": 3,
       "cli": 30,
       "model": 38,
-      "network": 2,
+      "network": 6,
       "prompt": 1,
       "tools": 3
     },
@@ -27,7 +27,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 3,
-      "notable": 74
+      "notable": 78
     },
     "undocumented": null
   },
@@ -1623,6 +1623,29 @@
       "documented": null
     },
     {
+      "id": "network.egress.GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update"
+      ],
+      "title": "Network request no longer made: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+      "impact": "notable",
+      "before": {
+        "host": "api.anthropic.com",
+        "method": "GET",
+        "path": "/api/desktop/darwin/arm64/squirrel/update",
+        "when": "before"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
       "id": "network.egress.GET downloads.claude.ai/claude-code-releases/rc/<hex>/2.1.354/darwin-arm64/claude.app.tar.zst",
       "category": "network",
       "op": "removed",
@@ -1663,6 +1686,99 @@
         "path": "/claude-code-releases/2.1.354/darwin-arm64/claude.app.tar.zst",
         "when": "before"
       },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_available",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_available"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_update_available",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_download_network",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_download_network"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_update_download_network",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_update_downloaded",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_update_downloaded"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_update_downloaded",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -1713,9 +1829,9 @@
         "app",
         "size_bytes"
       ],
-      "title": "Binary app.size_bytes: 1170079039 → 1109396287",
+      "title": "Binary app.size_bytes: 1168597500 → 1109396287",
       "impact": "informational",
-      "before": 1170079039,
+      "before": 1168597500,
       "after": 1109396287,
       "text_diff": null,
       "terma": null,

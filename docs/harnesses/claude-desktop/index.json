@@ -8,7 +8,7 @@
     "source": null,
     "latest": "20.3155.1",
     "support": "untested",
-    "versions_tracked": 30,
+    "versions_tracked": 31,
     "first_tracked": "2026-11-03",
     "last_change": {
       "from": "20.3155.0",
@@ -127,13 +127,13 @@
         "darwin/arm64"
       ],
       "support": "supported",
-      "previous": "19.39161.7",
-      "changes": 77,
+      "previous": "19.39161.8",
+      "changes": 81,
       "categories": {
         "binary": 3,
         "cli": 30,
         "model": 38,
-        "network": 2,
+        "network": 6,
         "prompt": 1,
         "tools": 3
       },
@@ -141,7 +141,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 74
+        "notable": 78
       },
       "undocumented": null,
       "highlights": [
@@ -153,11 +153,47 @@
       "build": {
         "platform": "darwin/arm64",
         "size_bytes": {
-          "before": 1170079039,
+          "before": 1168597500,
           "after": 1109396287
         }
       },
       "attempted_at": "2026-12-22T16:22:06.316076652Z",
+      "attempts": 1
+    },
+    {
+      "version": "19.39161.8",
+      "released_at": "2026-12-28T02:34:51.042Z",
+      "captured_at": "2026-12-28T03:24:10.702135362Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.39161.7",
+      "changes": 4,
+      "categories": {
+        "network": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "New network request: GET api.anthropic.com/api/desktop/darwin/arm64/squirrel/update",
+        "New vendor telemetry event: desktop_update_available",
+        "New vendor telemetry event: desktop_update_download_network"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1170079039,
+          "after": 1168597500
+        }
+      },
+      "attempted_at": "2026-12-28T03:24:10.702135362Z",
       "attempts": 1
     },
     {
