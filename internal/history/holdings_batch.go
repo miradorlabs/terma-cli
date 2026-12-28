@@ -90,7 +90,7 @@ func buildHoldingsBatches(ids []string, maxIDs, maxBody int) [][]string {
 
 func isHoldingsBatchUnsupported(err error) bool {
 	apiErr, ok := errors.AsType[*api.Error](err)
-	return ok && !apiErr.FromAuthHost && apiErr.StatusCode == http.StatusNotFound
+	return ok && !apiErr.FromAuthHost && !apiErr.WebPage && apiErr.StatusCode == http.StatusNotFound
 }
 
 func (c *APIHoldingsChecker) legacyOnly(client *api.Client) bool {

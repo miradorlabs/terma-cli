@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -273,6 +274,10 @@ func postStatus(ctx context.Context, client *http.Client, opts Options, projectI
 	if err != nil {
 		return 0, 0
 	}
-	_ = resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if fromNetwork(resp.StatusCode, sendas.IsWebPage(resp.Header.Get("Content-Type"), answer)) {
+		return 0, 0
+	}
 	return parseRetryAfter(resp.Header.Get("Retry-After"), time.Now(), 5*time.Second), resp.StatusCode
 }

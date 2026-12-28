@@ -185,10 +185,17 @@ type postResult struct {
 }
 
 func (r postResult) captivePortal() bool {
-	if r.status == http.StatusNetworkAuthenticationRequired {
+	return fromNetwork(r.status, sendas.IsWebPage(r.contentType, r.body))
+}
+
+func fromNetwork(status int, webPage bool) bool {
+	switch status {
+	case http.StatusNetworkAuthenticationRequired:
 		return true
+	case http.StatusRequestTimeout, http.StatusRequestEntityTooLarge, http.StatusTooManyRequests:
+		return false
 	}
-	return r.status/100 == 2 && sendas.IsWebPage(r.contentType, r.body)
+	return webPage && status < 500
 }
 
 func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendRequest, body []byte, gzipped bool, path, bearer string, nameProject bool) (postResult, error) {

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,6 +23,7 @@ type Error struct {
 	RetryAfterHeader string
 
 	FromAuthHost bool
+	WebPage      bool
 }
 
 const (
@@ -104,6 +107,7 @@ func parseError(resp *http.Response) error {
 		} `json:"error"`
 	}
 	apiErr := &Error{StatusCode: resp.StatusCode, RetryAfter: min(retryAfter(resp.Header.Get("Retry-After")), time.Minute), RetryAfterHeader: resp.Header.Get("Retry-After")}
+	apiErr.WebPage = looksLikeWebPage(resp.Header.Get("Content-Type"), bufio.NewReader(bytes.NewReader(body)))
 	if json.Unmarshal(body, &envelope) == nil && envelope.Error.Message != "" {
 		apiErr.Code = envelope.Error.Code
 		apiErr.Reason = envelope.Error.Reason

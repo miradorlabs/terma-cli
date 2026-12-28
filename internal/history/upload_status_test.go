@@ -19,13 +19,17 @@ import (
 )
 
 func TestFinishDelivery(t *testing.T) {
-	for scenario, want := range map[string]int32{"blocked": 1, "empty": 1, "forbidden": 3, "expired": 0, "switched": 1, "uncollected": 0, "foreign": 0} {
+	for scenario, want := range map[string]int32{"blocked": 1, "empty": 1, "forbidden": 3, "page": 3, "expired": 0, "switched": 1, "uncollected": 0, "foreign": 0} {
 		t.Run(scenario, func(t *testing.T) {
 			var calls atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				calls.Add(1)
 				if scenario == "forbidden" && calls.Load() <= 2 {
 					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				if scenario == "page" && calls.Load() <= 2 {
+					blockPage(http.StatusUnavailableForLegalReasons)(w)
 					return
 				}
 				w.WriteHeader(http.StatusNoContent)
@@ -59,9 +63,9 @@ func TestFinishDelivery(t *testing.T) {
 			s := uploadStatus{ID: "upload", Started: now.Add(-8 * 24 * time.Hour)}
 			pending := s.finish(t.Context(), opts, &Summary{}, nil, nil, nil)
 			switched = false
-			if scenario == "forbidden" {
+			if scenario == "forbidden" || scenario == "page" {
 				if !pending || calls.Load() != 2 || len(opts.Transport.SignIn.(*fakeSignIn).refused) != 0 {
-					t.Fatal("dropped finish after reusing the refused token")
+					t.Fatal("dropped the finish, or had the token rotated")
 				}
 			} else if scenario == "uncollected" || scenario == "foreign" {
 				if pending || calls.Load() != 0 {

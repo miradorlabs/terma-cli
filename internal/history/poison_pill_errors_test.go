@@ -44,6 +44,14 @@ func captivePortal(w http.ResponseWriter) {
 	_, _ = w.Write([]byte("<html>sign in to the network</html>"))
 }
 
+func blockPage(code int) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		w.WriteHeader(code)
+		_, _ = w.Write([]byte("<!DOCTYPE html><html><body>Blocked by your network</body></html>"))
+	}
+}
+
 func sendSequence(t *testing.T, steps ...func(http.ResponseWriter)) error {
 	t.Helper()
 	var n atomic.Int32
@@ -174,6 +182,32 @@ func TestNeutralFailuresNeverStrikeOrQuarantine(t *testing.T) {
 					t.Fatalf("run %d: %v, want a neutral stop", run, err)
 				}
 				assertStillAtTwoStrikes(t, r, run)
+			}
+		})
+	}
+}
+
+func TestBlockPageLeavesEverySessionToUpload(t *testing.T) {
+	t.Parallel()
+	for _, code := range []int{
+		http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
+		http.StatusMethodNotAllowed, http.StatusUnavailableForLegalReasons,
+	} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			t.Parallel()
+			r := newPoisonRig(t, 7, 1, func(w http.ResponseWriter, _ string) { blockPage(code)(w) })
+			signIn := &fakeSignIn{account: "acc1", tokens: []string{"t1", "t2"}}
+			r.opts.Transport.SignIn = signIn
+			sum := r.run()
+			if len(sum.Failed) != 0 || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable {
+				t.Errorf("behind the page: failed=%d issues=%+v, want nothing set aside and a retryable stop", len(sum.Failed), sum.ProjectIssues)
+			}
+			if len(signIn.refused) != 0 {
+				t.Errorf("the page had the sign-in's token rotated: %v", signIn.refused)
+			}
+			r.setReply(func(w http.ResponseWriter, _ string) { w.WriteHeader(http.StatusOK) })
+			if sum := r.run(); sum.SentSessions != 7 {
+				t.Errorf("page gone: sent %d of 7 sessions, %d still failed", sum.SentSessions, len(r.state().Failed))
 			}
 		})
 	}

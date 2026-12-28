@@ -26,9 +26,10 @@ func classifyHoldingsError(err error) (holdingsFailure, int) {
 		return holdingsOffline, 0
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {
-		switch apiErr.StatusCode {
-		case http.StatusNetworkAuthenticationRequired:
+		if fromNetwork(apiErr.StatusCode, apiErr.WebPage) {
 			return holdingsOffline, apiErr.StatusCode
+		}
+		switch apiErr.StatusCode {
 		case http.StatusTooManyRequests, http.StatusServiceUnavailable:
 			return holdingsThrottled, apiErr.StatusCode
 		case http.StatusRequestTimeout, http.StatusBadGateway, http.StatusGatewayTimeout:

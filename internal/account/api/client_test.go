@@ -242,6 +242,27 @@ func TestClient_RetriesOnceAfterUnexpected401(t *testing.T) {
 	}
 }
 
+func TestClient_AWebPageNeverSpendsTheSignIn(t *testing.T) {
+	t.Parallel()
+	var refreshes atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == tokenPath {
+			refreshes.Add(1)
+		}
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte("<!DOCTYPE html><html><body>Sign in to use this network</body></html>"))
+	}))
+	defer srv.Close()
+	client := newTestClient(t, srv.URL, liveCredential(), "project-123")
+	if err := client.Get(t.Context(), "/v1/identity", nil, &map[string]any{}); !errors.Is(err, ErrCaptivePortal) {
+		t.Errorf("err = %v, want ErrCaptivePortal", err)
+	}
+	if n := refreshes.Load(); n != 0 {
+		t.Errorf("a proxy's page had the sign-in's token rotated %d times", n)
+	}
+}
+
 func TestClient_SurfacesGatewayErrorEnvelope(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
