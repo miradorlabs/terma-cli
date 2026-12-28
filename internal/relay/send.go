@@ -55,8 +55,8 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	defer func() { _ = resp.Body.Close() }()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	switch code := resp.StatusCode; {
-	case code/100 == 2 && sendas.IsWebPage(resp.Header.Get("Content-Type"), answer):
-		return retry, 0, fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
+	case code != http.StatusRequestEntityTooLarge && sendas.IsWebPage(resp.Header.Get("Content-Type"), answer):
+		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
 	case code/100 == 2:
 		return sent, 0, "", partialSuccess(answer)
 	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:

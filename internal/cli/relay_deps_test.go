@@ -22,6 +22,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const acmeWeb = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -240,6 +241,20 @@ func TestAHeartbeatFollowsNoRedirect(t *testing.T) {
 	}
 	if n := followed.Load(); n != 0 {
 		t.Fatalf("the heartbeat followed a redirect %d times", n)
+	}
+}
+
+func TestAWebPageDeliversNoHeartbeat(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusUnauthorized} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>Sign in to use this network</body></html>")
+		}))
+		t.Cleanup(srv.Close)
+		if err := sendHeartbeat(t.Context(), srv.URL, "user-token", "project", &logspb.LogsData{}); !errors.Is(err, sendas.ErrWebPage) {
+			t.Errorf("a heartbeat a web page answered with %d: %v, want ErrWebPage", status, err)
+		}
 	}
 }
 
