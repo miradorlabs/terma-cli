@@ -20878,8 +20878,32 @@
           ]
         },
         "26.1218.102019": {
-          "captured_at": "2026-12-28T17:09:04.01476491Z",
-          "captured": false
+          "captured_at": "2026-12-28T23:20:16.713925585Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6-luna",
+              "role": "side_request"
+            }
+          ]
         },
         "26.1218.42203": {
           "captured_at": "2026-12-22T17:01:18.015765682Z",
