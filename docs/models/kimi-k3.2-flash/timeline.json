@@ -3,6 +3,114 @@
   "id": "kimi-k3.2-flash",
   "steps": [
     {
+      "at": "2026-12-28T14:14:07.786160711Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: now Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+          "impact": "notable",
+          "before": null,
+          "after": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 943,718 → 1,048,576",
+          "impact": "notable",
+          "before": 943718,
+          "after": 1048576,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/released_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "released_at"
+          ],
+          "title": "Release date: now 2026-12-22",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-12-22",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/sampling_parameters",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "sampling_parameters"
+          ],
+          "title": "Sampling parameters: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/structured_outputs",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "structured_outputs"
+          ],
+          "title": "Structured outputs: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-25T14:52:13.067334294Z",
       "event": "listed",
       "changes": []

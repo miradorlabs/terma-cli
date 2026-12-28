@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T13:14:34.992854053Z",
+  "generated_at": "2026-12-28T14:14:07.786160711Z",
   "events": [
+    {
+      "at": "2026-12-28T14:14:07.786160711Z",
+      "model": "kimi-k3.2-flash",
+      "vendor": "moonshot",
+      "name": "Kimi K3.2 Flash",
+      "event": "changed",
+      "changes": 6,
+      "highlights": [
+        "Description: now Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+        "Max output: 943,718 → 1,048,576",
+        "Open weights: now no"
+      ]
+    },
     {
       "at": "2026-12-28T13:14:34.992854053Z",
       "model": "gemini-3.1-flash-lite-preview",
@@ -1898,15 +1911,6 @@
       "model": "deepseek-chat",
       "vendor": "deepseek",
       "name": "DeepSeek V3",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "codestral-latest",
-      "vendor": "mistral",
-      "name": "Codestral (latest)",
       "event": "listed",
       "changes": 0,
       "highlights": []

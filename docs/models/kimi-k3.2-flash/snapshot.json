@@ -9,34 +9,48 @@
   "facts": {
     "context_window": 1048576,
     "default_effort": "max",
+    "description": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
     "input_modalities": [
       "text",
       "image",
       "video"
     ],
-    "max_output": 943718,
+    "max_output": 1048576,
     "name": "Kimi K3.2 Flash",
+    "open_weights": false,
     "output_modalities": [
       "text"
     ],
     "reasoning": true,
     "reasoning_efforts": [
-      "max",
-      "xhigh",
-      "high",
+      "low",
       "medium",
-      "low"
+      "high",
+      "xhigh",
+      "max"
     ],
+    "released_at": "2026-12-22",
+    "sampling_parameters": false,
+    "structured_outputs": true,
     "tool_calling": true
   },
   "provenance": {
     "context_window": {
+      "models.dev": 1048576,
       "openrouter": 1048576
     },
     "default_effort": {
       "openrouter": "max"
     },
+    "description": {
+      "models.dev": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks"
+    },
     "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
       "openrouter": [
         "text",
         "image",
@@ -44,20 +58,36 @@
       ]
     },
     "max_output": {
+      "models.dev": 1048576,
       "openrouter": 943718
     },
     "name": {
+      "models.dev": "Kimi K3.2 Flash",
       "openrouter": "Kimi K3.2 Flash"
     },
+    "open_weights": {
+      "models.dev": false
+    },
     "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
       "openrouter": [
         "text"
       ]
     },
     "reasoning": {
+      "models.dev": true,
       "openrouter": true
     },
     "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
       "openrouter": [
         "max",
         "xhigh",
@@ -66,12 +96,25 @@
         "low"
       ]
     },
+    "released_at": {
+      "models.dev": "2026-12-22"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
     "tool_calling": {
+      "models.dev": true,
       "openrouter": true
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "max_output"
+  ],
   "sources": {
+    "models.dev": "https://models.dev",
     "openrouter": "https://openrouter.ai/moonshotai/kimi-k3.2-flash"
   },
   "docs": {},
