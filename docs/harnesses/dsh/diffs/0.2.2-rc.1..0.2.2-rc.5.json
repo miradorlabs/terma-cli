@@ -9,7 +9,7 @@
   },
   "changelog": {
     "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5",
-    "text": "[中文](#cn-v0.2.2-rc.5) | [English](#en-v0.2.2-rc.5)\r\n\r\n<h3 id=\"cn-v0.2.2-rc.5\">体验优化</h3>\r\n\r\n- DeepSeek 模型使用 DeepSeek 服务端搜索，搜索不按次收费；其他模型默认使用 DeepSeek Search API。 @LegGasai\r\n\r\n<h3 id=\"en-v0.2.2-rc.5\">Improvements</h3>\r\n\r\n- DeepSeek models use DeepSeek server-side search with no per-search charge; other models default to DeepSeek Search API. by @LegGasai\r\n\r\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.2.2-rc.4...dsh-v0.2.2-rc.5"
+    "text": "### Improvements\r\n\r\n- DeepSeek models use DeepSeek server-side search with no per-search charge; other models default to DeepSeek Search API. by @LegGasai\r\n\r\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.2.2-rc.4...dsh-v0.2.2-rc.5"
   },
   "build": {
     "platform": "darwin/arm64",

@@ -1,30 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T17:09:04.01476491Z",
+  "generated_at": "2026-12-28T23:20:16.713925585Z",
   "versions": [
     {
       "harness": "codex-desktop",
       "name": "Codex app",
       "version": "26.1218.102019",
       "released_at": "2026-12-28T16:15:30Z",
-      "captured_at": "2026-12-28T17:09:04.01476491Z",
-      "platforms": [],
-      "support": "untested",
+      "captured_at": "2026-12-28T23:20:16.713925585Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
       "previous": "26.1218.51550",
-      "changes": 0,
-      "categories": {},
+      "changes": 6,
+      "categories": {
+        "binary": 1,
+        "cli": 3,
+        "network": 2
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
-        "notable": 0
+        "informational": 1,
+        "notable": 5
       },
       "undocumented": null,
-      "highlights": [],
-      "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-28T17:09:04.01476491Z",
-      "attempts": 1
+      "highlights": [
+        "The app's agent's CODEX_MCP_PARENT_PID: 2165 → 2544",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1646216546,
+          "after": 1646220152
+        }
+      },
+      "attempted_at": "2026-12-28T23:20:16.713925585Z",
+      "attempts": 2
     },
     {
       "harness": "claude-desktop",
