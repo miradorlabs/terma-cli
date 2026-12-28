@@ -3,6 +3,46 @@
   "id": "muse-glimmer-1.5",
   "steps": [
     {
+      "at": "2026-12-28T11:52:22.39082911Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/context_window",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "context_window"
+          ],
+          "title": "Context window: 262,144 → 1,048,576",
+          "impact": "notable",
+          "before": 262144,
+          "after": 1048576,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 65,536 → 943,718",
+          "impact": "notable",
+          "before": 65536,
+          "after": 943718,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-27T05:37:20.201878208Z",
       "event": "changed",
       "changes": [

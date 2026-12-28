@@ -7,7 +7,7 @@
   "first_seen": "2026-12-22T17:10:49.826994687Z",
   "listed": true,
   "facts": {
-    "context_window": 262144,
+    "context_window": 1048576,
     "default_effort": "medium",
     "input_modalities": [
       "text",
@@ -15,7 +15,7 @@
       "video"
     ],
     "knowledge_cutoff": "2026-02-28",
-    "max_output": 65536,
+    "max_output": 943718,
     "name": "Muse Glimmer 1.5",
     "output_modalities": [
       "text"
@@ -31,7 +31,7 @@
   },
   "provenance": {
     "context_window": {
-      "openrouter": 262144
+      "openrouter": 1048576
     },
     "default_effort": {
       "openrouter": "medium"
@@ -47,7 +47,7 @@
       "openrouter": "2026-02-28"
     },
     "max_output": {
-      "openrouter": 65536
+      "openrouter": 943718
     },
     "name": {
       "openrouter": "Muse Glimmer 1.5"

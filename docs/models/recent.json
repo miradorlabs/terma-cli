@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T09:30:10.424473336Z",
+  "generated_at": "2026-12-28T11:52:22.39082911Z",
   "events": [
+    {
+      "at": "2026-12-28T11:52:22.39082911Z",
+      "model": "muse-glimmer-1.5",
+      "vendor": "meta",
+      "name": "Muse Glimmer 1.5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Context window: 262,144 → 1,048,576",
+        "Max output: 65,536 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-28T09:30:10.424473336Z",
       "model": "deepseek-v4.1-flash-1017",
@@ -1894,17 +1906,6 @@
       "event": "listed",
       "changes": 0,
       "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-sonnet-5-5",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 5.5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Fast Claude model for everyday coding, agents, and knowledge work"
-      ]
     }
   ]
 }
