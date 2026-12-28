@@ -37,7 +37,7 @@
   "provenance": {
     "context_window": {
       "models.dev": 1000000,
-      "openrouter": 500000
+      "openrouter": 1048576
     },
     "default_effort": {
       "openrouter": "high"
@@ -113,7 +113,6 @@
   },
   "disagreements": [
     "name",
-    "context_window",
     "max_output"
   ],
   "sources": {
