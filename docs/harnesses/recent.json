@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T03:24:10.702135362Z",
+  "generated_at": "2026-12-28T17:09:04.01476491Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1218.102019",
+      "released_at": "2026-12-28T16:15:30Z",
+      "captured_at": "2026-12-28T17:09:04.01476491Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "26.1218.51550",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-28T17:09:04.01476491Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -7672,29 +7696,6 @@
           "after": 268972064
         }
       }
-    },
-    {
-      "harness": "dsh",
-      "name": "DeepSeek Harness",
-      "version": "0.2.1-rc.5",
-      "released_at": "2026-10-29T14:15:23.355Z",
-      "captured_at": "2026-11-05T11:12:22.390019Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.2.1-rc.2",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }
