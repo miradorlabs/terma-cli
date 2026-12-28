@@ -32,6 +32,7 @@ func TestFinishDelivery(t *testing.T) {
 					blockPage(http.StatusUnavailableForLegalReasons)(w)
 					return
 				}
+				w.Header().Set("Content-Type", "text/html")
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			defer srv.Close()
