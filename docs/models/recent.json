@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T22:11:08.988698939Z",
+  "generated_at": "2026-12-28T09:30:10.424473336Z",
   "events": [
+    {
+      "at": "2026-12-28T09:30:10.424473336Z",
+      "model": "deepseek-v4.1-flash-1017",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 393,216 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-27T22:11:08.988698939Z",
       "model": "deepseek-v4.1-flash-1017",
@@ -1893,17 +1904,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Fast Claude model for everyday coding, agents, and knowledge work"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-sonnet-5",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Everyday Claude agent model for coding, planning, browsing, and general work"
       ]
     }
   ]
