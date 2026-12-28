@@ -105,6 +105,9 @@ func (c *chaosRun) delivery() chaosDelivery {
 			seen[chaosRecord{session, chaosHookFiles, p}]++
 		}
 	}
+	for _, s := range c.sb.Receiver.Spans() {
+		seen[chaosRecord{s.Attrs["session.id"], chaosRelaySpan, s.Attrs["request_id"]}]++
+	}
 	c.ledger.mu.Lock()
 	defer c.ledger.mu.Unlock()
 	d.expected = len(c.ledger.expected)

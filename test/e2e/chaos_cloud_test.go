@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,7 +14,10 @@ import (
 	"time"
 )
 
-const chaosAccessTTL = 75 * time.Second
+const (
+	chaosAccessTTL      = 75 * time.Second
+	chaosPolicyRevision = 7
+)
 
 type chaosUser struct{ name, id, org, project string }
 
@@ -32,6 +36,7 @@ type chaosGrant struct {
 type chaosAccess struct {
 	grant   *chaosGrant
 	expires time.Time
+	lost    bool
 }
 
 type chaosEdge struct {
@@ -61,6 +66,9 @@ func (e *chaosEdge) serve(w http.ResponseWriter, r *http.Request, next http.Hand
 	mode, release := e.mode, e.release
 	if mode != "" {
 		e.hits++
+	}
+	if mode == "watch" {
+		mode = ""
 	}
 	e.mu.Unlock()
 	drop := func() {
@@ -99,14 +107,16 @@ func (e *chaosEdge) serve(w http.ResponseWriter, r *http.Request, next http.Hand
 		next(httptest.NewRecorder(), r)
 		<-release
 		drop()
-	default:
+	case "":
 		next(w, r)
+	default:
+		answerBadly(mode, w, r, release, next)
 	}
 }
 
 type chaosCloud struct {
-	sb           *Sandbox
-	ingest, auth chaosEdge
+	sb                *Sandbox
+	ingest, auth, api chaosEdge
 
 	mu      sync.Mutex
 	minted  int32
@@ -114,12 +124,20 @@ type chaosCloud struct {
 	refresh map[string]*chaosGrant
 	codes   map[string]*chaosUser
 	reused  int
+
+	syncedAt, membersAt time.Time
+	lostHits            int
+	rotationDown        bool
+	policyUnset         bool
+	policyRevision      int
+	policyHits          int
 }
 
 func newChaosCloud(sb *Sandbox) *chaosCloud {
-	c := &chaosCloud{sb: sb, access: map[string]chaosAccess{}, refresh: map[string]*chaosGrant{}, codes: map[string]*chaosUser{}}
+	c := &chaosCloud{sb: sb, access: map[string]chaosAccess{}, refresh: map[string]*chaosGrant{}, codes: map[string]*chaosUser{}, policyRevision: chaosPolicyRevision}
 	c.ingest.set("")
 	c.auth.set("")
+	c.api.set("")
 	return c
 }
 
@@ -162,14 +180,19 @@ func (c *chaosCloud) owner(authorization string) *chaosUser {
 
 func (c *chaosCloud) front(w http.ResponseWriter, r *http.Request) bool {
 	switch {
-	case r.URL.Path == "/v1/logs", r.URL.Path == "/v1/traces", r.URL.Path == "/v1/metrics":
+	case isIngest(r):
 		c.ingest.serve(w, r, c.serveIngest)
 	case r.URL.Path == "/v1/auth/user/token", r.URL.Path == "/v1/auth/user/token/recover":
 		c.auth.serve(w, r, c.serveToken)
 	case strings.HasPrefix(r.URL.Path, "/v1/auth/user/revoke"):
-		c.serveRevoke(w, r)
+		c.api.serve(w, r, c.serveRevoke)
 	default:
-		c.serveAPI(w, r)
+		if r.URL.Path == "/v1/policy" {
+			c.mu.Lock()
+			c.policyHits++
+			c.mu.Unlock()
+		}
+		c.api.serve(w, r, c.serveAPI)
 	}
 	return true
 }
@@ -177,10 +200,20 @@ func (c *chaosCloud) front(w http.ResponseWriter, r *http.Request) bool {
 func (c *chaosCloud) authorize(w http.ResponseWriter, r *http.Request) *chaosUser {
 	c.mu.Lock()
 	a, ok := c.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
-	live := ok && !a.grant.ended && time.Now().Before(a.expires)
+	now := time.Now()
+	syncing, gone := now.Before(c.syncedAt), ok && a.lost
+	if gone && (!syncing || isDataHost(r)) {
+		c.lostHits++
+	}
+	live := ok && !a.grant.ended && now.Before(a.expires) && !gone
+	waiting := live && now.Before(c.membersAt)
 	c.mu.Unlock()
-	if !live {
-		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "", "invalid or expired access token")
+	switch {
+	case waiting, gone && syncing && !isDataHost(r):
+		refuse(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "AUTHORIZATION_UNAVAILABLE", chaosUnavailable)
+		return nil
+	case !live:
+		refuse(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "", "invalid or expired user token")
 		return nil
 	}
 	return a.grant.user
@@ -190,6 +223,12 @@ func (c *chaosCloud) serveIngest(w http.ResponseWriter, r *http.Request) {
 	if c.authorize(w, r) == nil {
 		return
 	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, chaosIngestLimit+1))
+	if err != nil || len(body) > chaosIngestLimit {
+		refuse(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "", "failed to read request body")
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
 	c.sb.Receiver.srv.Handler.ServeHTTP(w, r)
 }
 
@@ -214,6 +253,13 @@ func (c *chaosCloud) serveToken(w http.ResponseWriter, r *http.Request) {
 		}
 	case c.refresh[body.RefreshToken] != nil:
 		g = c.refresh[body.RefreshToken]
+		if body.RefreshToken == g.current || body.RefreshToken == g.last {
+			c.killAccessLocked(g)
+		}
+		if c.rotationDown {
+			refuse(w, r, http.StatusServiceUnavailable, "UNAVAILABLE", "", "backend temporarily unavailable")
+			return
+		}
 		switch body.RefreshToken {
 		case g.current:
 			g.last, g.current = g.current, c.mintLocked(userRefreshPrefix)
@@ -225,15 +271,15 @@ func (c *chaosCloud) serveToken(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if g == nil || g.ended {
-		code := "UNAUTHENTICATED"
+		reason := ""
 		if strings.HasSuffix(r.URL.Path, "/recover") {
-			code = "SESSION_ENDED"
+			reason = "SESSION_ENDED"
 		}
-		writeAuthError(w, http.StatusUnauthorized, code, "", "this session is over")
+		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", reason, "invalid or expired credentials")
 		return
 	}
 	access := c.mintLocked(userAccessPrefix)
-	c.access[access] = chaosAccess{g, time.Now().Add(chaosAccessTTL)}
+	c.access[access] = chaosAccess{grant: g, expires: time.Now().Add(chaosAccessTTL)}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": access, "refresh_token": g.current, "token_type": "Bearer",
 		"expires_in": int(chaosAccessTTL / time.Second), "session_id": g.id, "family_id": g.id,
@@ -267,12 +313,12 @@ func (c *chaosCloud) serveAPI(w http.ResponseWriter, r *http.Request) {
 	case "/v1/projects":
 		out = map[string]any{"projects": []map[string]any{{"id": u.project, "name": u.name, "organization_id": u.org, "is_default": true}}}
 	case "/v1/policy":
-		out = map[string]any{"revision": 1, "updated_at": "2026-09-30T12:27:05Z", "policy": map[string]any{"version": "1.1", "terma": map[string]any{
-			"git_hooks": true, "capture": map[string]bool{"exclude_prompts": false, "exclude_tool_content": false},
-			"per_repository": map[string][]string{"repositories": c.sb.Repositories},
-		}}}
+		c.servePolicy(w)
+		return
+	case "/v1/harness-notifications/poll":
+		out = map[string]any{"notifications": []string{}, "next_since": map[string]any{}}
 	default:
-		http.NotFound(w, r)
+		writeAuthError(w, http.StatusNotFound, "NOT_FOUND", "", "no coach guide is served here")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

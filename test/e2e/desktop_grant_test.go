@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -125,8 +126,15 @@ func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) 
 }
 
 func (sb *Sandbox) grantSetup(user, org string, grant func(request map[string]any) string, args ...string) (map[string]any, string, error) {
-	t := sb.T
-	t.Helper()
+	sb.T.Helper()
+	first, out, err := sb.tryGrantSetup(user, org, grant, args...)
+	if first == nil {
+		sb.T.Fatalf("setup answered no JSON: %v:\n%s", err, out)
+	}
+	return first, out, err
+}
+
+func (sb *Sandbox) tryGrantSetup(user, org string, grant func(request map[string]any) string, args ...string) (map[string]any, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, sb.Terma, append([]string{"setup", "-y", "--desktop-grant", "--insecure-storage",
@@ -138,29 +146,30 @@ func (sb *Sandbox) grantSetup(user, org string, grant func(request map[string]an
 	cmd.Stderr = &stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		t.Fatal(err)
+		return nil, "", err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		t.Fatal(err)
+		return nil, "", err
 	}
 	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+		return nil, "", err
 	}
 	if _, err := io.WriteString(stdin, `{"user_id":"`+user+`","org_id":"`+org+`"}`+"\n"); err != nil {
-		t.Fatal(err)
+		_ = cmd.Wait()
+		return nil, stderr.String(), err
 	}
 	lines := bufio.NewReader(stdout)
 	line, err := lines.ReadString('\n')
 	var first map[string]any
 	if err != nil || json.Unmarshal([]byte(line), &first) != nil {
-		_ = cmd.Wait()
-		t.Fatalf("stdout's first line %q is not JSON (%v); stderr:\n%s", line, err, stderr.String())
+		return nil, line + stderr.String(), cmp.Or(cmd.Wait(), errors.New("the first line is not JSON"))
 	}
 	if _, asked := first["challenge"]; asked {
 		if code := grant(first); code != "" {
 			if _, err := io.WriteString(stdin, `{"code":"`+code+`"}`+"\n"); err != nil {
-				t.Fatal(err)
+				_ = cmd.Wait()
+				return nil, stderr.String(), err
 			}
 		}
 	}
