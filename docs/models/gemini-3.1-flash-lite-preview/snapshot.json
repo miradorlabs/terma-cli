@@ -7,8 +7,6 @@
   "first_seen": "2026-11-11T14:15:45.0307666Z",
   "listed": true,
   "facts": {
-    "context_window": 1048576,
-    "default_effort": "minimal",
     "features": [
       "code execution",
       "context caching",
@@ -34,13 +32,6 @@
       "text"
     ],
     "reasoning": true,
-    "reasoning_efforts": [
-      "high",
-      "medium",
-      "low",
-      "minimal",
-      "none"
-    ],
     "released_at": "2026-03-03",
     "replacement": "gemini-3.1-flash-lite",
     "retires_at": "2026-05-25",
@@ -58,12 +49,6 @@
     ]
   },
   "provenance": {
-    "context_window": {
-      "openrouter": 1048576
-    },
-    "default_effort": {
-      "openrouter": "minimal"
-    },
     "features": {
       "google-docs": [
         "code execution",
@@ -84,46 +69,24 @@
         "video",
         "audio",
         "pdf"
-      ],
-      "openrouter": [
-        "text",
-        "image",
-        "video",
-        "file",
-        "audio"
       ]
     },
     "max_input": {
       "google-docs": 1048576
     },
     "max_output": {
-      "google-docs": 65536,
-      "openrouter": 65536
+      "google-docs": 65536
     },
     "name": {
-      "google-docs": "Gemini 3.1 Flash-Lite preview",
-      "openrouter": "Gemini 3.1 Flash Lite Preview"
+      "google-docs": "Gemini 3.1 Flash-Lite preview"
     },
     "output_modalities": {
       "google-docs": [
         "text"
-      ],
-      "openrouter": [
-        "text"
       ]
     },
     "reasoning": {
-      "google-docs": true,
-      "openrouter": true
-    },
-    "reasoning_efforts": {
-      "openrouter": [
-        "high",
-        "medium",
-        "low",
-        "minimal",
-        "none"
-      ]
+      "google-docs": true
     },
     "released_at": {
       "google-docs": "2026-03-03"
@@ -132,8 +95,7 @@
       "google-docs": "gemini-3.1-flash-lite"
     },
     "retires_at": {
-      "google-docs": "2026-05-25",
-      "openrouter": "2026-12-28"
+      "google-docs": "2026-05-25"
     },
     "snapshots": {
       "google-docs": [
@@ -147,8 +109,7 @@
       "google-docs": true
     },
     "tool_calling": {
-      "google-docs": true,
-      "openrouter": true
+      "google-docs": true
     },
     "unsupported_features": {
       "google-docs": [
@@ -159,13 +120,9 @@
       ]
     }
   },
-  "disagreements": [
-    "name",
-    "retires_at"
-  ],
+  "disagreements": [],
   "sources": {
-    "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite-preview",
-    "openrouter": "https://openrouter.ai/google/gemini-3.1-flash-lite-preview"
+    "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite-preview"
   },
   "docs": {
     "overview": {

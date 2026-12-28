@@ -3,6 +3,69 @@
   "id": "gemini-3.1-flash-lite-preview",
   "steps": [
     {
+      "at": "2026-12-28T13:14:34.992854053Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/context_window",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "context_window"
+          ],
+          "title": "Context window: no longer stated (was 1,048,576)",
+          "impact": "notable",
+          "before": 1048576,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/default_effort",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "default_effort"
+          ],
+          "title": "Default effort: no longer stated (was minimal)",
+          "impact": "notable",
+          "before": "minimal",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning_efforts",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "reasoning_efforts"
+          ],
+          "title": "Reasoning effort: no longer stated (was high, medium, low, minimal, none)",
+          "impact": "notable",
+          "before": [
+            "high",
+            "medium",
+            "low",
+            "minimal",
+            "none"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": [
