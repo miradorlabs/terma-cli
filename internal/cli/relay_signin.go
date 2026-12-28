@@ -64,9 +64,9 @@ func (s *signInSource) Lane() (account string, generation uint64) {
 		return s.account, s.generation
 	}
 	var gen uint64
-	s.account, s.accountFiles = readLaneAsOne(s.cfg.Dir, 1, func() (lane string) {
+	s.account, s.accountFiles = readLaneAsOne(s.cfg.Dir, 1, func() (lane string, settled bool) {
 		lane, gen = s.readAccount()
-		return lane
+		return lane, true
 	})
 	s.generation = gen
 	s.accountRead = s.account != sendas.AccountUnreadable
@@ -75,19 +75,23 @@ func (s *signInSource) Lane() (account string, generation uint64) {
 
 const maxLaneReads = 5
 
-func readLaneAsOne(dir string, maxReads int, read func() string) (lane string, files [2]os.FileInfo) {
+func readLaneAsOne(dir string, maxReads int, read func() (lane string, settled bool)) (lane string, files [2]os.FileInfo) {
 	files = profileFiles(dir)
-	lane = read()
+	lane, settled := read()
 	for reads := 1; ; reads++ {
 		now := profileFiles(dir)
-		if sameFiles(files, now) {
+		if settled && sameFiles(files, now) {
 			return lane, files
 		}
 		if !unchanged(files[0], now[0]) {
 			return sendas.AccountUnreadable, now
 		}
 		files = now
-		if reads == maxReads || read() != lane {
+		if reads == maxReads {
+			return sendas.AccountUnreadable, files
+		}
+		var again string
+		if again, settled = read(); again != lane {
 			return sendas.AccountUnreadable, files
 		}
 	}
