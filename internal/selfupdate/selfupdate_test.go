@@ -112,7 +112,7 @@ func zipWith(t *testing.T, name string, content []byte) []byte {
 
 func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 	t.Parallel()
-	newBinary := []byte("#!/bin/sh\necho new\n")
+	newBinary := binaryOf("v9.0.0")
 	archive := archiveWith(t, "terma", newBinary)
 	exeName := "terma"
 	if runtime.GOOS == "windows" {

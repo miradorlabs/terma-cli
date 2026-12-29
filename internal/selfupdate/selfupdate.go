@@ -220,38 +220,20 @@ func (c *Client) Apply(ctx context.Context, rel *Release, exePath string, out io
 	if err != nil {
 		return "", err
 	}
-	if c.Replaced(exePath) {
-		return "", ErrReplaced
+	check := func(path string) error {
+		if err := runs(ctx, path, rel.Version()); err != nil {
+			return err
+		}
+		if c.Replaced(exePath) {
+			return ErrReplaced
+		}
+		return nil
 	}
-	if err := replaceExecutable(exePath, binary); err != nil {
+	if err := replaceExecutable(exePath, binary, check); err != nil {
 		return "", err
 	}
 	c.adopt(rel.Version(), exePath)
 	return rel.Version(), nil
-}
-
-func (c *Client) get(ctx context.Context, target string) ([]byte, error) {
-	return c.getUpTo(ctx, target, maxDownload)
-}
-
-func (c *Client) getUpTo(ctx context.Context, target string, limit int64) ([]byte, error) {
-	if err := c.checkDownloadOrigin(target); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", userAgentPrefix+c.Version)
-	resp, err := c.httpClient().Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s: HTTP %d", target, resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }
 
 func (c *Client) checkDownloadOrigin(target string) error {
@@ -271,8 +253,7 @@ func (c *Client) checkDownloadOrigin(target string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf(
-		"refusing to download a release asset from %q: release downloads must come from GitHub over https", target)
+	return fmt.Errorf("refusing to download a release asset from %q: %w", target, errOrigin)
 }
 
 func isGitHubHost(host string) bool {
@@ -327,7 +308,7 @@ func extractBinary(archive []byte) ([]byte, error) {
 	return nil, errors.New("archive does not contain the terma binary")
 }
 
-func replaceExecutable(exePath string, binary []byte) error {
+func replaceExecutable(exePath string, binary []byte, check func(path string) error) error {
 	resolved, err := filepath.EvalSymlinks(exePath)
 	if err == nil {
 		exePath = resolved
@@ -352,6 +333,10 @@ func replaceExecutable(exePath string, binary []byte) error {
 		return err
 	}
 	if err := tmp.Close(); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	if err := check(name); err != nil {
 		_ = os.Remove(name)
 		return err
 	}

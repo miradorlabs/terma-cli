@@ -380,7 +380,7 @@ func TestAGlobalNpmInstallUpdatesInPlaceWithoutNpm(t *testing.T) {
 	if o := relay.Auto(context.Background(), t.TempDir(), stateDir, vendor, nil); o.Installed != "1.0.1" || o.Err != nil {
 		t.Fatalf("the relay's pass = %+v, want 1.0.1 installed in place", o)
 	}
-	if got := installedAt(t, vendor); got != "terma v1.0.1" {
+	if got := installedAt(t, vendor); got != string(binaryOf("v1.0.1")) {
 		t.Fatalf("the vendor binary is %q", got)
 	}
 	if _, err := os.Stat(ran); err == nil {
