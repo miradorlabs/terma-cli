@@ -403,7 +403,8 @@ against the fixture provider, the window driven as a person drives it (Claude De
 the accessibility API, `desktop/ui.swift`, built with swiftc; the Codex app through its DevTools
 protocol, `cdp.go`), the app's other requests through the recording proxy. When Codex asks
 “What type of work do you do?”, the driver clicks Skip and waits for the composer to take
-focus. Claude Desktop runs in its third-party inference mode, set up with an organization's
+focus. When Claude Desktop asks “What kind of work do you do?”, it picks Engineering and
+continues. Claude Desktop runs in its third-party inference mode, set up with an organization's
 managed preferences. The Codex app signs in with an API key and uses the fixture provider.
 Besides the agent's sections
 they record how the app started its agent (its command line and environment, read from the

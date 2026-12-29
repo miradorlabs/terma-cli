@@ -421,3 +421,36 @@ await test("What type of work do you do?\nCustomize ChatGPT to fit the way you w
 		t.Fatalf("Codex composer: %v\n%s", err, out)
 	}
 }
+
+func TestClaudeDesktopWelcomeOffline(t *testing.T) {
+	welcome := []string{"Continue"}
+	for _, tc := range []struct {
+		name    string
+		screens [][]string
+		wantErr bool
+	}{
+		{"straight to a session", [][]string{welcome}, false},
+		{"asks for a role", [][]string{welcome, {"Select your role"}, {"Engineering"}, {"Continue"}}, false},
+		{"asks for a role it does not offer", [][]string{welcome, {"Select your role"}, {"Other"}}, true},
+		{"no welcome", nil, true},
+	} {
+		screens := tc.screens
+		err := claudeDesktopWelcome(func(label string, _ time.Duration) bool {
+			if len(screens) == 0 || !slices.Contains(screens[0], label) {
+				return false
+			}
+			screens = screens[1:]
+			return true
+		})
+		if (err != nil) != tc.wantErr || !tc.wantErr && len(screens) != 0 {
+			t.Errorf("%s: %v, stuck at %q", tc.name, err, screens)
+		}
+	}
+}
+
+func TestDesktopWindowLeavesOutTheMenuBarOffline(t *testing.T) {
+	tree := "AXApplication | Claude\n AXWindow | Claude\n  AXButton | Continue\n AXMenuBar | \n  AXMenuBarItem | Help\n   AXMenu | \n AXWindow | Second\n"
+	if got, want := withoutMenuBar(tree), "AXApplication | Claude\n AXWindow | Claude\n  AXButton | Continue\n AXWindow | Second\n"; got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

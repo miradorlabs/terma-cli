@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -80,9 +81,9 @@ func TestClaudeDesktopProfile(t *testing.T) {
 
 		r := LaunchDesktopApp(t, forLaunch, nil)
 		r.Snap("1-launched")
-		if !r.Press("Continue", 90*time.Second) {
-			r.Snap("2-no-continue")
-			t.Log("no Continue on Desktop's welcome screen; going on")
+		if err := claudeDesktopWelcome(r.Press); err != nil {
+			r.Snap("2-not-welcomed")
+			t.Logf("%v; going on", err)
 		}
 		time.Sleep(5 * time.Second)
 		r.Snap("2-welcomed")
@@ -143,13 +144,28 @@ func TestClaudeDesktopProfile(t *testing.T) {
 			"account's OAuth token where this run has claude-desktop-3p and the gateway.")
 		RecordNote(t, b, loginNote())
 		RecordNote(t, b, "The session was started through the app's window, through the accessibility API: the welcome screen's Continue, "+
-			"a New Claude Code Session link (claude://code/new) with the prompt and the repository, the folder's Trust workspace, and Send.")
+			"a role where the build asks for one (Engineering), a New Claude Code Session link (claude://code/new) with the prompt and the repository, the folder's Trust workspace, and Send.")
 		RecordNote(t, b, "The fixture answered the gateway's model list (GET /v1/models, which Desktop asks before it offers a session) "+
 			"with the three models the aliases of Claude Code "+pin.Version+" resolve to: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5.")
 		RecordNote(t, b, "The app reached everything but the model through the recording proxy, whose CA the machine trusted, as a company's "+
 			"inspecting proxy is: each request was answered locally and empty, but the Claude Code build Desktop downloads on its first "+
 			"session, which was a copy fetched from the same URL and checked against the checksum the release pins.")
 	})
+}
+
+func claudeDesktopWelcome(press func(label string, timeout time.Duration) bool) error {
+	if !press("Continue", 90*time.Second) {
+		return errors.New("no Continue on Desktop's welcome screen")
+	}
+	if !press("Select your role", 10*time.Second) {
+		return nil
+	}
+	for _, label := range []string{"Engineering", "Continue"} {
+		if !press(label, 30*time.Second) {
+			return fmt.Errorf("no %s to press where Desktop asks what kind of work you do", label)
+		}
+	}
+	return nil
 }
 
 const codexComposer = `timeout => new Promise(resolve => {
