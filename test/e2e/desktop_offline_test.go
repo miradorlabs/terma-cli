@@ -423,27 +423,30 @@ await test("What type of work do you do?\nCustomize ChatGPT to fit the way you w
 }
 
 func TestClaudeDesktopWelcomeOffline(t *testing.T) {
-	welcome := []string{"Continue"}
+	welcome, session := []string{"Continue"}, []string{"New session"}
 	for _, tc := range []struct {
 		name    string
 		screens [][]string
-		wantErr bool
+		wantErr string
 	}{
-		{"straight to a session", [][]string{welcome}, false},
-		{"asks for a role", [][]string{welcome, {"Select your role"}, {"Engineering"}, {"Continue"}}, false},
-		{"asks for a role it does not offer", [][]string{welcome, {"Select your role"}, {"Other"}}, true},
-		{"no welcome", nil, true},
+		{"straight to a session", [][]string{welcome, session}, ""},
+		{"asks for a role", [][]string{welcome, {"Select your role"}, {"Engineering"}, {"Continue"}, session}, ""},
+		{"asks for a role it does not offer", [][]string{welcome, {"Select your role"}, {"Other"}, session}, "no Engineering"},
+		{"asks something new", [][]string{welcome, {"Choose a theme"}}, "neither"},
+		{"no welcome", [][]string{{"Sign in"}}, "no Continue"},
 	} {
-		screens := tc.screens
-		err := claudeDesktopWelcome(func(label string, _ time.Duration) bool {
-			if len(screens) == 0 || !slices.Contains(screens[0], label) {
+		at := 0
+		press := func(label string, _ time.Duration) bool {
+			if !slices.Contains(tc.screens[at], label) {
 				return false
 			}
-			screens = screens[1:]
+			at++
 			return true
-		})
-		if (err != nil) != tc.wantErr || !tc.wantErr && len(screens) != 0 {
-			t.Errorf("%s: %v, stuck at %q", tc.name, err, screens)
+		}
+		window := func() string { return "AXButton | " + strings.Join(tc.screens[at], "\nAXButton | ") }
+		err := claudeDesktopWelcome(press, window, 0)
+		if tc.wantErr == "" && (err != nil || at != len(tc.screens)-1) || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: %v, at %q", tc.name, err, tc.screens[at])
 		}
 	}
 }

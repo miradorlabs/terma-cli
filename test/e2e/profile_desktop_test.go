@@ -81,7 +81,8 @@ func TestClaudeDesktopProfile(t *testing.T) {
 
 		r := LaunchDesktopApp(t, forLaunch, nil)
 		r.Snap("1-launched")
-		if err := claudeDesktopWelcome(r.Press); err != nil {
+		defer r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
+		if err := claudeDesktopWelcome(r.Press, r.Window, time.Minute); err != nil {
 			r.Snap("2-not-welcomed")
 			t.Logf("%v; going on", err)
 		}
@@ -107,12 +108,10 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		if !waitCalls(&agentCalls, 3*time.Minute, func(n int) {
 			r.Snap(fmt.Sprintf("4-waiting-%d", n))
 		}) {
-			r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 			t.Fatalf("Desktop's Code session sent its provider nothing:\n%s", tail(r.Window(), 4000))
 		}
 		time.Sleep(15 * time.Second)
 		r.Snap("5-replied")
-		r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 
 		agent, agentPath := desktopAgent(r, func(argv []string) bool {
 			return strings.Contains(argv[0], "/claude-code/") && filepath.Base(argv[0]) == "claude"
@@ -153,19 +152,25 @@ func TestClaudeDesktopProfile(t *testing.T) {
 	})
 }
 
-func claudeDesktopWelcome(press func(label string, timeout time.Duration) bool) error {
+func claudeDesktopWelcome(press func(label string, timeout time.Duration) bool, window func() string, timeout time.Duration) error {
 	if !press("Continue", 90*time.Second) {
 		return errors.New("no Continue on Desktop's welcome screen")
 	}
-	if !press("Select your role", 10*time.Second) {
-		return nil
-	}
-	for _, label := range []string{"Engineering", "Continue"} {
-		if !press(label, 30*time.Second) {
-			return fmt.Errorf("no %s to press where Desktop asks what kind of work you do", label)
+	for deadline := time.Now().Add(timeout); ; time.Sleep(time.Second) {
+		switch shown := window(); {
+		case strings.Contains(shown, "| New session"):
+			return nil
+		case strings.Contains(shown, "| Select your role"):
+			for _, label := range []string{"Select your role", "Engineering", "Continue"} {
+				if !press(label, 30*time.Second) {
+					return fmt.Errorf("no %s to press where Desktop asks what kind of work you do", label)
+				}
+			}
+			return nil
+		case time.Now().After(deadline):
+			return errors.New("neither a new session nor a question Desktop is known to ask came after its welcome screen")
 		}
 	}
-	return nil
 }
 
 const codexComposer = `timeout => new Promise(resolve => {

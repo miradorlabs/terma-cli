@@ -269,10 +269,10 @@ jobs:
           TERMA_E2E_UNCLASSIFIED: note
           TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'claude-desktop' && matrix.version || '' }}
           TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'codex-desktop' && matrix.version || '' }}
-          TERMA_E2E_DESKTOP_DEBUG: ${{ runner.temp }}/desktop-debug
+          TERMA_E2E_DESKTOP_DEBUG: ${{ matrix.harness == 'claude-desktop' && format('{0}/desktop-debug', runner.temp) || '' }}
           TESTS: ${{ matrix.tests }}
         run: ./bin/e2e.test -test.v -test.timeout 40m -test.run "$TESTS"
-      # What the app's window showed and its logs, to see where a failed capture got stuck.
+      # What Claude Desktop's window showed and its logs, to see where a failed capture got stuck.
       - name: Upload the window's screenshots
         if: failure()
         uses: actions/upload-artifact@v7

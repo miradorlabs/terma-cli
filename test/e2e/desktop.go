@@ -435,6 +435,8 @@ func (r *RunningApp) Snap(name string) {
 	}
 }
 
+const keptLogBytes = 1 << 20
+
 func (r *RunningApp) Keep(path string) {
 	if r.Debug == "" {
 		return
@@ -445,7 +447,7 @@ func (r *RunningApp) Keep(path string) {
 		}
 		data, err := os.ReadFile(p)
 		if err == nil {
-			_ = os.WriteFile(filepath.Join(r.Debug, filepath.Base(p)), data, 0o644)
+			_ = os.WriteFile(filepath.Join(r.Debug, filepath.Base(p)), data[max(0, len(data)-keptLogBytes):], 0o644)
 		}
 		return nil
 	})
