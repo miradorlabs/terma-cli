@@ -111,6 +111,9 @@ func TestFinishRetriesPastAStalledReply(t *testing.T) {
 					}
 				} else if stalling.Add(1) == 1 {
 					w.Header().Set("Content-Type", "text/html")
+					if stalled/100 == 4 {
+						w.Header().Set("Retry-After", "5")
+					}
 					w.WriteHeader(stalled)
 					_ = http.NewResponseController(w).Flush()
 					<-r.Context().Done()
