@@ -1,6 +1,8 @@
 package delivery
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -275,5 +278,39 @@ func TestFlushStalledHTTPAllowsAppendAndRetainsQueue(t *testing.T) {
 	}
 	if n, _, err := s.Pending(); err != nil || n != 0 {
 		t.Fatalf("queue after retry: n=%d err=%v", n, err)
+	}
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestOTLPSenderGzipsOnlyForTerma(t *testing.T) {
+	t.Parallel()
+	events := []spool.Event{{Name: "terma.commit", SessionID: "s1", Attrs: map[string]any{"ids": strings.Repeat("abcdefgh ", 400)}}}
+	for endpoint, want := range map[string]string{config.DefaultOTLPURL: "gzip", "https://collector.example": ""} {
+		sender := &otlpSender{Endpoint: endpoint, APIKey: "k", ProjectID: "p1"}
+		plain, err := sender.encodeLogs(events)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sender.HTTP = &http.Client{Transport: roundTripper(func(req *http.Request) (*http.Response, error) {
+			if got := req.Header.Get("Content-Encoding"); got != want {
+				t.Errorf("%s: Content-Encoding %q, want %q", endpoint, got, want)
+			}
+			body := io.Reader(req.Body)
+			if want == "gzip" {
+				if body, err = gzip.NewReader(req.Body); err != nil {
+					return nil, err
+				}
+			}
+			if got, _ := io.ReadAll(body); !bytes.Equal(got, plain) {
+				t.Errorf("%s: the server decodes %d bytes, want the %d encoded", endpoint, len(got), len(plain))
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		})}
+		if _, err := sender.Send(t.Context(), events); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
