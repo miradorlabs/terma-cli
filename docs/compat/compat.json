@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-28T23:20:15Z",
+  "generated_at": "2026-12-29T03:27:48Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -619,6 +619,61 @@
       "first_passed": "2026-12-24T04:31:32.805618Z",
       "terma": "terma version dev",
       "test": "TestRelayAntigravity/v1.6.4"
+    },
+    {
+      "harness": "antigravity",
+      "version": "1.6.5",
+      "platform": "darwin/arm64",
+      "capability": "global.commits",
+      "result": "pass",
+      "last_run": "2026-12-29T03:26:42.842232Z",
+      "first_passed": "2026-12-29T03:26:42.842232Z",
+      "terma": "terma version dev",
+      "test": "TestRelayAntigravity/v1.6.5/everything"
+    },
+    {
+      "harness": "antigravity",
+      "version": "1.6.5",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_allowed",
+      "result": "pass",
+      "last_run": "2026-12-29T03:26:42.842237Z",
+      "first_passed": "2026-12-29T03:26:42.842237Z",
+      "terma": "terma version dev",
+      "test": "TestRelayAntigravity/v1.6.5/everything"
+    },
+    {
+      "harness": "antigravity",
+      "version": "1.6.5",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_withheld",
+      "result": "pass",
+      "last_run": "2026-12-29T03:26:44.937438Z",
+      "first_passed": "2026-12-29T03:26:44.937438Z",
+      "terma": "terma version dev",
+      "test": "TestRelayAntigravity/v1.6.5/prompts_withheld"
+    },
+    {
+      "harness": "antigravity",
+      "version": "1.6.5",
+      "platform": "darwin/arm64",
+      "capability": "relay.only_opted_in",
+      "result": "pass",
+      "last_run": "2026-12-29T03:26:52.273002Z",
+      "first_passed": "2026-12-29T03:26:52.273002Z",
+      "terma": "terma version dev",
+      "test": "TestRelayAntigravityOnlyOptedIn/v1.6.5"
+    },
+    {
+      "harness": "antigravity",
+      "version": "1.6.5",
+      "platform": "darwin/arm64",
+      "capability": "relay.telemetry",
+      "result": "pass",
+      "last_run": "2026-12-29T03:26:48.993225Z",
+      "first_passed": "2026-12-29T03:26:48.993225Z",
+      "terma": "terma version dev",
+      "test": "TestRelayAntigravity/v1.6.5"
     },
     {
       "harness": "claude-desktop",

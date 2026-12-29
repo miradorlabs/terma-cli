@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T23:20:16.713925585Z",
+  "generated_at": "2026-12-29T03:27:50.110198339Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -9,20 +9,18 @@
       "homepage": "https://antigravity.google/product/antigravity-cli",
       "source": null,
       "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
-      "latest": "1.6.4",
+      "latest": "1.6.5",
       "support": "supported",
-      "versions_tracked": 9,
+      "versions_tracked": 10,
       "first_tracked": "2026-12-11",
       "last_change": {
-        "from": "1.6.3",
-        "to": "1.6.4",
-        "at": "2026-12-24T04:32:36.083698878Z",
-        "released_at": "2026-12-24T04:25:48Z",
-        "changes": 6,
+        "from": "1.6.4",
+        "to": "1.6.5",
+        "at": "2026-12-29T03:27:50.110198339Z",
+        "released_at": "2026-12-29T03:24:10Z",
+        "changes": 7,
         "categories": {
-          "config": 3,
-          "prompt": 1,
-          "request": 2
+          "config": 7
         }
       }
     },

@@ -7,24 +7,58 @@
     "homepage": "https://antigravity.google/product/antigravity-cli",
     "source": null,
     "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
-    "latest": "1.6.4",
+    "latest": "1.6.5",
     "support": "supported",
-    "versions_tracked": 9,
+    "versions_tracked": 10,
     "first_tracked": "2026-12-11",
     "last_change": {
-      "from": "1.6.3",
-      "to": "1.6.4",
-      "at": "2026-12-24T04:32:36.083698878Z",
-      "released_at": "2026-12-24T04:25:48Z",
-      "changes": 6,
+      "from": "1.6.4",
+      "to": "1.6.5",
+      "at": "2026-12-29T03:27:50.110198339Z",
+      "released_at": "2026-12-29T03:24:10Z",
+      "changes": 7,
       "categories": {
-        "config": 3,
-        "prompt": 1,
-        "request": 2
+        "config": 7
       }
     }
   },
   "versions": [
+    {
+      "version": "1.6.5",
+      "released_at": "2026-12-29T03:24:10Z",
+      "captured_at": "2026-12-29T03:27:50.110198339Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.4",
+      "changes": 7,
+      "categories": {
+        "config": 7
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 7,
+      "highlights": [
+        "New environment variable: AGY_LLM_GATEWAY_API_KEY_HELPER_TTL_SECONDSCLI",
+        "Environment variable no longer read: ANTIGRAVITY_AUTH_SUCCESS_APP",
+        "config.env_vars_uncertain.AGY_LLM_GATEWAY_API_KEY_HELPER added"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 315470000,
+          "after": 314652944
+        }
+      },
+      "attempted_at": "2026-12-29T03:27:50.110198339Z",
+      "attempts": 1
+    },
     {
       "version": "1.6.4",
       "released_at": "2026-12-24T04:25:48Z",

@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T23:20:16.713925585Z",
+  "generated_at": "2026-12-29T03:27:50.110198339Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.5",
+      "released_at": "2026-12-29T03:24:10Z",
+      "captured_at": "2026-12-29T03:27:50.110198339Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.4",
+      "changes": 7,
+      "categories": {
+        "config": 7
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 7,
+      "highlights": [
+        "New environment variable: AGY_LLM_GATEWAY_API_KEY_HELPER_TTL_SECONDSCLI",
+        "Environment variable no longer read: ANTIGRAVITY_AUTH_SUCCESS_APP",
+        "config.env_vars_uncertain.AGY_LLM_GATEWAY_API_KEY_HELPER added"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 315470000,
+          "after": 314652944
+        }
+      },
+      "attempted_at": "2026-12-29T03:27:50.110198339Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -7671,45 +7709,6 @@
         "size_bytes": {
           "before": 275988512,
           "after": 278848096
-        }
-      }
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.166.0",
-      "released_at": "2026-10-29T19:56:19.746Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "0.165.0",
-      "changes": 63,
-      "categories": {
-        "cli": 18,
-        "config": 24,
-        "telemetry": 21
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 2,
-        "informational": 44,
-        "notable": 17
-      },
-      "undocumented": 24,
-      "highlights": [
-        "Telemetry surface no longer sent: traces/handle_tool_call_with_source/events/codex.tool_result_ready",
-        "Telemetry surface no longer sent: traces/thread/read",
-        "Flag removed: `codex queue --add-dir`"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 261834624,
-          "after": 268972064
         }
       }
     }
