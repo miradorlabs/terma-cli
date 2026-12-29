@@ -124,13 +124,12 @@ try {
   if (($left -join ',') -ne 'terma.exe') { Fail "reinstall left $($left -join ', ')" }
 
   Write-Host '== a reinstall over a terma that is running moves it aside, twice'
-  # Start-Running starts bin1's terma.exe as a terma that stays running: setup --desktop-grant
-  # waits on stdin for its identity line, for auth.GrantTimeout (2 minutes), far longer than
-  # these installs take. A shorter timeout, or flags that change, would end it early.
+  # Start-Running starts bin1's terma.exe as a terma that stays running: `relay classify`
+  # waits on stdin until EOF, far longer than these installs take.
   function Start-Running {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = Join-Path $bin1 'terma.exe'
-    $psi.Arguments = 'setup -y --desktop-grant --org 11111111-1111-4111-8111-111111111111 --team 22222222-2222-4222-8222-222222222222'
+    $psi.Arguments = 'relay classify'
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
