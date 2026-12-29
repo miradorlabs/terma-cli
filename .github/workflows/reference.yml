@@ -6,7 +6,8 @@ name: Harness Reference new builds
 # each of them once, fully: everything the e2e suite does with a build, on macOS (its profile
 # and probes, its files profile, every contract of terma's and the field census), its Linux
 # files profile and relay contracts, and a desktop app's on a machine of its own. The build's
-# page and changelog are published together. Only complete, tested releases reach Slack.
+# page and changelog are published together. Only complete, tested releases are announced on Slack;
+# one that ran out of tries gets a note that it is held, and why.
 # live.yml is a full run by hand that publishes nothing.
 
 on:
@@ -363,7 +364,8 @@ jobs:
         env:
           BUILDS: ${{ needs.detect.outputs.builds }}
         run: TERMA_REFERENCE_BUILDS="$(paste -sd' ' - <<<"$BUILDS")" test/e2e/compatgen/publish.sh publish-reference
-      # Only releases with a complete comparison and verdict. Dry runs use the summary.
+      # Releases with a complete comparison and verdict, and a note for each one held with no try
+      # left. Dry runs use the summary.
       - name: Announce new versions
         if: success()
         continue-on-error: true

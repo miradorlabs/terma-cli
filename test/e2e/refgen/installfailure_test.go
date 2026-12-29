@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,10 @@ func releasePublisher(t *testing.T, dir string) func(night) []Announcement {
 	}
 }
 
+func announced(news []Announcement) []Announcement {
+	return slices.DeleteFunc(slices.Clone(news), func(a Announcement) bool { return a.Held != nil })
+}
+
 func TestBuildThatFailedToInstallIsNotBroken(t *testing.T) {
 	t.Setenv("TERMA_REFERENCE_MAX_ATTEMPTS", "")
 	dir := t.TempDir()
@@ -29,8 +34,8 @@ func TestBuildThatFailedToInstallIsNotBroken(t *testing.T) {
 	run(night{attempted: []buildID{{"copilot", "1.0.118"}}})
 	missing := night{attempted: []buildID{{"copilot", "1.0.119"}}}
 	for attempt := 1; attempt <= 5; attempt++ {
-		if news := run(missing); len(news) != 0 {
-			t.Fatalf("attempt %d announced %+v", attempt, news)
+		if news := run(missing); len(announced(news)) != 0 || (len(news) == 1) != (attempt >= 4) {
+			t.Fatalf("attempt %d reported %+v", attempt, news)
 		}
 		var s Snapshot
 		if err := readJSON(filepath.Join(dir, "copilot", "versions", "1.0.119.json"), &s); err != nil {
@@ -83,8 +88,8 @@ func TestOnlyLatestDesktopReleaseWaitsForRetries(t *testing.T) {
 			t.Fatalf("%s announced %+v", version, news)
 		}
 	}
-	if news := attempt("26.1212.42035"); len(news) != 0 {
-		t.Errorf("last attempt announced %+v", news)
+	if news := attempt("26.1212.42035"); len(news) != 1 || news[0].Held == nil {
+		t.Errorf("last attempt reported %+v", news)
 	}
 }
 
