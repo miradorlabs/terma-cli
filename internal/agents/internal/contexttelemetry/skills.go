@@ -71,18 +71,6 @@ func IsBuiltinSlashCommand(name string) bool {
 	return false
 }
 
-func ExtractCommandName(text string) string {
-	m := commandNameRE.FindStringSubmatch(text)
-	if len(m) < 2 {
-		return ""
-	}
-	name := normalizeSkillName(m[1])
-	if name == "" || IsBuiltinSlashCommand(name) {
-		return ""
-	}
-	return name
-}
-
 func ExtractBaseDirSkill(text string) string {
 	m := baseDirSkillRE.FindStringSubmatch(text)
 	if len(m) < 2 {

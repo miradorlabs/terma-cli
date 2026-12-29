@@ -181,58 +181,8 @@ type Meta struct {
 	ETag       string
 }
 
-func (m *Meta) Created() bool { return m != nil && m.StatusCode == http.StatusCreated }
-
-func IsNotFound(err error) bool {
-	var apiErr *Error
-	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound
-}
-
-func (c *Client) GetWithMeta(ctx context.Context, path string, query url.Values, out any) (*Meta, error) {
-	return c.do(ctx, dataHost, http.MethodGet, path, query, nil, nil, out)
-}
-
-type Precondition struct {
-	CreateOnly  bool
-	ReplaceETag string
-}
-
-func (p Precondition) header() (string, string, error) {
-	switch {
-	case p.CreateOnly && p.ReplaceETag != "":
-		return "", "", errors.New("a write is either a create or a replace, not both")
-	case p.CreateOnly:
-		return "If-None-Match", "*", nil
-	case p.ReplaceETag != "":
-		return "If-Match", p.ReplaceETag, nil
-	default:
-		return "", "", errors.New("a write needs a precondition: --create to add, or a prior read's etag to replace")
-	}
-}
-
-func (c *Client) Put(ctx context.Context, path string, pre Precondition, body, out any) (*Meta, error) {
-	name, value, err := pre.header()
-	if err != nil {
-		return nil, err
-	}
-	return c.do(ctx, dataHost, http.MethodPut, path, nil, http.Header{name: []string{value}}, body, out)
-}
-
-func (c *Client) Delete(ctx context.Context, path, etag string) error {
-	if etag == "" {
-		return errors.New("delete needs the etag of the revision to remove")
-	}
-	_, err := c.do(ctx, dataHost, http.MethodDelete, path, nil, http.Header{"If-Match": []string{etag}}, nil, nil)
-	return err
-}
-
 func (c *Client) AuthGet(ctx context.Context, path string, query url.Values, out any) error {
 	_, err := c.do(ctx, authHost, http.MethodGet, path, query, nil, nil, out)
-	return err
-}
-
-func (c *Client) AuthPost(ctx context.Context, path string, body, out any) error {
-	_, err := c.do(ctx, authHost, http.MethodPost, path, nil, nil, body, out)
 	return err
 }
 

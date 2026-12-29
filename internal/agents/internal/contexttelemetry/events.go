@@ -243,14 +243,3 @@ func WrapSupplementalLogs(records []*logspb.LogRecord) *logspb.LogsData {
 		}},
 	}
 }
-
-func AppendSupplementalRecords(existing *logspb.LogsData, records []*logspb.LogRecord) *logspb.LogsData {
-	if len(records) == 0 {
-		return existing
-	}
-	if existing == nil || len(existing.ResourceLogs) == 0 || len(existing.ResourceLogs[0].ScopeLogs) == 0 {
-		return WrapSupplementalLogs(records)
-	}
-	existing.ResourceLogs[0].ScopeLogs[0].LogRecords = append(existing.ResourceLogs[0].ScopeLogs[0].LogRecords, records...)
-	return existing
-}
