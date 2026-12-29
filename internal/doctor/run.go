@@ -184,11 +184,7 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 
 	timed(KeySpool, "event spool", d.eventSpool)
 	timed(KeyBackend, "backend receives events", func() Check {
-		c := BackendCheck(ctx, env.Probes, d.projectID)
-		if c.Status == Fail && d.interrupted {
-			c.Fix = "terma setup"
-		}
-		return c
+		return BackendCheck(ctx, env.Probes, d.projectID)
 	})
 
 	return Build(checks)
@@ -203,8 +199,6 @@ type run struct {
 	admitted  bool
 	projectID string
 	project   *routing.Project
-
-	interrupted bool
 }
 
 func unlessCaptureOff(pol config.Policy, c Check) Check {
@@ -255,7 +249,7 @@ func (d *run) signedIn() Check {
 		return Check{Status: Fail, Detail: "Terma no longer accepts this sign-in: update terma and run `terma login`; until then nothing is sent, and what is queued waits",
 			Fix: RetiredFix}
 	}
-	if d.interrupted = cred.Interrupted; d.interrupted {
+	if cred.Interrupted {
 		return Check{Status: Fail, Detail: "the sign-in's last refresh was interrupted, so what is collected waits on this machine", Fix: "terma setup"}
 	}
 	who, storage := cmp.Or(cred.Email, "your account"), cred.Origin()+", credentials "+cred.Storage()

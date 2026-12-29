@@ -28,6 +28,8 @@ func withoutARecoverRoute(f *fakeAuth) {
 	})
 }
 
+var keptForRecoveryOnly = time.Since(time.Unix(1, 0))
+
 func interruptedSignIn(t *testing.T, expired, inDoubt time.Duration) (*fakeAuth, string) {
 	t.Helper()
 	var project routing.Project
@@ -71,7 +73,7 @@ func checkLine(out, name string) string {
 }
 
 func TestAnInterruptedSignInIsNamedByStatusAndDoctor(t *testing.T) {
-	_, account := interruptedSignIn(t, time.Hour, time.Hour)
+	_, account := interruptedSignIn(t, 11*time.Minute, keptForRecoveryOnly)
 
 	out, _ := runTerma(t, "doctor")
 	if line := checkLine(out, "signed in"); !strings.Contains(out, "refresh was interrupted") || strings.Contains(line, "✓") {
@@ -80,11 +82,11 @@ func TestAnInterruptedSignInIsNamedByStatusAndDoctor(t *testing.T) {
 	if !strings.Contains(out, "missing credential") {
 		t.Errorf("doctor's delivery did not meet the server's answer:\n%s", out)
 	}
-	if fix := backendFix(t, out); fix != "terma setup" || strings.Contains(out, "check the network") {
-		t.Errorf("doctor's fix for an interrupted sign-in is %q:\n%s", fix, out)
+	if _, attention, _ := strings.Cut(out, "Setup needs attention"); !strings.Contains(attention, "terma setup") {
+		t.Errorf("doctor does not say to run setup:\n%s", out)
 	}
-	if lane := auth.Account(testApp.dir, config.DefaultProfile, ""); lane != "" && lane != account {
-		t.Errorf("doctor moved the sign-in to %q", lane)
+	if lane := auth.Account(testApp.dir, config.DefaultProfile, ""); lane != account {
+		t.Errorf("doctor moved the sign-in to %q, want %q", lane, account)
 	}
 
 	out, _ = runTerma(t, "status")
@@ -94,12 +96,19 @@ func TestAnInterruptedSignInIsNamedByStatusAndDoctor(t *testing.T) {
 }
 
 func TestARefreshToldToWaitIsNotSentToSetup(t *testing.T) {
-	f, account := interruptedSignIn(t, time.Hour, time.Hour)
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) { refreshToldToWait(t, status) })
+	}
+}
+
+func refreshToldToWait(t *testing.T, status int) {
+	t.Helper()
+	f, account := interruptedSignIn(t, time.Minute, time.Hour)
 	serve := f.srv.Config.Handler
 	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/v1/auth/user/token") {
 			w.Header().Set("Retry-After", "420")
-			w.WriteHeader(http.StatusTooManyRequests)
+			w.WriteHeader(status)
 			return
 		}
 		serve.ServeHTTP(w, r)
@@ -131,6 +140,9 @@ func TestARefreshToldToWaitIsNotSentToSetup(t *testing.T) {
 	if fix := backendFix(t, out); !strings.Contains(fix, "`terma doctor` again") || strings.Contains(fix, "terma setup") {
 		t.Errorf("a sign-in that only has to wait is told to %q:\n%s", fix, out)
 	}
+	if out, _ := runTerma(t, "status"); strings.Contains(checkLine(out, "Account"), "interrupted") {
+		t.Errorf("status calls a sign-in that was told to wait interrupted:\n%s", out)
+	}
 }
 
 func backendFix(t *testing.T, out string) string {
@@ -150,6 +162,7 @@ func TestASignInThatCanStillRefreshIsNotCalledInterrupted(t *testing.T) {
 		markedToken      string
 	}{
 		"sent just now":                {expired: time.Hour, inDoubt: time.Second},
+		"kept for recovery just now":   {expired: 9 * time.Minute, inDoubt: keptForRecoveryOnly},
 		"the access token is valid":    {expired: -30 * time.Minute, inDoubt: time.Hour},
 		"the mark is an older token's": {expired: time.Hour, inDoubt: time.Hour, markedToken: "hash of an older token"},
 	} {
@@ -165,8 +178,8 @@ func TestASignInThatCanStillRefreshIsNotCalledInterrupted(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for _, command := range []string{"status", "doctor"} {
-				if out, _ := runTerma(t, command); strings.Contains(out, "interrupted") {
+			for command, line := range map[string]string{"status": "Account", "doctor": "signed in"} {
+				if out, _ := runTerma(t, command); strings.Contains(checkLine(out, line), "interrupted") {
 					t.Errorf("%s:\n%s", command, out)
 				}
 			}
