@@ -1,9 +1,13 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/e2e"
 )
@@ -69,18 +73,44 @@ func TestReleaseOutOfTriesIsReportedHeld(t *testing.T) {
 	}
 }
 
-func TestReleaseWithNothingToCompareIsReportedHeldAtOnce(t *testing.T) {
+func TestReleaseWithNothingToCompareIsHeldOnceEarlierBuildsAreOutOfTries(t *testing.T) {
+	t.Setenv("TERMA_REFERENCE_MAX_ATTEMPTS", "2")
 	run := releasePublisher(t, t.TempDir())
-	run(night{attempted: []buildID{{"claude", "1.0.0"}}})
-	news := run(claudeBuild("1.0.1", "relay.telemetry"))
-	if len(news) != 1 || news[0].Held == nil {
-		t.Fatalf("a release no retry is coming for: %+v", news)
+	earlier := night{attempted: []buildID{{"claude", "1.0.0"}}}
+	run(earlier)
+	if news := run(claudeBuild("1.0.1", "relay.telemetry")); len(news) != 0 {
+		t.Fatalf("reported while a retry of 1.0.0 could still release it: %+v", news)
+	}
+	news := run(earlier)
+	if len(news) != 1 || news[0].Held == nil || news[0].Version != "1.0.1" {
+		t.Fatalf("the last try of 1.0.0 reported %+v", news)
 	}
 	text := slackText(news[0])
 	for _, want := range []string{"after 1 try", "no earlier complete release to compare it with", "`claude=1.0.0,1.0.1`"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in:\n%s", want, text)
 		}
+	}
+}
+
+func TestAnnouncedReleaseIsNotReportedHeld(t *testing.T) {
+	t.Setenv("TERMA_REFERENCE_MAX_ATTEMPTS", "1")
+	dir := t.TempDir()
+	run := releasePublisher(t, dir)
+	run(night{attempted: []buildID{{"claude", "1.0.0"}}})
+	run(night{attempted: []buildID{{"claude", "1.0.1"}}})
+	file := filepath.Join(dir, "claude", "versions", "1.0.1.json")
+	var s Snapshot
+	if err := readJSON(file, &s); err != nil {
+		t.Fatal(err)
+	}
+	announcedAt := time.Now()
+	s.Capture.AnnouncedAt, s.Capture.PendingPost = &announcedAt, false
+	if err := os.WriteFile(file, marshalPlain(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if news := run(claudeBuild("1.0.1", "relay.telemetry")); len(news) != 0 {
+		t.Errorf("a release announced before was reported as not announced: %+v", news)
 	}
 }
 
@@ -114,5 +144,15 @@ func TestSupersededDesktopReleaseIsNotReportedHeld(t *testing.T) {
 	}
 	if news := try("26.1212.2"); len(news) != 0 {
 		t.Errorf("one no run could post any more: %+v", news)
+	}
+}
+
+func TestRetryLimitMatchesTheBuildPicker(t *testing.T) {
+	script, err := os.ReadFile("../reference/new-builds.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("max_attempts=${TERMA_REFERENCE_MAX_ATTEMPTS:-%d}", defaultMaxAttempts); !strings.Contains(string(script), want) {
+		t.Errorf("new-builds.sh has no %q: a held release would be reported too early or never", want)
 	}
 }

@@ -138,15 +138,10 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		if previous == nil || !verified {
 			c.PendingPost = i < window
 			entries[i].NeedsChecks = c.PendingPost && profile && !verified
-			if c.PendingPost && !retryComing(entries[i]) && slices.Contains(n.attempted, buildID{entry.ID, e.Version}) {
-				builds := e.Version
-				if previous == nil && i+1 < len(entries) {
-					builds = entries[i+1].Version + "," + builds
+			if c.PendingPost {
+				if a, ok := n.held(site, entry, entries[i:], window-i, s, previous, lastVerified); ok {
+					out = append(out, a)
 				}
-				a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version),
-					Support: e.Support, Held: &Held{Attempts: c.Attempts, Reasons: heldReasons(s, previous, lastVerified), Builds: entry.ID + "=" + builds, ReleasesLeft: window - i}}
-				a.Slack = heldMessage(a)
-				out = append(out, a)
 			}
 			continue
 		}

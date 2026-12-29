@@ -10,7 +10,10 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-const maxHeldReasons = 5
+const (
+	maxHeldReasons     = 5
+	defaultMaxAttempts = 4
+)
 
 type Held struct {
 	Attempts     int      `json:"attempts"`
@@ -19,10 +22,29 @@ type Held struct {
 	ReleasesLeft int      `json:"releases_left"`
 }
 
+func (n night) held(site string, entry HarnessEntry, entries []VersionEntry, releasesLeft int, s, previous, lastVerified *Snapshot) (Announcement, bool) {
+	e := entries[0]
+	waitsOn, builds := entries[:1], e.Version
+	if completeProfile(s) && !e.NeedsChecks {
+		waitsOn = entries[:min(releasesLeft, len(entries))]
+	}
+	if previous == nil && len(entries) > 1 {
+		builds = entries[1].Version + "," + builds
+	}
+	tried := func(e VersionEntry) bool { return slices.Contains(n.attempted, buildID{entry.ID, e.Version}) }
+	if s.Capture.AnnouncedAt != nil || !slices.ContainsFunc(waitsOn, tried) || slices.ContainsFunc(waitsOn, retryComing) {
+		return Announcement{}, false
+	}
+	a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support,
+		Held: &Held{Attempts: s.Capture.Attempts, Reasons: heldReasons(s, previous, lastVerified), Builds: entry.ID + "=" + builds, ReleasesLeft: releasesLeft}}
+	a.Slack = heldMessage(a)
+	return a, true
+}
+
 func retryComing(e VersionEntry) bool {
 	limit, err := strconv.Atoi(os.Getenv("TERMA_REFERENCE_MAX_ATTEMPTS"))
 	if err != nil {
-		limit = 4
+		limit = defaultMaxAttempts
 	}
 	return (e.Partial || e.NeedsChecks) && e.Attempts < limit
 }
@@ -91,11 +113,11 @@ func missingChecks(s, previous *Snapshot) []string {
 func ranToAnEnd(result string) bool { return result == "pass" || result == "fail" }
 
 func checkLabel(id, label, platform string) string {
-	if i := slices.IndexFunc(e2e.Capabilities, func(c e2e.Capability) bool { return c.ID == id }); label == "" && i >= 0 {
-		label = e2e.Capabilities[i].Label
-	}
 	if label == "" {
 		label = id
+		if i := slices.IndexFunc(e2e.Capabilities, func(c e2e.Capability) bool { return c.ID == id }); i >= 0 {
+			label = e2e.Capabilities[i].Label
+		}
 	}
 	if platform == "" {
 		return label

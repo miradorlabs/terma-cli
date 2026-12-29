@@ -1025,9 +1025,10 @@ announced as partial under the earlier policy can receive a single verified foll
 `run_id` in compatibility history when available. Slack uses those IDs for test links,
 including when a later capture completes the report.
 
-A run that tried a release still waiting to be announced, with no retry to come, writes a note
-instead, with `held` and no `text`: the release has used its attempts, or no retry would help, as
-with no earlier complete release to compare it with. `held` has the `attempts`, the `reasons`, the
+A run that tried a release never announced, with no retry to come, writes a note instead, with
+`held` and no `text`. A complete release with no earlier complete one to compare it with waits
+for the retries of the older builds in the window first: the run that makes the last of those
+writes its note. `held` has the `attempts`, the `reasons`, the
 `builds` to give the workflow by hand and `releases_left`, how many more releases put it out of the
 window that can be announced. Each later run that tries it and fails writes the note again. A
 release that leaves the window with attempts to spare gets none.

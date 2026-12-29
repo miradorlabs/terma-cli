@@ -380,7 +380,7 @@ jobs:
             exit 0
           fi
           if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::notice::No Slack webhook in the live-harnesses environment: $(jq length "$news") new versions not announced."
+            echo "::notice::No Slack webhook in the live-harnesses environment: $(jq length "$news") messages not posted."
             exit 0
           fi
           jq -c '.[].slack' "$news" | while read -r message; do
