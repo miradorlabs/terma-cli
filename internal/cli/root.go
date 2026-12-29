@@ -122,7 +122,7 @@ func (app *App) cleanupBeforeCommand(cmd *cobra.Command) {
 	if !app.cleanupAllowed(cmd) {
 		return
 	}
-	app.refreshAfterUpgrade(cmd.Context())
+	app.refreshAfterUpgrade(cmd.Context(), cmd.ErrOrStderr())
 }
 
 func (app *App) cleanupAllowed(cmd *cobra.Command) bool {

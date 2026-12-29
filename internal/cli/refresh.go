@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
@@ -21,13 +22,19 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
-// refreshAfterUpgrade cleans up any lingering 0.3.x relay once per release when this
-// binary was installed without running `terma update --refresh`.
-func (app *App) refreshAfterUpgrade(ctx context.Context) {
-	if !selfupdate.NeedsRefresh(app.stateDir, app.version) {
+func (app *App) refreshAfterUpgrade(ctx context.Context, stderr io.Writer) {
+	if !selfupdate.IsRelease(app.version) || app.stateDir == "" {
 		return
 	}
-	if err := app.sunsetCleanup(ctx); err != nil && os.Getenv("TERMA_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "terma: sunset cleanup: %v\n", err)
+	if !selfupdate.NeedsRefresh(app.stateDir, app.version) {
+		path := claim.TokenPath(app.stateDir)
+		_, active := os.Lstat(path)
+		_, pending := os.Lstat(path + ".sunset")
+		if os.IsNotExist(active) && os.IsNotExist(pending) {
+			return
+		}
+	}
+	if err := app.sunsetCleanup(ctx); err != nil {
+		fmt.Fprintf(stderr, "terma: sunset cleanup incomplete: %v\n", err)
 	}
 }

@@ -23,6 +23,9 @@ func (app *App) newRelayDaemonCommand() *cobra.Command {
 		Short: "Stop and remove the relay service",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := app.checkLegacyState(); err != nil {
+				return err
+			}
 			removed, err := daemon.RemoveService(cmd.Context(), app.stateDir)
 			if err != nil {
 				return err

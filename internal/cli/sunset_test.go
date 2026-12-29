@@ -159,8 +159,8 @@ func TestNoOpBackgroundCommandsEmitNothingAndExitZero(t *testing.T) {
 		{"relay", "supervise"},
 	} {
 		out, err := within(5*time.Second).combined(t, args...)
-		if err != nil {
-			t.Errorf("terma %v = %v, want nil\n%s", args, err, out)
+		if err != nil || out != "" {
+			t.Errorf("terma %v = %v, output %q, want silent success", args, err, out)
 		}
 	}
 	if hits.Load() != 0 {
@@ -342,7 +342,10 @@ func TestSunsetLeavesPersonalOrgSetupAlone(t *testing.T) {
 	prevVersion := testApp.version
 	testApp.version = "0.3.4"
 	t.Cleanup(func() { testApp.version = prevVersion })
-	for _, args := range [][]string{{"doctor"}, {"update", "--refresh"}, {"teardown", "--yes"}} {
+	for _, args := range [][]string{
+		{"doctor"}, {"update", "--refresh"}, {"teardown", "--yes"},
+		{"config", "use", "other"}, {"config", "set", "--api-url", srv.URL}, {"relay", "daemon", "remove"},
+	} {
 		if _, err := runTerma(t, args...); err == nil {
 			t.Fatalf("%v succeeded against a newer setup", args)
 		}
