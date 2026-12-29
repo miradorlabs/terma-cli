@@ -101,10 +101,7 @@ func (app *App) hookDeps() dispatch.Deps {
 		StateDir:  app.stateDir,
 		Agents:    app.agents,
 		Profile:   app.hookProfile,
-		SignInInterrupted: func(profile string) bool {
-			return auth.RefreshInterrupted(app.dir, profile, time.Now())
-		},
-		Spool: app.openSpool,
+		Spool:     app.openSpool,
 		ClaimedRouted: func(cwd string, rt *hookrun.Routing) {
 			app.claimed(cwd, func(gitDir string) bool { return rt.GitHooks(gitDir, time.Now()) })
 		},
@@ -154,9 +151,6 @@ func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.
 			return lane, settled
 		}
 		if rperr == nil && lane == "" {
-			if found && rerr == nil {
-				rt = hookrun.SignedOutRouting(c.ProfileName, st)
-			}
 			return "", settled
 		}
 		return sendas.AccountUnreadable, settled

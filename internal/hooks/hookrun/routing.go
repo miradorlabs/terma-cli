@@ -19,7 +19,6 @@ type Routing struct {
 	WithholdNotifications bool
 	state                 *routing.State
 	router                *routing.Router
-	signedOut             *routing.State
 }
 
 func NewRouting(profile string, st *routing.State) *Routing {

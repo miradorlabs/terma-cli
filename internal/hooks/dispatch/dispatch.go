@@ -43,7 +43,6 @@ type Deps struct {
 	ConfigDir, StateDir string
 	Agents              *agents.Registry
 	Profile             func() Profile
-	SignInInterrupted   func(profile string) bool
 	Spool               func() *spool.Spool
 	ClaimedRouted       func(cwd string, routing *hookrun.Routing)
 	Flush               func()
@@ -143,9 +142,6 @@ func run(ctx context.Context, d Deps, r Request, handler agents.Handler, flush b
 		Routing:   p.Routing,
 		Account:   p.Account,
 		ServerKey: p.ServerKey,
-	}
-	if d.SignInInterrupted != nil {
-		env.SignInInterrupted = func() bool { return !p.ServerKey && d.SignInInterrupted(p.Routing.Profile) }
 	}
 	if d.HistoryDone != nil {
 		account := p.Account

@@ -28,9 +28,6 @@ var testApp = func() *App {
 }()
 
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "spool" {
-		os.Exit(0)
-	}
 	os.Exit(runIsolated(m))
 }
 

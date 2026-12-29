@@ -58,13 +58,9 @@ func parseCodexSessionSource(raw json.RawMessage) (spawn threadSpawn, isAux bool
 }
 
 func rolloutSpawn(ctx context.Context, sessionID, transcript string) (threadSpawn, string) {
-	return spawnFrom(rolloutSource(ctx, sessionID, transcript))
-}
-
-func rolloutSource(ctx context.Context, sessionID, transcript string) (json.RawMessage, string) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {
-		return nil, status
+		return threadSpawn{}, status
 	}
 	defer f.Close()
 	head := make([]byte, 64<<10)
@@ -76,16 +72,9 @@ func rolloutSource(ctx context.Context, sessionID, transcript string) (json.RawM
 		} `json:"payload"`
 	}
 	if json.Unmarshal(line, &meta) != nil {
-		return nil, "unreadable"
+		return threadSpawn{}, "unreadable"
 	}
-	return meta.Payload.Source, ""
-}
-
-func spawnFrom(source json.RawMessage, status string) (threadSpawn, string) {
-	if status != "" {
-		return threadSpawn{}, status
-	}
-	spawn, _, _ := parseCodexSessionSource(source)
+	spawn, _, _ := parseCodexSessionSource(meta.Payload.Source)
 	if spawn.ParentThreadID == "" {
 		return threadSpawn{}, "root"
 	}

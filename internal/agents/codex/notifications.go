@@ -14,8 +14,7 @@ type promptContext struct {
 }
 
 type promptOutput struct {
-	SystemMessage      string        `json:"systemMessage,omitempty"`
-	HookSpecificOutput promptContext `json:"hookSpecificOutput,omitzero"`
+	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 }
 
 func userPromptSubmit(ctx context.Context, env hookrun.Env) error {

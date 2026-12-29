@@ -137,8 +137,8 @@ jobs:
         run: go test ./internal/agents/opencode/... -count=1 -timeout=5m
       - name: OpenCode history conformance on Windows
         run: go test ./internal/history/ -run 'OpenCode|^TestHistoryConformance$/^opencode$|^TestScanOnlyMatchesFullRead$' -count=1 -timeout=5m -v
-      - name: OpenCode history consent and the sign-in notice on Windows
-        run: go test ./internal/cli/ -run 'TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive|TestASessionOpened' -count=1 -timeout=10m -v
+      - name: OpenCode history consent on Windows
+        run: go test ./internal/cli/ -run 'TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive' -count=1 -timeout=10m
       # Sign-in tokens and server keys in the Credential Manager, through the real store.
       - name: Credentials in the Windows Credential Manager
         env:

@@ -2,7 +2,6 @@ package claude
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -18,22 +17,8 @@ func openCoach(env hookrun.Env, in *claudeHookInput) coach.Session {
 	return s
 }
 
-func startOutput(env hookrun.Env, in *claudeHookInput) error {
-	var out promptOutput
-	if in.AgentID == "" && env.Getenv != nil && env.Getenv("CLAUDE_CODE_ENTRYPOINT") == "cli" {
-		out.SystemMessage = env.SignInNotice(in.Source, in.Cwd)
-	}
-	err := openCoach(env, in).Start(coachProfile, func(guide string) error {
-		if guide == "" {
-			return nil
-		}
-		out.HookSpecificOutput = promptContext{HookEventName: "SessionStart", AdditionalContext: guide}
-		return emitOutput(env, out)
-	})
-	if out.HookSpecificOutput == (promptContext{}) {
-		return errors.Join(err, emitOutput(env, out))
-	}
-	return err
+func coachStart(env hookrun.Env, in *claudeHookInput) error {
+	return openCoach(env, in).Start(coachProfile, func(guide string) error { return emitContext(env, "SessionStart", guide) })
 }
 
 func coachTake(env hookrun.Env, in *claudeHookInput, event, note string) error {
@@ -41,15 +26,8 @@ func coachTake(env hookrun.Env, in *claudeHookInput, event, note string) error {
 }
 
 func emitContext(env hookrun.Env, event, text string) error {
-	if text == "" {
+	if text == "" || env.Stdout == nil {
 		return nil
 	}
-	return emitOutput(env, promptOutput{HookSpecificOutput: promptContext{HookEventName: event, AdditionalContext: text}})
-}
-
-func emitOutput(env hookrun.Env, out promptOutput) error {
-	if env.Stdout == nil || out == (promptOutput{}) {
-		return nil
-	}
-	return json.NewEncoder(env.Stdout).Encode(out)
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{HookSpecificOutput: promptContext{HookEventName: event, AdditionalContext: text}})
 }

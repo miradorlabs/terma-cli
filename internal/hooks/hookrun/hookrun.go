@@ -39,9 +39,8 @@ type Env struct {
 	Getenv    func(string) string
 	Detach    func(dir string, args ...string)
 
-	ConsentForTool    func(string, Consent) bool
-	HistoryDone       func(enrollment, source, sessionID string) (map[string]int64, bool)
-	SignInInterrupted func() bool
+	ConsentForTool func(string, Consent) bool
+	HistoryDone    func(enrollment, source, sessionID string) (map[string]int64, bool)
 
 	Policy    config.Policy
 	Account   string
