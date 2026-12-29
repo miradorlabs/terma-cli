@@ -6,20 +6,44 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "20.3155.1",
+    "latest": "20.10192.0",
     "support": "untested",
-    "versions_tracked": 31,
+    "versions_tracked": 32,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "20.3155.0",
-      "to": "20.3155.1",
-      "at": "2026-12-24T18:29:32.922230158Z",
-      "released_at": "2026-12-24T17:49:49.774Z",
+      "from": "20.3155.1",
+      "to": "20.10192.0",
+      "at": "2026-12-29T19:54:19.380319426Z",
+      "released_at": "2026-12-29T07:15:18.093Z",
       "changes": 0,
       "categories": {}
     }
   },
   "versions": [
+    {
+      "version": "20.10192.0",
+      "released_at": "2026-12-29T07:15:18.093Z",
+      "captured_at": "2026-12-29T19:54:19.380319426Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "20.3155.1",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-29T19:54:19.380319426Z",
+      "attempts": 1
+    },
     {
       "version": "20.3155.1",
       "released_at": "2026-12-24T17:49:49.774Z",

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T14:19:22.603883366Z",
+  "generated_at": "2026-12-29T19:54:19.380319426Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -52,15 +52,15 @@
       "vendor": "Anthropic",
       "homepage": "https://claude.ai/download",
       "source": null,
-      "latest": "20.3155.1",
+      "latest": "20.10192.0",
       "support": "untested",
-      "versions_tracked": 31,
+      "versions_tracked": 32,
       "first_tracked": "2026-11-03",
       "last_change": {
-        "from": "20.3155.0",
-        "to": "20.3155.1",
-        "at": "2026-12-24T18:29:32.922230158Z",
-        "released_at": "2026-12-24T17:49:49.774Z",
+        "from": "20.3155.1",
+        "to": "20.10192.0",
+        "at": "2026-12-29T19:54:19.380319426Z",
+        "released_at": "2026-12-29T07:15:18.093Z",
         "changes": 0,
         "categories": {}
       }
