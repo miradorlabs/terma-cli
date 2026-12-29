@@ -39,7 +39,7 @@ type Result struct {
 	Sent, Held, Failed, Expired, Pruned, Dropped, Unroutable, Withheld int
 	Routed                                                             bool
 	Blocked, Unrouted                                                  int
-	Discarded                                                          int
+	Discarded, Refused                                                 int
 	Skipped                                                            bool
 	Reason                                                             spool.SkipReason
 	NextAttempt                                                        time.Time
@@ -61,7 +61,7 @@ type Wait struct {
 }
 
 func (r Result) Lost() bool {
-	return r.Expired > 0 || r.Pruned > 0 || r.Dropped > 0 || r.Unroutable > 0
+	return r.Expired > 0 || r.Pruned > 0 || r.Dropped > 0 || r.Unroutable > 0 || r.Refused > 0
 }
 
 func (r Router) currentTime() time.Time {

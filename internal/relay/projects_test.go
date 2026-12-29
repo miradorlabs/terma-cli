@@ -211,7 +211,7 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 			}
 			return Routed{
 				Outcome: Hold,
-				Why:     WhyBlocked,
+				Why:     WhyNoState,
 				Blocker: "project:enr_project",
 				Queued:  Queued{Enrollment: "enr_project", Project: "proj_project", Account: accountA, Kind: "project", Session: rec.Session},
 			}
@@ -225,9 +225,9 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 					case 1:
 						return Rechecked{Verdict: SendNow}
 					case 2:
-						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "project:" + enrollment}
+						return Rechecked{Verdict: Wait, Why: WhyNoState, Blocker: "project:" + enrollment}
 					default:
-						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "project:enr_project"}
+						return Rechecked{Verdict: Wait, Why: WhyNoState, Blocker: "project:enr_project"}
 					}
 				},
 			}
@@ -1248,13 +1248,13 @@ func TestReviewEdgeCases(t *testing.T) {
 			routeFn: func(rec Record) Routed {
 				return Routed{
 					Outcome: Hold,
-					Why:     WhyBlocked,
+					Why:     WhyNoState,
 					Queued:  Queued{Enrollment: "enr_memo", Project: "p_memo", Account: rec.Account, Kind: "repository"},
 				}
 			},
 			recheckFn: func(_, _ string) Rechecker {
 				if Verdict(verdict.Load()) == Wait {
-					return stubRechecker{waits: true, waitRes: Rechecked{Verdict: Wait, Why: WhyBlocked}}
+					return stubRechecker{waits: true, waitRes: Rechecked{Verdict: Wait, Why: WhyNoState}}
 				}
 				return stubRechecker{entryFn: func(Queued) Rechecked { return Rechecked{Verdict: SendNow} }}
 			},

@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,9 @@ type sender struct {
 	mu      sync.Mutex
 	queue   map[Signal][]entry
 	keyless bool
+
+	refused  map[string]*refusedEntry
+	lastSent time.Time
 
 	route route
 
@@ -86,8 +90,9 @@ func (s *sender) poke() {
 func (s *sender) busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
 	for _, q := range s.queue {
-		if len(q) > 0 {
+		if slices.ContainsFunc(q, func(e entry) bool { return !s.waitsLocked(e, now) }) {
 			return !s.keyless
 		}
 	}
@@ -108,6 +113,7 @@ func (s *sender) loop() {
 	ctx := s.r.sendCtx
 	backoff := time.Duration(0)
 	single := false
+	failures, alone := 0, 0
 	var c claim.Claim
 	if s.project == nil {
 		c = claim.Claim{ProjectID: s.route.project, Tool: s.route.toolLabel(), Repository: s.r.outbox.identity(s.route), Account: s.route.account}
@@ -158,12 +164,13 @@ func (s *sender) loop() {
 		default:
 		}
 		limit := maxMergeFiles
-		if single {
+		if single || alone > 0 {
 			limit = 1
 		}
 		entries, idle := s.nextBatch(limit)
+		entries = s.apart(entries)
 		if len(entries) == 0 {
-			if idle == 0 {
+			if idle == 0 || s.retryOldestSuspect() {
 				continue
 			}
 			if stopping() {
@@ -235,7 +242,9 @@ func (s *sender) loop() {
 				s.r.stats.add("upstream_rejected."+string(batch[0].signal), int(rejected))
 			}
 			s.removeFiles(batch)
+			s.delivered()
 			single, backoff = false, 0
+			failures, alone = 0, max(0, alone-1)
 		case aborted:
 			continue
 		case refused:
@@ -244,9 +253,7 @@ func (s *sender) loop() {
 				continue
 			}
 			single = false
-			s.r.stats.dropped(batch[0].signal, "upstream_"+detail, batch[0].records)
-			s.r.warnf("upstream %s refused %d %s: %s", s.name, batch[0].records, batch[0].signal, detail)
-			s.buryFile(batch[0])
+			s.setAside(batch[0], detail)
 		case keyless:
 			s.setKeyless(true)
 			backoff = 0
@@ -276,6 +283,20 @@ func (s *sender) loop() {
 			s.r.warnf("upstream %s: %s; retrying", s.name, detail)
 			if stopping() {
 				return
+			}
+			if wait == 0 {
+				failures++
+			}
+			if failures >= stuckAttempts && len(batch) > 1 {
+				alone = len(batch)
+			} else if failures >= stuckAttempts || s.wasRefused(batch[0]) {
+				alone = max(0, alone-1)
+				if refusals := s.stepOver(batch[0]); refusals >= maxRefusals {
+					s.setAside(batch[0], "kept_refusing")
+					continue
+				} else if refusals > 0 {
+					continue
+				}
 			}
 			backoff = nextBackoff(backoff, wait)
 			if !sleep(jitter(backoff, wait)) {

@@ -318,11 +318,11 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			if !waits {
 				res = rcs[rk].Entry(pn.q)
 			}
-			switch res.Verdict {
-			case Discard:
+			switch {
+			case res.Verdict == Discard:
 				r.dropStats(h.p.signal, res.Why.reason(), res.Blocker, h.p.records)
 				continue
-			case SendNow:
+			case res.Verdict == SendNow || res.Why == WhyBlocked:
 				tk := [3]string{pn.q.Enrollment, pn.c.Tool, h.p.account}
 				tr, cached := ready[tk]
 				if !cached {
@@ -340,8 +340,12 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					}
 					continue
 				}
-				pn.why = whyNoKey
-				res.Why = WhyNoState
+				if res.Verdict == SendNow {
+					pn.why = whyNoKey
+					res.Why = WhyNoState
+				} else {
+					pn.why, pn.blocker = res.Why.reason(), res.Blocker
+				}
 			default:
 				pn.why = res.Why.reason()
 				pn.blocker = res.Blocker

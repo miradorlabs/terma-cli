@@ -206,6 +206,11 @@ func (r *Relay) decideProjects(key string, p *part) verdict {
 		if q.Enrollment != "" {
 			v.pin = &q
 			v.how = how
+			if routed.Why == WhyBlocked {
+				if pol, ok := r.projectReady(q.Enrollment, rec.Placement.Tool, p.account, false); ok {
+					v.ok, v.why, v.blocker, v.pol, v.q, v.pin = true, "", "", pol, &q, nil
+				}
+			}
 		} else if held != "" && routed.Why == WhyUnknown {
 			v.why = held
 		}

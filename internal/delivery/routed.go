@@ -28,7 +28,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		read:     map[string]*profileRoute{},
 	}
 	parcels := map[parcelKey]*parcel{}
-	var held, noDest []spool.Event
+	var held, noDest, later []spool.Event
 
 	for _, e := range events {
 		if !p.inLane(e) {
@@ -37,6 +37,10 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		}
 		if e.Enrollment == "" || e.Profile == "" {
 			noDest = append(noDest, e)
+			continue
+		}
+		if !p.force && e.Refusals > 0 && now.Before(e.RefusedAt.Add(refusedRetry)) {
+			later = append(later, e)
 			continue
 		}
 		pr := b.profile(e.Profile)
@@ -60,7 +64,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 	})
 
 	var jobs []parcelJob
-	var undelivered []spool.Event
+	undelivered := later
 	var errs []error
 	var userKey string
 	var userKeyErr error
@@ -113,8 +117,11 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			if !out.sent {
 				continue
 			}
-			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.sendCount, out.err); recErr != nil {
-				undelivered = append(undelivered, out.sendRaw...)
+			undelivered = append(undelivered, p.keepRefused(out.shipped)...)
+			if out.accepted == 0 && out.err == nil {
+				continue
+			}
+			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.accepted, out.err); recErr != nil {
 				errs = append(errs, recErr)
 			}
 		}
@@ -141,14 +148,13 @@ type parcelJob struct {
 }
 
 type parcelOutcome struct {
-	sent      bool
-	deferred  bool
-	project   routing.Project
-	endpoint  string
-	sendRaw   []spool.Event
-	sendCount int
-	reheld    []spool.Event
-	err       error
+	sent     bool
+	deferred bool
+	project  routing.Project
+	endpoint string
+	sendRaw  []spool.Event
+	reheld   []spool.Event
+	shipped
 }
 
 const (
@@ -169,7 +175,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		headroom := min(maxAckHeadroom, max(minAckHeadroom, rem/5))
 		if rem <= headroom {
 			for i, job := range jobs {
-				outcomes[i] = parcelOutcome{deferred: true, sendRaw: job.pc.raw, err: context.DeadlineExceeded}
+				outcomes[i] = parcelOutcome{deferred: true, sendRaw: job.pc.raw, shipped: shipped{err: context.DeadlineExceeded}}
 			}
 			return outcomes
 		}
@@ -225,15 +231,12 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 			reqCtx, cancelReq = context.WithTimeout(sendCtx, waveTimeout)
 			defer cancelReq()
 		}
-		_, err := sender.Send(reqCtx, wireEvents)
 		outcomes[i] = parcelOutcome{
-			sent:      true,
-			project:   project,
-			endpoint:  endpoint,
-			sendRaw:   sendRaw,
-			sendCount: len(sendEvents),
-			reheld:    reheld,
-			err:       err,
+			sent:     true,
+			project:  project,
+			endpoint: endpoint,
+			reheld:   reheld,
+			shipped:  ship(reqCtx, sender.Send, shipment{sendRaw, wireEvents}, !p.s.RetryAt(job.dest).IsZero()),
 		}
 	}
 
