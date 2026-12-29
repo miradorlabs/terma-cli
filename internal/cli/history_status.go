@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -33,6 +34,8 @@ type historyBackfillStatus struct {
 	LastError         string    `json:"last_error,omitempty"`
 	NextAttemptAt     time.Time `json:"next_attempt_at,omitzero"`
 	UpdatedAt         time.Time `json:"updated_at,omitzero"`
+
+	refused bool
 }
 
 func (app *App) newHistoryStatusCommand() *cobra.Command {
@@ -108,6 +111,7 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
 	out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
 	out.LastError, out.UpdatedAt = st.LastError, st.UpdatedAt
+	out.refused = st.DeferredFingerprint == backfillmeta.RefusedFingerprint
 	if job.DesiredState == backfillmeta.DesiredRunning && job.NextAttemptAt.After(now) {
 		out.NextAttemptAt = job.NextAttemptAt
 	}
@@ -145,4 +149,12 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	case backfillmeta.StatePausedAuth:
 		fmt.Fprintln(w, "Sign in again with `terma setup` to continue.")
 	}
+}
+
+func (app *App) refusedHistory(ctx context.Context) *doctor.History {
+	st, err := app.historyBackfillStatus(ctx)
+	if err != nil || !st.refused || st.State != backfillmeta.StateDeferredRetry && st.State != backfillmeta.StateCompleteWithIssues {
+		return nil
+	}
+	return &doctor.History{Reason: st.LastError, NextAttempt: st.NextAttemptAt}
 }

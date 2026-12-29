@@ -105,7 +105,12 @@ func filterHeldCandidates(
 			stopRouteRetryable(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, false, report, sum)
 			return nil, 0, HeldSet{}, true, true, nil
 		}
-		stopRouteRetryable(b, failSkip, SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, retryableHoldingsError(err), report, sum)
+		reason := fmt.Sprintf("holdings check failed: %v", err)
+		if retryableHoldingsError(err) {
+			stopRouteRetryable(b, failSkip, SkipHoldingsFailed, reason, BlockPhasePlan, true, report, sum)
+		} else {
+			stopRouteRefused(b, failSkip, SkipHoldingsFailed, reason, BlockPhasePlan, report, sum)
+		}
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 

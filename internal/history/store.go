@@ -149,7 +149,7 @@ func openUploadStore(stateDir, account, profile string, blocked map[string]error
 		}
 		legacy = nil
 	}
-	s, err := openStore(path, account, profile)
+	s, err := openSoundStore(path, account, profile, legacy)
 	if err != nil {
 		return nil, err
 	}

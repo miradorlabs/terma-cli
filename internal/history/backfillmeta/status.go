@@ -26,6 +26,8 @@ const (
 	StateCompleteWithIssues = "complete_with_issues"
 )
 
+const RefusedFingerprint = "refused"
+
 type Status struct {
 	Generation          uint64
 	State               string

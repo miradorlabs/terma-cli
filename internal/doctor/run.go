@@ -28,6 +28,7 @@ type Env struct {
 	Probes              Probes
 	Updates             []Row
 	Routing             *Routing
+	History             *History
 }
 
 type Probes struct {
@@ -175,6 +176,10 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 	timed(KeyHarness, "agent exporting to Terma", func() Check { return unlessCaptureOff(d.pol, d.agentsExporting()) })
 	if r := relayFacts(env.Probes); r.lostRecently() {
 		timed(KeyOutbox, "records lost", func() Check { return OutboxCheck(r) })
+	}
+
+	if env.History != nil {
+		timed(KeyHistory, "history upload", env.History.Check)
 	}
 
 	for _, a := range checkedStatusLines(ctx, env.Agents, cfg.Harnesses) {

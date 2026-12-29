@@ -12,7 +12,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
-const deferredConvergePasses = 3
+const (
+	deferredConvergePasses = 3
+	refusedPasses          = 7 * 24
+)
 
 type supervisedOutcome struct {
 	state       string
@@ -60,6 +63,9 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 	if reason, ok := firstRetryableIssue(sum); ok {
 		keep.state, keep.exit, keep.lastError = backfillmeta.StateRetryBackoff, ExitIncomplete, reason
 		return keep
+	}
+	if reason, ok := firstRefusedIssue(sum); ok {
+		return refusedOutcome(reason, sum, prev, sameGen)
 	}
 	active := sum.SkippedSessions[history.SkipActive] > 0
 	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
@@ -117,6 +123,26 @@ func firstRetryableIssue(sum history.Summary) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func firstRefusedIssue(sum history.Summary) (string, bool) {
+	for _, issue := range sum.ProjectIssues {
+		if issue.Refused {
+			return issue.ProjectLabel + ": " + issue.Reason, true
+		}
+	}
+	return "", false
+}
+
+func refusedOutcome(reason string, sum history.Summary, prev backfillmeta.Status, sameGen bool) supervisedOutcome {
+	out := supervisedOutcome{state: backfillmeta.StateDeferredRetry, exit: ExitRetryDeferred, lastError: reason, fingerprint: backfillmeta.RefusedFingerprint, passes: 1}
+	if sameGen && sum.SentSessions == 0 && prev.DeferredFingerprint == backfillmeta.RefusedFingerprint {
+		out.passes = prev.DeferredPasses + 1
+	}
+	if out.passes >= refusedPasses {
+		out.state, out.exit, out.idle = backfillmeta.StateCompleteWithIssues, 0, true
+	}
+	return out
 }
 
 func firstIssue(sum history.Summary) string {

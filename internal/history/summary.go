@@ -142,6 +142,7 @@ type ProjectIssue struct {
 	Skipped      int    `json:"skipped"`
 	Reason       string `json:"reason"`
 	Retryable    bool   `json:"-"`
+	Refused      bool   `json:"-"`
 }
 
 type Summary struct {

@@ -40,6 +40,7 @@ func (app *App) doctorEnv(ctx context.Context) doctor.Env {
 			env.Routing = app.routingFacts(env.Config)
 		}
 	}
+	env.History = app.refusedHistory(ctx)
 	return env
 }
 
