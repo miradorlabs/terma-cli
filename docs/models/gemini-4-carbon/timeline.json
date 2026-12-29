@@ -3,6 +3,33 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2026-12-29T17:37:11.03382225Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1601 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -805,3 +805,31 @@\n \n * Discounts and model availability are subject to change.\n \n+\n+## Performance {#performance}\n+\n+The following table compares Gemini Carbon with other models across standard benchmarks. Bold values mark the highest score in each row.\n+\n+| Category | Benchmark | Gemini Carbon | GPT-6 Astra | Claude Opus 5.5 | Claude Fable 5.1 |\n+| :--- | :--- | :--- | :--- | :--- | :--- |\n+| General capabilities | AA Index v5.0 | **59** | 57 | 58 | 49 |\n+| General capabilities | Vals Index v2.2 | **70.4%** | 65.0% | 70.2% | - |\n+| Agentic coding | SWE-sweep (mini-SWE) | **9.6%** | 9.5% | 3.6% | 2.9% |\n+| Agentic coding | FrontierSWE 2 | 61.2% | **65.5%** | 62.3% | 56.3% |\n+| Agentic coding | Terminal-Bench 4.0 (AA) | **65.2%** | 59.1% | 59.6% | 52.0% |\n+| Computer use | Agents' Last Exam v1.1 (score) | **77.4%** | 73.1% | 71.6% | - |\n+| Computer use | OSWorld-2.1 (offline subset) | 81.5% | 80.9% | **87.2%** | 76.8% |\n+| Knowledge work | AutomationBench (Zapier) | **53.9%** | 41.4% | 42.5% | 31.4% |\n+| Knowledge work | Vending-Bench 2 (bank balance, USD) | **$16,484** | $15,515 | $9,235 | $5,422 |\n+| Multimodal understanding | Chartography | **72.5%** | 71.0% | 66.3% | 46.2% |\n+| Multimodal understanding | Blueprint-Bench 2 (similarity score) | **58.6%** | 49.7% | 51.2% | 41.9% |\n+| Long context | GraphWalks (256k to 1M, BFS F1) | **96.2%** | 71.8% | 66.8% | 65.0% |\n+| Science and math | RiemannBench | **80.0%** | 72.0% | 69.6% | 65.6% |\n+| Science and math | Terminal-Bench-Science 0.1 (AA) | **64.8%** | 63.3% | 59.0% | 43.3% |\n+| Cybersecurity | CWE-bench | **71.0%** | 68.0% | 67.0% | 58.0% |\n+| Cybersecurity | ExploitGym | **54.8%** | 42.4% | 34.5% | - |\n+| Cybersecurity | SEC-bench Pro | **88.2%** | 85.4% | - | - |\n+\n+Cybersecurity benchmark results reflect performance when accessed through the [Fairwind Program](https://deepmind.google/fairwind-program/) rather than the standard public endpoint.\n+See the [Gemini Carbon evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-carbon) for details.\n+\n",
+          "stats": {
+            "added_chars": 1601,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": [
@@ -1836,59 +1863,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-20T12:41:24.916039967Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/features/tool retrieval",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "features",
-            "tool retrieval"
-          ],
-          "title": "Feature added: tool retrieval",
-          "impact": "notable",
-          "before": null,
-          "after": "tool retrieval",
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+132 −0 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -155,6 +155,13 @@\n   {% /section %}\n \n   {% section %}\n+  [**Tool retrieval**](/docs/tool-retrieval)\n+\n+  {% badge label=Supported (Preview) type=\"supported\" /%}\n+\n+  {% /section %}\n+\n+  {% section %}\n   [**URL context**](/docs/url-context)\n \n   {% badge type=\"supported\" /%}\n",
-          "stats": {
-            "added_chars": 132,
-            "removed_chars": 0
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-18T20:37:18.20454344Z",
-      "steps": 8
+      "last": "2026-11-20T12:41:24.916039967Z",
+      "steps": 9
     }
   ]
 }

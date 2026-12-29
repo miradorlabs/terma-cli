@@ -3,6 +3,33 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2026-12-29T17:37:11.03382225Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1586 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -805,3 +805,33 @@\n \n * Discounts and model availability are subject to change.\n \n+\n+## Performance {#performance}\n+\n+The following table compares Gemini Neon with other models across standard benchmarks. Bold values mark the highest score in each row.\n+\n+| Category | Benchmark | Gemini Neon | Claude Opus 5.5 | GPT-6.2 Sol |\n+| :--- | :--- | :--- | :--- | :--- |\n+| Capability indices | AA Index v5.0.1 | **61** | 59 | 57 |\n+| Capability indices | Vals Index v2.2 | **70.9%** | 70.1% | 66.1% |\n+| Agentic coding | CursorBench 4.1 (score) | **65.4%** | 58.1% | - |\n+| Agentic coding | Terminal-Bench 4.1 (cheating-adjusted accuracy) | 65.2% | **65.8%** | 61.5% |\n+| Agentic coding | FrontierCode 2.0 (main score) | 46.2% | **47.3%** | 43.8% |\n+| Agentic coding | SWE-sweep (provider harness) | **39.0%** | 10.1% | 8.3% |\n+| Agentic coding | SWE-sweep (Mini-SWE harness) | **12.8%** | 3.6% | 11.6% |\n+| Knowledge work | AutomationBench | **56.3%** | 42.5% | 41.3% |\n+| Knowledge work | Agents' Last Exam v1.1 | **75.8%** | 71.6% | 73.0% |\n+| Science and math | RiemannBench | **84.0%** | 80.0% | 80.0% |\n+| Science and math | Terminal-Bench-Science 0.1 | **70.5%** | 63.3% | 68.0% |\n+| Reasoning | HLE-Diamond | **71.3%** | 67.9% | 64.0% |\n+| Multimodal understanding | MKA (Climb WSR) | **56.5%** | 53.0% | 52.7% |\n+| Multimodal understanding | Chartography | 73.5% | 66.3% | **75.1%** |\n+| Multimodal understanding | LVBench | **89.0%** | 83.7% | 87.6% |\n+| Long context | GraphWalks (256k to 1M, BFS F1) | **95.2%** | 66.8% | 80.1% |\n+| Cybersecurity | CWE-Bench v2 | **70.7%** | 67.1% | 66.0% |\n+| Cybersecurity | SEC-bench Pro | **90.5%** | - | 88.3% |\n+| Cybersecurity | WebExploitBench v1.2 | **51.3%** | 37.1% | - |\n+\n+Cybersecurity benchmark results reflect performance when accessed through the [Fairwind Program](https://deepmind.google/fairwind-program/) rather than the standard public endpoint.\n+See the [Gemini Neon evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-neon) for details.\n+\n",
+          "stats": {
+            "added_chars": 1586,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": [
@@ -1774,59 +1801,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-18T21:12:25.46010765Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/default_effort",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "default_effort"
-          ],
-          "title": "Default effort: now medium",
-          "impact": "notable",
-          "before": null,
-          "after": "medium",
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "facts/reasoning_efforts",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "reasoning_efforts"
-          ],
-          "title": "Reasoning effort: now xhigh, high, medium, low",
-          "impact": "notable",
-          "before": null,
-          "after": [
-            "xhigh",
-            "high",
-            "medium",
-            "low"
-          ],
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-18T20:37:18.20454344Z",
-      "last": "2026-11-18T20:37:18.20454344Z",
-      "steps": 1
+      "last": "2026-11-18T21:12:25.46010765Z",
+      "steps": 2
     }
   ]
 }
