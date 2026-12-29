@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T03:27:50.110198339Z",
+  "generated_at": "2026-12-29T14:19:22.603883366Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -156,22 +156,17 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-      "latest": "0.4.0-rc.1",
+      "latest": "0.4.0-rc.2",
       "support": "supported",
-      "versions_tracked": 11,
+      "versions_tracked": 12,
       "first_tracked": "2026-09-29",
       "last_change": {
-        "from": "0.3.0-rc.5",
-        "to": "0.4.0-rc.1",
-        "at": "2026-12-27T15:31:17.030009914Z",
-        "released_at": "2026-12-26T16:31:22.367Z",
-        "changes": 109,
-        "categories": {
-          "config": 99,
-          "model": 6,
-          "prompt": 1,
-          "tools": 3
-        }
+        "from": "0.4.0-rc.1",
+        "to": "0.4.0-rc.2",
+        "at": "2026-12-29T14:19:22.603883366Z",
+        "released_at": "2026-12-29T11:51:58.925Z",
+        "changes": 0,
+        "categories": {}
       }
     },
     {

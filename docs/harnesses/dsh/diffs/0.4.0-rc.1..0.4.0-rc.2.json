@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.4.0-rc.1",
+  "to": "0.4.0-rc.2",
+  "generated_at": "2026-12-29T14:19:22.603883366Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.4.0-rc.1...dsh-v0.4.0-rc.2"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.2",
+    "text": "### Bug Fixes\n\n- New files created via write, apply_patch, and similar tools now use 0644 instead of the previous restrictive 0600 permissions. by @tianyicui\n- Fixed the fork button not showing on some completed or manually stopped turns. by @liukx0205\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.4.0-rc.1...dsh-v0.4.0-rc.2"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 11300436,
+      "after": 11303486
+    }
+  },
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": 0
+  },
+  "changes": []
+}

@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T03:27:50.110198339Z",
+  "generated_at": "2026-12-29T14:19:22.603883366Z",
   "versions": [
+    {
+      "harness": "dsh",
+      "name": "DeepSeek Harness",
+      "version": "0.4.0-rc.2",
+      "released_at": "2026-12-29T11:51:58.925Z",
+      "captured_at": "2026-12-29T14:19:22.603883366Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.4.0-rc.1",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 11300436,
+          "after": 11303486
+        }
+      },
+      "attempted_at": "2026-12-29T14:19:22.603883366Z",
+      "attempts": 1
+    },
     {
       "harness": "antigravity",
       "name": "Antigravity CLI",
@@ -7668,47 +7700,6 @@
         "size_bytes": {
           "before": 278848096,
           "after": 310114176
-        }
-      }
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.314",
-      "released_at": "2026-10-30T00:12:56.911Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.312",
-      "changes": 30,
-      "categories": {
-        "cli": 3,
-        "config": 11,
-        "filesystem": 11,
-        "network": 1,
-        "prompt": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 25,
-        "notable": 5
-      },
-      "undocumented": 26,
-      "highlights": [
-        "Injected context changed (+0 −47 chars)",
-        "Interactive session's injected context changed (+0 −47 chars)",
-        "Interactive system prompt changed (+155 −47 chars)"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 275988512,
-          "after": 278848096
         }
       }
     }

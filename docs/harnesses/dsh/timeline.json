@@ -3,6 +3,11 @@
   "harness": "dsh",
   "steps": [
     {
+      "version": "0.4.0-rc.2",
+      "previous": "0.4.0-rc.1",
+      "changes": []
+    },
+    {
       "version": "0.4.0-rc.1",
       "previous": "0.3.0-rc.5",
       "changes": [
