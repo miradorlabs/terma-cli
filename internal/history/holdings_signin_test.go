@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/httpconn"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
@@ -138,9 +139,9 @@ func TestHoldingsSurvivesASleepWhileTheRefreshConnects(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				transport := &asleepWhileConnecting{asleep: 2 * time.Minute}
-				original := http.DefaultTransport
-				http.DefaultTransport = transport
-				defer func() { http.DefaultTransport = original }()
+				original := httpconn.Shared
+				httpconn.Shared = transport
+				defer func() { httpconn.Shared = original }()
 				dir, authURL := t.TempDir(), "http://auth.test"
 				if err := config.UpdateFile(dir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
 					t.Fatal(err)
