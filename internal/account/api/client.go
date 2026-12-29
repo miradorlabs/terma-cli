@@ -253,9 +253,13 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 	if resp.StatusCode == http.StatusUnauthorized && c.canRefresh() {
 		refusal := markHost(parseError(resp), h)
 		resp.Body.Close()
-		if apiErr, ok := errors.AsType[*Error](refusal); ok && apiErr.SignInRetired() {
+		apiErr, isAPI := errors.AsType[*Error](refusal)
+		if isAPI && apiErr.SignInRetired() {
 			c.markRetired()
 			return &Meta{StatusCode: resp.StatusCode}, fmt.Errorf("%w: %w", errRetired, refusal)
+		}
+		if isAPI && apiErr.WebPage {
+			return &Meta{StatusCode: resp.StatusCode}, refusal
 		}
 		c.noteRefused(TokenSHA256(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer ")))
 		refused := func(held, current *auth.Credential) bool {
