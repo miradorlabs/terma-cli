@@ -37,8 +37,14 @@ tlc_heap() {
 tlc() {
   local meta=$1 cfg=$2 spec=$3 secs=${TLC_LIMIT:-${TLC_TIMEOUT:-0}} pid dog rc
   shift 3
-  set -- "${JAVA:-java}" -XX:+UseParallelGC "$(tlc_heap)" -cp "$TLC_JAR" tlc2.TLC \
+  set -- -XX:+UseParallelGC "$(tlc_heap)" -cp "$TLC_JAR" tlc2.TLC \
     -workers auto -metadir "$meta" -config "$cfg" "$@" "$spec"
+  # Generated safety breaks usually fail before the optimizing compiler pays off.
+  # Temporal checks can still explore the whole graph before finding a violation.
+  if [[ ${cfg##*/} == *+*.cfg ]] && grep -q '^INVARIANTS' "$cfg"; then
+    set -- -XX:TieredStopAtLevel=1 "$@"
+  fi
+  set -- "${JAVA:-java}" "$@"
   if [ "$secs" = 0 ]; then "$@"; return; fi
   if command -v timeout >/dev/null 2>&1; then timeout "$secs" "$@"; return; fi
   if command -v gtimeout >/dev/null 2>&1; then gtimeout "$secs" "$@"; return; fi

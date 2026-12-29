@@ -17,6 +17,7 @@ mkdir -p "$out"
 spec_of() {
   case "$1" in
     flush-*) echo SpoolRoutedFlush ;;
+    turns-*) echo FlushTurns ;;
     cas-*) echo RoutingStateCAS ;;
     *) echo "unknown model for $1" >&2; exit 2 ;;
   esac

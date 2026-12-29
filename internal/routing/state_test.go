@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -752,5 +753,44 @@ func TestAnAccountKeepsItsEnrollmentAcrossAnotherAccountsState(t *testing.T) {
 	switchTo(testAccount, other)
 	if reselected := switchTo(testAccount, acme); reselected.EnrollmentID == alice.EnrollmentID {
 		t.Fatal("alice deselected the project, yet selecting it again revived the enrollment")
+	}
+}
+
+func TestAnOlderTermaWritingBetweenSwitchesCostsTheReturningEnrollment(t *testing.T) {
+	t.Parallel()
+	for name, olderWrites := range map[string]bool{"current terma throughout": false, "older terma refreshes the policy": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			switchTo := func(account string) Project {
+				t.Helper()
+				s, err := Replace(dir, "default", nil, account, func(s *State) error { return enroll(s, "acme", "acme-platform") })
+				must(t, err)
+				return s.Projects[0]
+			}
+			alice, bob := switchTo(testAccount), switchTo(bobAccount)
+			if olderWrites {
+				path, err := StatePath(dir, "default")
+				must(t, err)
+				b, err := os.ReadFile(path)
+				must(t, err)
+				var raw map[string]json.RawMessage
+				must(t, json.Unmarshal(b, &raw))
+				if raw["departed"] == nil {
+					t.Fatal("the state records no departed account for an older terma to drop")
+				}
+				delete(raw, "departed")
+				b, err = json.Marshal(raw)
+				must(t, err)
+				must(t, os.WriteFile(path, b, 0o600))
+			}
+			back := switchTo(testAccount)
+			if kept := back.EnrollmentID == alice.EnrollmentID; kept == olderWrites {
+				t.Fatalf("alice's enrollment kept = %v", kept)
+			}
+			if back.EnrollmentID == bob.EnrollmentID {
+				t.Fatal("alice took over bob's enrollment")
+			}
+		})
 	}
 }

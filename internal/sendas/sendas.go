@@ -3,7 +3,10 @@ package sendas
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"iter"
+	"mime"
+	"regexp"
 	"strings"
 
 	"google.golang.org/protobuf/encoding/protowire"
@@ -30,6 +33,15 @@ type SignIn interface {
 	Token(ctx context.Context, account string) (string, error)
 	Refused(ctx context.Context, token string)
 	Retired(token string)
+}
+
+var ErrWebPage = errors.New("the network answered with a web page instead of Terma (a captive portal or proxy sign-in page?)")
+
+var markup = regexp.MustCompile(`^\x{FEFF}?\s*<[!?A-Za-z]`)
+
+func IsWebPage(contentType string, body []byte) bool {
+	mt, _, _ := mime.ParseMediaType(contentType)
+	return mt == "text/html" || mt == "application/xhtml+xml" || markup.Match(body)
 }
 
 const errorInfoType = "google.rpc.ErrorInfo"

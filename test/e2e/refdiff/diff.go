@@ -443,24 +443,29 @@ func documented(c Change, text string) bool {
 
 func New(a, b *Snapshot, changelog *ChangelogNote, now time.Time) *Diff {
 	d := &Diff{SchemaVersion: SchemaVersion, Harness: b.Harness, From: a.Version, To: b.Version, GeneratedAt: now,
-		Changelog: changelog, Build: BuildOf(a, b), Changes: compare(a, b)}
+		Build: BuildOf(a, b), Changes: compare(a, b)}
 	if d.Changes == nil {
 		d.Changes = []Change{}
 	}
 	d.Summary = summarize(d.Changes)
 	if changelog != nil {
-		undocumented := 0
-		text := changelogText(changelog.Text)
-		for i := range d.Changes {
-			doc := documented(d.Changes[i], text)
-			d.Changes[i].Documented = &doc
-			if !doc && d.Changes[i].Category != "support" {
-				undocumented++
-			}
-		}
-		d.Summary.Undocumented = &undocumented
+		d.SetChangelog(*changelog)
 	}
 	return d
+}
+
+func (d *Diff) SetChangelog(changelog ChangelogNote) {
+	d.Changelog = &changelog
+	undocumented := 0
+	text := changelogText(changelog.Text)
+	for i := range d.Changes {
+		doc := documented(d.Changes[i], text)
+		d.Changes[i].Documented = &doc
+		if !doc && d.Changes[i].Category != "support" {
+			undocumented++
+		}
+	}
+	d.Summary.Undocumented = &undocumented
 }
 
 func summarize(changes []Change) DiffSummary {

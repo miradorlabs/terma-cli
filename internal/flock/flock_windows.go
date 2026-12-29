@@ -31,7 +31,7 @@ func lock(ctx context.Context, path string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	wait := pollMin
+	var wait lockWait
 	for {
 		err := lockFile(f)
 		if err == nil {
@@ -41,15 +41,10 @@ func lock(ctx context.Context, path string) (func(), error) {
 			_ = f.Close()
 			return nil, err
 		}
-		timer := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
+		if err := wait.pause(ctx); err != nil {
 			_ = f.Close()
-			return nil, ctx.Err()
-		case <-timer.C:
+			return nil, err
 		}
-		wait = min(wait*2, PollMax)
 	}
 	return func() { unlockFile(f) }, nil
 }
@@ -72,7 +67,7 @@ func openLockFile(ctx context.Context, path string) (*os.File, error) {
 			return nil, err
 		case <-timer.C:
 		}
-		wait = min(wait*2, PollMax)
+		wait = min(wait*2, fastPollMax)
 	}
 }
 

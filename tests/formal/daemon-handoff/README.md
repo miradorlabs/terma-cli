@@ -32,8 +32,8 @@ Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes)
 | `RelayFollowTimeout` / `RelayWaitSigterm` | `internal/relay/daemon/follow.go:38,51-66`, `internal/relay/daemon/lock.go:12-14` (`replacedMaxWait + followSlack` wait; at the deadline the follower releases `FollowLockFile`, rereads `FollowAskedFile` and takes the lock back on a change; `ctx.Done()`) |
 | `RelayClearStaleRunFile` | `internal/relay/daemon/run.go:91-115` (`os.Remove(RunFile)`, `Token`, `listen`, `relay.New`) |
 | `RelayWriteRunFile` | `internal/relay/daemon/run.go:121-125` (`WriteFileAtomicNoSync(RunFile, RunInfo{..., Routing: true})`) |
-| `RunFileLost` / `RelayRestoreRunFile` | `daemon.json` emptied, removed or never written; `internal/relay/daemon/run.go:338` (`watch` writes the record back each tick) |
-| `RoutingLockHeld` / `PreRoutingGone` | `internal/relay/daemon/run.go:95-100` (`RoutingLockFile`), `internal/relay/daemon/lifecycle.go:241-249`, `internal/cli/hook.go:170-173` |
+| `RunFileLost` / `RelayRestoreRunFile` | `daemon.json` emptied, removed or never written; `internal/relay/daemon/run.go:347` (`watch` writes the record back each tick) |
+| `RoutingLockHeld` / `PreRoutingGone` | `internal/relay/daemon/run.go:95-108,346` (`RoutingLockFile`; the model has no failed acquisition, and Go retries one each `watch` tick, so claims can still be withheld when `daemon.json` is lost while the lock path is unusable), `internal/relay/daemon/lifecycle.go:241-249`, `internal/cli/hook.go:170-173` |
 | `RelayWatchSetupGone` / `Sigterm` / `StopFile` / `ReplaceFile` | `internal/relay/daemon/run.go:289-320,345-354` (`watch`, `requested`) |
 | `RelayWatchReceiveUpdate` / `UpdateQuiesce` / `ReplaceExit` / `ServeFailed` | `internal/relay/daemon/run.go:301-334`, `internal/relay/run.go:135-170` (`Quiesce`, `QuiesceDroppingPolicyWaits`, `Holding`) |
 | `RelayFastUnlinkRunFile` / `RelayUnlockAndExit` | `internal/relay/daemon/run.go:60-62,90,125` (`Result.Restart()`, LIFO defers `os.Remove(RunFile)` then `unlock()`) |

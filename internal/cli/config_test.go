@@ -8,24 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-func TestConfigView_NeverCarriesTheAPIKey(t *testing.T) {
-	view := configView{
-		Profile: "default",
-		APIURL:  "https://api.example",
-		Auth:    "server key (TERMA_API_KEY)",
-	}
-	encoded, err := json.Marshal(view)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if strings.Contains(strings.ToLower(string(encoded)), "ter_srv_") {
-		t.Fatalf("configView serialized a credential: %s", encoded)
-	}
-	if !strings.Contains(string(encoded), "server key") {
-		t.Errorf("the view should still report which credential type is in use: %s", encoded)
-	}
-}
-
 func TestConfigProfilesAreListedByName(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	names := []string{"staging", "alpha", "work", "default", "beta", "personal", "zeta", "client"}

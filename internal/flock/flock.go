@@ -12,9 +12,41 @@ import (
 
 const fileMode = 0o600
 
-const pollMin = 100 * time.Microsecond
+const (
+	pollMin     = 100 * time.Microsecond
+	fastPollMax = time.Millisecond
+	PollMax     = 10 * time.Millisecond
+)
 
-const PollMax = time.Millisecond
+type lockWait struct {
+	timer  *time.Timer
+	delay  time.Duration
+	waited time.Duration
+}
+
+func (w *lockWait) pause(ctx context.Context) error {
+	if w.timer == nil {
+		w.delay = pollMin
+		w.timer = time.NewTimer(w.delay)
+	} else {
+		limit := fastPollMax
+		if w.waited >= 250*time.Millisecond {
+			if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > 2*PollMax {
+				limit = PollMax
+			}
+		}
+		w.delay = min(w.delay*2, limit)
+		w.timer.Reset(w.delay)
+	}
+	select {
+	case <-ctx.Done():
+		w.timer.Stop()
+		return ctx.Err()
+	case <-w.timer.C:
+		w.waited += w.delay
+		return nil
+	}
+}
 
 func Lock(ctx context.Context, path string) (unlock func(), err error) {
 	return lock(ctx, path)

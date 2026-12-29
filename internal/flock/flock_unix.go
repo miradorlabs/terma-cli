@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"syscall"
-	"time"
 )
 
 func lock(ctx context.Context, path string) (func(), error) {
@@ -44,7 +43,7 @@ func lockOnce(ctx context.Context, path string) (*lockedFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	wait := pollMin
+	var wait lockWait
 	for {
 		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
@@ -54,15 +53,10 @@ func lockOnce(ctx context.Context, path string) (*lockedFile, error) {
 			f.Close()
 			return nil, err
 		}
-		timer := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
+		if err := wait.pause(ctx); err != nil {
 			f.Close()
-			return nil, ctx.Err()
-		case <-timer.C:
+			return nil, err
 		}
-		wait = min(wait*2, PollMax)
 	}
 	return &lockedFile{f}, nil
 }

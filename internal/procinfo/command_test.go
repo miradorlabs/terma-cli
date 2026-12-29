@@ -3,6 +3,7 @@
 package procinfo
 
 import (
+	"bufio"
 	"os"
 	"os/exec"
 	"strings"
@@ -10,11 +11,14 @@ import (
 )
 
 func TestCommandOfReadsAnotherProcessWithoutRunningPS(t *testing.T) {
-	sleep, err := exec.LookPath("sleep")
-	if err != nil {
-		t.Skip("no sleep")
+	cmd := exec.Command("/bin/sh", "-c", "echo ready; read line")
+	if _, err := cmd.StdinPipe(); err != nil {
+		t.Fatal(err)
 	}
-	cmd := exec.Command(sleep, "61")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -22,10 +26,13 @@ func TestCommandOfReadsAnotherProcessWithoutRunningPS(t *testing.T) {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 	})
+	if line, err := bufio.NewReader(stdout).ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("waiting for child: %q, %v", line, err)
+	}
 	t.Setenv("PATH", "")
 	ppid, command := CommandOf(cmd.Process.Pid)
-	if ppid != os.Getpid() || command != sleep+" 61" {
-		t.Errorf("got parent %d and command %q, want %d and %q", ppid, command, os.Getpid(), sleep+" 61")
+	if want := strings.Join(cmd.Args, " "); ppid != os.Getpid() || command != want {
+		t.Errorf("got parent %d and command %q, want %d and %q", ppid, command, os.Getpid(), want)
 	}
 }
 

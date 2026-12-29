@@ -74,12 +74,12 @@ func (app *App) relayHeartbeatSend(ctx context.Context, src *signInSource, beat 
 	}
 	var cfg *config.Config
 	var loadErr error
-	lane, _ := readLaneAsOne(app.dir, func() string {
+	lane, _ := readLaneAsOne(app.dir, maxLaneReads, func() (lane string, settled bool) {
 		cfg, loadErr = config.Load(app.dir, app.stateDir, overrides)
 		if loadErr != nil {
-			return sendas.AccountUnreadable
+			return sendas.AccountUnreadable, true
 		}
-		return app.profileLane(cfg)
+		return app.profileLane(cfg), true
 	})
 	if loadErr != nil {
 		return loadErr
@@ -152,9 +152,12 @@ func sendHeartbeat(ctx context.Context, endpoint, bearer, project string, beat *
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if sendas.IsWebPage(resp.Header.Get("Content-Type"), answer) {
+		return fmt.Errorf("HTTP %d: %w", resp.StatusCode, sendas.ErrWebPage)
+	}
 	if resp.StatusCode/100 != 2 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return &heartbeatError{status: resp.StatusCode, reason: sendas.Reason(body)}
+		return &heartbeatError{status: resp.StatusCode, reason: sendas.Reason(answer)}
 	}
 	return nil
 }

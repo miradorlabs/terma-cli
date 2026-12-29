@@ -92,13 +92,13 @@ func loadRouteState(ctx context.Context, q queryer, account, profile, enrollment
 	if err != nil {
 		return RouteState{}, false, err
 	}
+	var (
+		pid, srcSys, sid, state, offsets, reason, hash, stamp string
+		updated, mod, bytes, strike, rejected                 int64
+		records, attempts, acked, target                      int
+	)
 	found := false
 	for rows.Next() {
-		var (
-			pid, srcSys, sid, state, offsets, reason, hash, stamp string
-			updated, mod, bytes, strike, rejected                 int64
-			records, attempts, acked, target                      int
-		)
 		if err := rows.Scan(&pid, &srcSys, &sid, &state, &updated, &mod, &records, &bytes, &offsets, &attempts, &strike, &reason, &rejected, &acked, &hash, &target, &stamp); err != nil {
 			_ = rows.Close()
 			return RouteState{}, false, err

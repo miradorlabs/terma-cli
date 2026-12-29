@@ -18,6 +18,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/httpconn"
 )
 
 const (
@@ -113,7 +114,7 @@ func NewSignIn(authURL, version, installationID string) *Client {
 }
 
 func newHTTPClient(timeout time.Duration) *http.Client {
-	return &http.Client{Timeout: timeout, CheckRedirect: refuseRedirects}
+	return &http.Client{Transport: httpconn.Shared, Timeout: timeout, CheckRedirect: refuseRedirects}
 }
 
 var (

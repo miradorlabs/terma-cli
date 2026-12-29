@@ -2,33 +2,31 @@
 # Splits the e2e tests that match a -run pattern into CI shards and prints the -run pattern
 # for one of them: `e2e-shard.sh <shard> '<pattern>'`. `e2e-shard.sh list '<pattern>'` prints
 # every test with the shard it runs in. A test runs in the first shard whose pattern matches
-# its name; `others` takes the rest, so a new test always runs somewhere. The shards are
-# balanced by the times CI measured (about four to five minutes each).
-#
-# OpenCode's tests run twice, once per major: opencode-1 and opencode-2 are the same tests,
-# and CI gives each shard its own builds (TERMA_E2E_OPENCODE_VERSIONS).
+# its name; `others` takes the rest, so a new test always runs somewhere. CI runs the
+# OpenCode shard once per pinned build (TERMA_E2E_OPENCODE_VERSIONS).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SHARDS="claude codex-a codex-b copilot opencode others"
+SHARDS="claude-workloads claude codex-workloads codex-ui codex copilot dsh-grok omp pi-workloads pi opencode others"
 
-[ $# -eq 2 ] || { echo "usage: $0 <claude|codex-a|codex-b|copilot|opencode-1|opencode-2|others|list> '<go test -run pattern>'" >&2; exit 2; }
-case "$1" in opencode-1 | opencode-2) set -- opencode "$2" ;; esac
+[ $# -eq 2 ] || { echo "usage: $0 <shard|list> '<go test -run pattern>'" >&2; exit 2; }
 
 pattern() {
 	case "$1" in
-	# Claude Code's workloads, desktop and restart runs, and T3 Code, which drives it.
+	# The workload comparisons alone take about as long as the other scenarios together.
+	claude-workloads) echo '^TestRelayWorkloadsClaude$' ;;
 	claude) echo 'Claude|^TestRelayT3$' ;;
-	# Codex's slowest: its workloads, the long turn, the daemon and the desktop app.
-	codex-a) echo '^Test(RelayWorkloadsCodex|RelayCodexLongTurn|RelayCodexDaemonTUI|RelayCodexDesktop.*|CodexTelemetry)$' ;;
-	# The rest of Codex, DeepSeek Harness, Pi, OMP and Grok Build.
-	codex-b) echo 'Codex|Dsh|Pi([A-Z]|$)|Omp|Grok' ;;
+	codex-workloads) echo '^Test(RelayWorkloadsCodex|CodexTelemetry)$' ;;
+	codex-ui) echo '^TestRelayCodex(LongTurn|DaemonTUI|Desktop.*)$' ;;
+	codex) echo 'Codex' ;;
 	# GitHub Copilot, which runs against GitHub's service: its own check.
 	copilot) echo 'Copilot' ;;
-	# OpenCode, on its oldest supported build and its latest of one major (opencode-1,
-	# opencode-2): every scenario runs twice in each.
+	dsh-grok) echo 'Dsh|Grok' ;;
+	omp) echo 'Omp' ;;
+	pi-workloads) echo '^TestRelay(WorkloadsPi|Pi)$' ;;
+	pi) echo 'Pi([A-Z]|$)' ;;
 	opencode) echo 'OpenCode' ;;
 	others) echo '.' ;;
-	*) echo "unknown shard $1; one of: claude codex-a codex-b copilot opencode-1 opencode-2 others" >&2; exit 2 ;;
+	*) echo "unknown shard $1; one of: $SHARDS" >&2; exit 2 ;;
 	esac
 }
 

@@ -25,8 +25,10 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const token = "local-token"
@@ -36,6 +38,7 @@ type upstream struct {
 	srv      *httptest.Server
 	requests []upstreamRequest
 	status   int
+	answer   http.HandlerFunc
 }
 
 type upstreamRequest struct {
@@ -49,8 +52,12 @@ func newUpstream(t *testing.T) *upstream {
 		body, _ := io.ReadAll(r.Body)
 		u.mu.Lock()
 		u.requests = append(u.requests, upstreamRequest{r.URL.Path, r.Header.Get("Authorization"), body})
-		status := u.status
+		status, answer := u.status, u.answer
 		u.mu.Unlock()
+		if answer != nil {
+			answer(w, r)
+			return
+		}
 		w.WriteHeader(status)
 	}))
 	t.Cleanup(u.srv.Close)
@@ -570,6 +577,70 @@ func TestRelayRefusedKeyIsRetriedNotDropped(t *testing.T) {
 	if n := countFiles(t, r.opts.Dir); n != 2 {
 		t.Fatalf("outbox holds %d parts, want the two projects' 2", n)
 	}
+}
+
+func webPage(status int) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>The network answered</body></html>")
+	}
+}
+
+func TestRelayKeepsRecordsTheNetworkAnsweredFor(t *testing.T) {
+	t.Parallel()
+	for name, answer := range map[string]http.HandlerFunc{
+		"sign-in page":           webPage(http.StatusOK),
+		"block page, bad method": webPage(http.StatusMethodNotAllowed),
+		"block page, forbidden":  webPage(http.StatusForbidden),
+		"redirect": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://login.network.test/", http.StatusFound)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := newUpstream(t)
+			u.answer = answer
+			f := newFixture()
+			r, srv := f.relay(t, u, allPolicies(u))
+			body, _ := proto.Marshal(mixedLogs())
+			post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false)
+			waitFor(t, func() bool { return r.Stats().Snapshot().Counters["upstream_retries"] >= 2 })
+			c := r.Stats().Snapshot().Counters
+			if sum(c, "dropped.upstream_") != 0 || sum(c, "forwarded.") != 0 {
+				t.Fatalf("records Terma never saw were dropped or counted as delivered: %v", c)
+			}
+			u.mu.Lock()
+			u.answer = nil
+			u.mu.Unlock()
+			waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 3 })
+		})
+	}
+}
+
+func TestAProxysSizeLimitDropsOnlyThePartOverIt(t *testing.T) {
+	t.Parallel()
+	const limit = 4 << 10
+	u := newUpstream(t)
+	u.answer = func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength > limit {
+			webPage(http.StatusRequestEntityTooLarge)(w, r)
+		}
+	}
+	dir := t.TempDir()
+	rt := route{account: sendas.NoPersonLane, project: "p1", tool: "claude-code", repo: noRepo}
+	for i, text := range []string{"before", strings.Repeat("x", 2*limit), "after"} {
+		body, _ := proto.Marshal(logsOf("A", 1, kv("text", text)))
+		if err := (outbox{dir}).put(rt, config.Repository{}, newEntry(time.Now().Add(time.Duration(i)), Logs, 1), body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := newRelay(Options{Dir: dir, Token: token, Resolve: func(claim.Claim) (Policy, error) { return allPolicies(u)["p1"], nil }})
+	runRelay(t, r)
+	waitFor(t, func() bool {
+		c := r.Stats().Snapshot().Counters
+		return c["forwarded.logs"] == 2 && c["dropped.upstream_refused_413.logs"] == 1
+	})
 }
 
 func TestAPartWaitsForANeverStoredPolicyOnlyPolicyHold(t *testing.T) {
