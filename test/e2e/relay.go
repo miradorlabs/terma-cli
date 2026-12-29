@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 )
 
@@ -22,6 +24,29 @@ type RelayOptions struct {
 	NoKey     bool
 	Content   bool
 	Withhold  string
+}
+
+var relayAddrs sync.Map
+
+func reserveRelayAddr(t *testing.T) string {
+	t.Helper()
+	const firstPort, ephemeralStart = 20000, 32768
+	for range 100 {
+		addr := "127.0.0.1:" + strconv.Itoa(firstPort+rand.IntN(ephemeralStart-firstPort))
+		if _, taken := relayAddrs.LoadOrStore(addr, true); taken {
+			continue
+		}
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			relayAddrs.Delete(addr)
+			continue
+		}
+		_ = ln.Close()
+		t.Cleanup(func() { relayAddrs.Delete(addr) })
+		return addr
+	}
+	t.Fatal("could not reserve a loopback relay port below the ephemeral range")
+	return ""
 }
 
 func (sb *Sandbox) UseRelay(o RelayOptions) {
@@ -41,12 +66,7 @@ func (sb *Sandbox) UseRelay(o RelayOptions) {
 		sb.Receiver.Reset()
 	}
 	sb.relayed = true
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sb.relayAddr = ln.Addr().String()
-	_ = ln.Close()
+	sb.relayAddr = reserveRelayAddr(t)
 	if o.Hold > 0 {
 		sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_RELAY_HOLD="+o.Hold.String())
 	}

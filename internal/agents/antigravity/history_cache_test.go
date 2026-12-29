@@ -39,13 +39,14 @@ func TestSummaryDBStampSeesTheWALAndJournal(t *testing.T) {
 	if err := os.Chtimes(db+"-wal", later, later); err != nil {
 		t.Fatal(err)
 	}
-	if summaryDBStamp(db) == wal {
+	updated := summaryDBStamp(db)
+	if updated == wal {
 		t.Error("a WAL write did not change the stamp")
 	}
 	if err := os.WriteFile(db+"-journal", []byte("j"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if summaryDBStamp(db) == wal {
+	if summaryDBStamp(db) == updated {
 		t.Error("a journal did not change the stamp")
 	}
 }

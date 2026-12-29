@@ -213,30 +213,46 @@ func TestLedgerReadsStaySafeBesideAWriter(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	s := openTestStore(t, stateDir)
+	rec := SessionRecord{SourceSystem: "claude", SessionID: "s1", UpdatedAt: storeNow, StreamOffsets: map[string]int64{"": 1}}
+	if err := s.PutDone("enr-a", "p-a", rec); err != nil {
+		t.Fatal(err)
+	}
 	var wg sync.WaitGroup
 	stop := make(chan struct{})
+	defer func() {
+		close(stop)
+		wg.Wait()
+	}()
 	wg.Go(func() {
-		for i := 0; ; i++ {
+		for {
 			select {
 			case <-stop:
 				return
 			default:
 			}
-			rec := SessionRecord{SourceSystem: "claude", SessionID: fmt.Sprint(i), UpdatedAt: storeNow, StreamOffsets: map[string]int64{"": int64(i + 1)}}
+			rec.StreamOffsets[""]++
 			if err := s.PutDone("enr-a", "p-a", rec); err != nil {
 				t.Error(err)
 				return
 			}
 		}
 	})
+	last := int64(1)
 	for range 200 {
-		if _, _, err := LoadState(stateDir, "acc1", "default", "enr-a", "p-a"); err != nil {
+		st, _, err := LoadState(stateDir, "acc1", "default", "enr-a", "p-a")
+		if err != nil {
 			t.Fatal(err)
 		}
-		DoneBoundary(stateDir, "acc1", "default", "enr-a", "claude", "0")
+		snapshot := st.Done[SessionKey("claude", "s1")].StreamOffsets[""]
+		boundary, ok := DoneBoundary(stateDir, "acc1", "default", "enr-a", "claude", "s1")
+		if !ok || snapshot < last || boundary[""] < snapshot {
+			t.Fatalf("offset went backwards or disappeared: previous %d, snapshot %d, boundary %v", last, snapshot, boundary)
+		}
+		last = boundary[""]
 	}
-	close(stop)
-	wg.Wait()
+	if last == 1 {
+		t.Fatal("no concurrent write was observed")
+	}
 }
 
 func TestFencedStoreRejectsEveryLaterWrite(t *testing.T) {
