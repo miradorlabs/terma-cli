@@ -21,8 +21,10 @@ func openCoach(env hookrun.Env, in *codexHookInput) coach.Session {
 
 func startOutput(ctx context.Context, env hookrun.Env, in *codexHookInput) error {
 	var out promptOutput
-	if notice := env.SignInNotice(ctx, in.Source, in.Cwd); notice != "" && in.AgentID == "" && !coach.Headless(env.Getenv, execRun) {
-		out.SystemMessage = notice
+	if notice := env.SignInNotice(in.Source, in.Cwd); notice != "" && in.AgentID == "" && coach.PersonPresent(env.Getenv, execRun) {
+		if _, status := rolloutSpawn(ctx, in.SessionID, in.TranscriptPath); status != hookrun.StatusPresent {
+			out.SystemMessage = notice
+		}
 	}
 	err := openCoach(env, in).Start(coachProfile, func(guide string) error {
 		if guide == "" {

@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 
@@ -19,9 +18,9 @@ func openCoach(env hookrun.Env, in *claudeHookInput) coach.Session {
 	return s
 }
 
-func startOutput(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
+func startOutput(env hookrun.Env, in *claudeHookInput) error {
 	var out promptOutput
-	if notice := env.SignInNotice(ctx, in.Source, in.Cwd); notice != "" && in.AgentID == "" && !headlessRun(env.Getenv) {
+	if notice := env.SignInNotice(in.Source, in.Cwd); notice != "" && in.AgentID == "" && !headlessRun(env.Getenv) && coach.PersonPresent(env.Getenv, printRun) {
 		out.SystemMessage = notice
 	}
 	err := openCoach(env, in).Start(coachProfile, func(guide string) error {

@@ -27,6 +27,14 @@ func AncestorRuns(match func(args []string) bool) bool {
 	return false
 }
 
+func PersonPresent(getenv func(string) string, headless func(args []string) bool) bool {
+	readable := false
+	return HeadlessAllowed(getenv) || !AncestorRuns(func(args []string) bool {
+		readable = readable || len(args) > 0
+		return headless(args)
+	}) && readable
+}
+
 func SubcommandAfter(args []string, binary string, subcommands ...string) bool {
 	for i, w := range args {
 		if w[strings.LastIndex(w, "/")+1:] != binary {

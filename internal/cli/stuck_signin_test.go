@@ -2,9 +2,11 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -165,21 +167,56 @@ func signOutHere(t *testing.T) {
 	}
 }
 
-func TestSignedOutHooksCountWhatTheyDropAndKeepNothing(t *testing.T) {
-	root := collectedRepo(t)
-	signOutHere(t)
-	here := `{"session_id":"thread-out","turn_id":"turn-1","source":"startup","prompt":"a private prompt","cwd":"` + root + `"}`
-	hookOutput(t, "codex-session-start", here)
-	hookOutput(t, "codex-user-prompt-submit", here)
-	hookOutput(t, "codex-session-end", here)
-	if losses, err := spool.ReadLosses(filepath.Join(testApp.stateDir, spool.Dir), time.Now()); err != nil || losses.Counts["signed_out"] != 2 {
-		t.Errorf("losses = %+v (%v), want 2 signed_out", losses, err)
+func countGitCalls(t *testing.T) func() int {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the git shim is a shell script")
 	}
-	elsewhere := t.TempDir()
-	t.Chdir(elsewhere)
-	hookOutput(t, "codex-session-start", `{"session_id":"thread-else","source":"startup","cwd":"`+elsewhere+`"}`)
-	if losses, _ := spool.ReadLosses(filepath.Join(testApp.stateDir, spool.Dir), time.Now()); losses.Counts["signed_out"] != 2 {
-		t.Errorf("a place that is not collected was counted: %+v", losses)
+	shims, calls := t.TempDir(), filepath.Join(t.TempDir(), "calls")
+	if err := os.WriteFile(filepath.Join(shims, "git"), []byte("#!/bin/sh\necho call >> '"+calls+"'\nexit 128\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shims+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return func() int {
+		data, _ := os.ReadFile(calls)
+		return bytes.Count(data, []byte{'\n'})
+	}
+}
+
+func TestSignedOutHooksRunNoGitAndKeepNothing(t *testing.T) {
+	t.Setenv("TERMA_COACH_HEADLESS", "1")
+	routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, true))
+		return err
+	})
+	hookruntest.RelayOn(t, testApp.stateDir)
+	root := hookruntest.InitRepo(t)
+	signOutHere(t)
+	gitCalls := countGitCalls(t)
+	for name, dir := range map[string]string{"in Git": root, "outside Git": t.TempDir()} {
+		t.Run(name, func(t *testing.T) {
+			t.Chdir(dir)
+			payload, err := json.Marshal(map[string]string{"session_id": "thread-out", "turn_id": "turn-1", "source": "startup", "prompt": "a private prompt", "cwd": dir})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, event := range []string{"session-start", "codex-session-start"} {
+				if out := hookOutput(t, event, string(payload)); !strings.Contains(out, "signed out") {
+					t.Errorf("%s printed %q, want the notice", event, out)
+				}
+			}
+			for _, event := range []string{"user-prompt-submit", "stop", "session-end", "codex-user-prompt-submit", "codex-stop", "codex-session-end"} {
+				if out := hookOutput(t, event, string(payload)); out != "" {
+					t.Errorf("%s printed %q", event, out)
+				}
+			}
+			if n := gitCalls(); n != 0 {
+				t.Errorf("signed-out hooks ran git %d times", n)
+			}
+		})
+	}
+	if losses, err := spool.ReadLosses(filepath.Join(testApp.stateDir, spool.Dir), time.Now()); err != nil || len(losses.Counts) != 0 {
+		t.Errorf("losses = %+v (%v), want none", losses, err)
 	}
 	_ = filepath.WalkDir(testApp.stateDir, func(path string, d os.DirEntry, _ error) error {
 		if d == nil || d.IsDir() {
@@ -190,9 +227,40 @@ func TestSignedOutHooksCountWhatTheyDropAndKeepNothing(t *testing.T) {
 		}
 		return nil
 	})
-	out, _ := runTerma(t, "status")
-	if !strings.Contains(out, "2 collected while signed out") {
-		t.Errorf("status does not show what was lost:\n%s", out)
+}
+
+func TestACodexChildThreadIsNotToldAboutTheSignIn(t *testing.T) {
+	t.Setenv("TERMA_COACH_HEADLESS", "1")
+	root := collectedRepo(t)
+	signOutHere(t)
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	const child = "01a04490-7a2c-7b1e-8000-000000000002"
+	rollout := filepath.Join(home, "sessions", "2026", "09", "16", "rollout-2026-09-16T10-00-00-"+child+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(rollout), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	overwrite(t, rollout, `{"type":"session_meta","payload":{"id":"`+child+`","source":{"subagent":{"thread_spawn":{"depth":1,"parent_thread_id":"01a04490-7a2c-7b1e-8000-000000000001"}}}}}`+"\n")
+	payload, err := json.Marshal(map[string]string{"session_id": child, "source": "startup", "cwd": root, "transcript_path": rollout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := hookOutput(t, "codex-session-start", string(payload)); out != "" {
+		t.Errorf("a child thread printed %q", out)
+	}
+}
+
+func TestADamagedSignInIsNotQuoted(t *testing.T) {
+	routedMachine(t, "alice", nil)
+	overwrite(t, config.CredentialsPath(testApp.dir), `{"default": {"expires_at": "A-PRIVATE-VALUE"}}`)
+	for _, command := range []string{"status", "doctor"} {
+		out, err := runTerma(t, command)
+		if err != nil {
+			out += err.Error()
+		}
+		if strings.Contains(out, "A-PRIVATE-VALUE") {
+			t.Errorf("%s quotes the damaged file:\n%s", command, out)
+		}
 	}
 }
 
@@ -240,5 +308,22 @@ func TestASessionOpenedWithAnInterruptedSignInSaysSo(t *testing.T) {
 	out := hookOutput(t, "session-start", `{"session_id":"thread-1","hook_event_name":"SessionStart","source":"startup","cwd":"`+root+`"}`)
 	if !strings.Contains(out, `"systemMessage"`) || !strings.Contains(out, "interrupted") || !strings.Contains(out, "terma setup") {
 		t.Errorf("the session start printed %q", out)
+	}
+}
+
+func TestNoNoticeWhereAHeadlessRunCannotBeToldApart(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("command lines can be read here")
+	}
+	root := collectedRepo(t)
+	signOutHere(t)
+	payload, err := json.Marshal(map[string]string{"session_id": "thread-1", "source": "startup", "cwd": root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range []string{"session-start", "codex-session-start"} {
+		if out := hookOutput(t, event, string(payload)); out != "" {
+			t.Errorf("%s printed %q", event, out)
+		}
 	}
 }

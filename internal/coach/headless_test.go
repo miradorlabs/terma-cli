@@ -32,6 +32,28 @@ func TestAncestorRunsStopsAtInit(t *testing.T) {
 	}
 }
 
+func TestAPersonIsPresentOnlyWhenTheCommandLinesSaySo(t *testing.T) {
+	saved := parentCommand
+	t.Cleanup(func() { parentCommand = saved })
+	exec := func(args []string) bool { return SubcommandAfter(args, "codex", "exec") }
+	override := func(string) string { return "1" }
+	for _, c := range []struct {
+		command string
+		getenv  func(string) string
+		want    bool
+	}{
+		{"codex", nil, true},
+		{"codex exec hi", nil, false},
+		{"", nil, false},
+		{"", override, true},
+	} {
+		parentCommand = func(int) (int, string) { return 1, c.command }
+		if got := PersonPresent(c.getenv, exec); got != c.want {
+			t.Errorf("%q: present %v, want %v", c.command, got, c.want)
+		}
+	}
+}
+
 func TestHeadlessOverride(t *testing.T) {
 	saved := parentCommand
 	t.Cleanup(func() { parentCommand = saved })

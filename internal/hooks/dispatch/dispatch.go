@@ -171,9 +171,6 @@ func run(ctx context.Context, d Deps, r Request, handler agents.Handler, flush b
 			claimed, claimedIn = hookrun.ClaimFromPayload(ctx, env, s, tool), cmp.Or(s.Cwd, r.Cwd)
 		}
 	}
-	if tool != "" && p.Routing.Missed() {
-		env.CountLost(nil, sendas.LostSignedOut, 1)
-	}
 	if claimed && d.ClaimedRouted != nil {
 		d.ClaimedRouted(claimedIn, p.Routing)
 	}
