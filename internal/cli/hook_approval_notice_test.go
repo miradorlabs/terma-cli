@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -78,6 +79,10 @@ func approveAnAsyncPromptHook(t *testing.T, hooksPath, configPath string) {
 	if prompt["async"] != true {
 		t.Fatalf("the prompt hook is not asynchronous: %v", prompt)
 	}
+	if w, ok := prompt["commandWindows"]; ok && runtime.GOOS == "windows" {
+		prompt["command"] = w
+	}
+	delete(prompt, "commandWindows")
 	var identity bytes.Buffer
 	enc := json.NewEncoder(&identity)
 	enc.SetEscapeHTML(false)
@@ -100,20 +105,30 @@ func replaceFile(t *testing.T, path, content string) {
 }
 
 func TestAnUpgradeThatChangesAHandApprovedHookSaysToApproveIt(t *testing.T) {
-	for name, relayFirst := range map[string]bool{"the command refreshes": false, "the relay refreshed first": true} {
+	relayStarts := func(t *testing.T) {
+		r := testApp.refresher()
+		r.Background, r.RelayService, r.Migrate = true, nil, nil
+		if _, err := r.AfterUpgrade(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldRelayRefreshes := func(t *testing.T) {
+		if out, err := runTerma(t, "update", "--refresh"); err != nil {
+			t.Fatalf("update --refresh: %v\n%s", err, out)
+		}
+	}
+	for name, first := range map[string]func(*testing.T){
+		"the command refreshes":                     func(*testing.T) {},
+		"the new relay refreshed first":             relayStarts,
+		"the old relay ran update --refresh before": oldRelayRefreshes,
+	} {
 		t.Run(name, func(t *testing.T) {
 			_, configPath := codexHooksApprovedByHand(t, true)
 			before, err := os.ReadFile(configPath)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if relayFirst {
-				r := testApp.refresher()
-				r.Background, r.RelayService, r.Migrate = true, nil, nil
-				if _, err := r.AfterUpgrade(context.Background()); err != nil {
-					t.Fatal(err)
-				}
-			}
+			first(t)
 			var out bytes.Buffer
 			testApp.refreshAfterUpgrade(context.Background(), &out)
 			if strings.Count(out.String(), approveHooksStep) != 1 {
@@ -153,6 +168,7 @@ func TestAnUpgradeUnderAnotherProfileStillSaysToApproveTheChangedHook(t *testing
 	codexHooksApprovedByHand(t, true)
 	if err := config.UpdateFile(testApp.dir, func(f *config.File) {
 		f.Profiles["work"] = &config.Profile{Harnesses: []string{"claude"}}
+		f.Profiles["empty"] = nil
 		f.ActiveProfile = "work"
 	}); err != nil {
 		t.Fatal(err)
@@ -172,7 +188,33 @@ func TestAnUpgradeAsksForNoApprovalOfHooksItCannotRead(t *testing.T) {
 	if strings.Contains(out.String(), approveHooksStep) {
 		t.Errorf("asks to approve hooks in a file it cannot read:\n%s", &out)
 	}
-	if c, ok := doctor.UserHooksCheck(testApp.agents, nil); !ok || !strings.Contains(c.Detail, "could not read") {
+	if c, ok := doctor.UserHooksCheck(testApp.agents, nil); !ok || !strings.Contains(c.Detail, "could not read") || !strings.Contains(c.Detail, hooksPath) {
 		t.Errorf("doctor does not name the file either: %+v", c)
+	}
+}
+
+func TestAFailingRefreshDoesNotRepeatTheApprovalStep(t *testing.T) {
+	codexHooksApprovedByHand(t, true)
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	settings := filepath.Join(claude, "settings.json")
+	replaceFile(t, settings, "{ not json")
+	said := 0
+	for range 3 {
+		var out bytes.Buffer
+		testApp.refreshAfterUpgrade(context.Background(), &out)
+		if !strings.Contains(out.String(), "could not refresh") {
+			t.Fatalf("the refresh did not fail:\n%s", &out)
+		}
+		said += strings.Count(out.String(), approveHooksStep)
+	}
+	replaceFile(t, settings, "{}")
+	for range 2 {
+		var out bytes.Buffer
+		testApp.refreshAfterUpgrade(context.Background(), &out)
+		said += strings.Count(out.String(), approveHooksStep)
+	}
+	if said != 1 {
+		t.Errorf("said %d times, want once, when the refresh is done", said)
 	}
 }

@@ -64,7 +64,9 @@ func (app *App) printHookApprovals(out io.Writer) {
 	}
 	var selected []string
 	for _, p := range file.Profiles {
-		selected = append(selected, p.Harnesses...)
+		if p != nil {
+			selected = append(selected, p.Harnesses...)
+		}
 	}
 	for _, step := range app.globalMode().TrustSteps(selected) {
 		fmt.Fprintf(out, "  ! %s\n", step)
@@ -83,6 +85,9 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	}
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)
+	if selfupdate.SayApprovals(app.stateDir, app.version) {
+		defer app.printHookApprovals(out)
+	}
 	if !up.Due {
 		return
 	}
@@ -90,7 +95,6 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 		fmt.Fprintf(out, "terma %s refreshed %d file(s) an earlier version installed.\n", app.version, len(up.Changed))
 	}
 	printReadOnlyRefresh(out, up.ReadOnly)
-	app.printHookApprovals(out)
 	if err != nil {
 		fmt.Fprintf(out, "terma %s could not refresh what an earlier version installed (%v). Run `terma update` to retry.\n", app.version, err)
 	}

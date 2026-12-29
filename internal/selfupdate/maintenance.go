@@ -109,17 +109,23 @@ func SaveCache(dir string, c Cache) {
 }
 
 type refreshed struct {
-	Version string `json:"version"`
+	Version       string `json:"version"`
+	ApprovalsSaid bool   `json:"approvals_said,omitempty"`
+}
+
+func loadRefreshed(dir string) refreshed {
+	var last refreshed
+	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
+		_ = json.Unmarshal(data, &last)
+	}
+	return last
 }
 
 func NeedsRefresh(dir, version string) bool {
 	if !IsRelease(version) {
 		return false
 	}
-	var last refreshed
-	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
-		_ = json.Unmarshal(data, &last)
-	}
+	last := loadRefreshed(dir)
 	return !IsRelease(last.Version) || Newer(last.Version, version)
 }
 
@@ -128,6 +134,15 @@ func SaveRefreshed(dir, version string) error {
 		return nil
 	}
 	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version}, 0600)
+}
+
+func SayApprovals(dir, version string) bool {
+	last := loadRefreshed(dir)
+	if last.Version != version || last.ApprovalsSaid {
+		return false
+	}
+	last.ApprovalsSaid = true
+	return config.WriteJSON(statePath(dir, refreshedFile), last, 0600) == nil
 }
 
 func Lock(dir string) (func(), error) {
