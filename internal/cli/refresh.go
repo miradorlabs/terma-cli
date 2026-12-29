@@ -62,6 +62,9 @@ func (app *App) printHookApprovals(out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if len(file.Profiles) == 0 {
+		return errors.New("no profile is set up here")
+	}
 	var selected []string
 	for _, p := range file.Profiles {
 		if p != nil {

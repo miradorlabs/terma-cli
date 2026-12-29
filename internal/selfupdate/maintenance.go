@@ -146,7 +146,7 @@ func SayApprovals(ctx context.Context, dir, version string, say func() error) {
 		return
 	}
 	defer unlock()
-	if loadRefreshed(dir) != unsaid || say() != nil {
+	if !config.StateReady(dir) || loadRefreshed(dir) != unsaid || say() != nil {
 		return
 	}
 	_ = config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version, ApprovalsSaid: true}, 0600)

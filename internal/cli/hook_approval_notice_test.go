@@ -240,6 +240,11 @@ func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
 			t.Setenv("CODEX_HOME", t.TempDir())
 			return func() { t.Setenv("CODEX_HOME", filepath.Dir(configPath)) }
 		},
+		"the config is in another folder": func(t *testing.T, _ string) func() {
+			dir := testApp.dir
+			testApp.dir = t.TempDir()
+			return func() { testApp.dir = dir }
+		},
 		"another command holds the refresh": func(t *testing.T, _ string) func() {
 			unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
 			if err != nil {
@@ -264,6 +269,28 @@ func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTheApprovalStepLeavesRemovedStateAlone(t *testing.T) {
+	codexHooksApprovedByHand(t, true)
+	if out, err := runTerma(t, "update", "--refresh"); err != nil {
+		t.Fatalf("update --refresh: %v\n%s", err, out)
+	}
+	marker := filepath.Join(testApp.stateDir, selfupdate.Dir, "refreshed.json")
+	before, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil {
+		t.Fatal(err)
+	}
+	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.version, func() error {
+		t.Error("checks approvals after terma was removed")
+		return nil
+	})
+	if after, err := os.ReadFile(marker); err != nil || !bytes.Equal(before, after) {
+		t.Errorf("the marker changed after terma was removed: %s, %v", after, err)
 	}
 }
 
