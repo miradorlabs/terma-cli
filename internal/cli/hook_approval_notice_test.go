@@ -236,6 +236,10 @@ func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
 			replaceFile(t, configPath, "[ not toml")
 			return func() { replaceFile(t, configPath, string(whole)) }
 		},
+		"Codex's home is another folder without the hooks": func(t *testing.T, configPath string) func() {
+			t.Setenv("CODEX_HOME", t.TempDir())
+			return func() { t.Setenv("CODEX_HOME", filepath.Dir(configPath)) }
+		},
 		"another command holds the refresh": func(t *testing.T, _ string) func() {
 			unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
 			if err != nil {
@@ -261,4 +265,32 @@ func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
 			}
 		})
 	}
+}
+
+type closedOutput struct{}
+
+func (closedOutput) Write([]byte) (int, error) { return 0, os.ErrClosed }
+
+func TestAnApprovalStepThatCouldNotBeWrittenIsSaidLater(t *testing.T) {
+	codexHooksApprovedByHand(t, true)
+	testApp.refreshAfterUpgrade(context.Background(), closedOutput{})
+	if said, out := approvalStepsSaid(t); said != 1 {
+		t.Errorf("said %d times, want once:\n%s", said, out)
+	}
+}
+
+func TestWithoutCodexTheApprovalCheckRunsOnce(t *testing.T) {
+	codexHooksApprovedByHand(t, true)
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude"} }); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if said, out := approvalStepsSaid(t); said != 0 {
+		t.Fatalf("said %d times without Codex:\n%s", said, out)
+	}
+	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.version, func() error {
+		t.Error("the check runs again")
+		return nil
+	})
 }

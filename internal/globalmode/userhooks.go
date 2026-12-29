@@ -22,9 +22,12 @@ func (m Machine) TrustSteps(selected []string) ([]string, error) {
 			continue
 		}
 		present, trusted, err := a.UserHooksTrusted()
+		if err == nil && !present {
+			err = fmt.Errorf("no Terma hooks are installed for %s", name)
+		}
 		if err != nil {
 			errs = append(errs, err)
-		} else if present && !trusted {
+		} else if !trusted {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
 	}

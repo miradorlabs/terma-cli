@@ -70,7 +70,9 @@ func (app *App) printHookApprovals(out io.Writer) error {
 	}
 	steps, err := app.globalMode().TrustSteps(selected)
 	for _, step := range steps {
-		fmt.Fprintf(out, "  ! %s\n", step)
+		if _, err := fmt.Fprintf(out, "  ! %s\n", step); err != nil {
+			return err
+		}
 	}
 	return err
 }
