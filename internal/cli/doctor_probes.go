@@ -84,7 +84,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 			}
 			return doctor.Credential{Email: cred.UserEmail, OrganizationID: cfg.OrganizationID,
 				OtherEnvironment: cred.CheckEnvironment(cfg.AuthURL) != nil, InFile: auth.StoredInFile(app.dir, cfg.ProfileName),
-				ViaDesktop: cred.ViaDesktop(), Retired: !cred.RetiredAt.IsZero()}, nil
+				ViaDesktop: cred.ViaDesktop(), Retired: !cred.RetiredAt.IsZero(), Interrupted: cred.RefreshInterrupted(time.Now())}, nil
 		},
 		Keys:      app.deliveryCredential(cfg),
 		SignInFix: app.signInFix(cfg),

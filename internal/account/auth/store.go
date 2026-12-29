@@ -320,11 +320,11 @@ func loadCredentialFile(dir string) (credentialFile, error) {
 		return credentialFile{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read credentials: %w", err)
+		return nil, &config.DamagedFileError{Path: path, Err: err}
 	}
 	var file credentialFile
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, &config.DamagedFileError{Path: path, Err: err}
 	}
 	if file == nil {
 		file = credentialFile{}
