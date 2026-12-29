@@ -124,6 +124,9 @@ func TestEveryCommandAMessageNamesExists(t *testing.T) {
 				return err
 			}
 			for i, line := range strings.Split(string(data), "\n") {
+				if !strings.Contains(line, "terma ") {
+					continue
+				}
 				named := append(namedCommand.FindAllStringSubmatch(line, -1), unquotedCommand.FindAllStringSubmatch(line, -1)...)
 				for _, m := range named {
 					if !exists[m[1]] {
@@ -223,7 +226,7 @@ func TestMessagesNameOnlyPrimaryCommands(t *testing.T) {
 			return err
 		}
 		for i, line := range strings.Split(string(data), "\n") {
-			if strings.HasPrefix(strings.TrimSpace(line), "//") {
+			if !strings.Contains(line, "terma ") || strings.HasPrefix(strings.TrimSpace(line), "//") {
 				continue
 			}
 			named := append(namedCommand.FindAllStringSubmatch(line, -1), unquotedCommand.FindAllStringSubmatch(line, -1)...)

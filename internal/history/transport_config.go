@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/httpconn"
 )
 
 const (
@@ -74,13 +76,9 @@ func (t *Transport) SetRates(r Rates) {
 }
 
 func NewHTTPClient() *http.Client {
-	var tr http.RoundTripper
-	if base, ok := http.DefaultTransport.(*http.Transport); ok {
-		tr = base.Clone()
-	}
 	return &http.Client{
 		Timeout:   defaultRequestTimeout,
-		Transport: tr,
+		Transport: httpconn.New(),
 		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
 			return fmt.Errorf("refusing redirect to %s: %w", req.URL.Redacted(), errNoRedirect)
 		},
