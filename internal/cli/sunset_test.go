@@ -272,6 +272,67 @@ func TestUpdateRefreshStopsRelayAndClearsLocalTelemetry(t *testing.T) {
 	}
 }
 
+func TestUpdateRefreshUnconfiguresTokenDependentExportersBeforeRetiringToken(t *testing.T) {
+	srv, hits := failOnAnyBackendRequest(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	_, stateDir := seedActiveSetup(t, srv)
+	seedRelayExporters(t, stateDir, "gemini")
+	prevVersion := testApp.version
+	testApp.version = "v0.3.4"
+	t.Cleanup(func() { testApp.version = prevVersion })
+
+	geminiSettings := filepath.Join(home, ".gemini", "settings.json")
+	if data, err := os.ReadFile(geminiSettings); err != nil || !strings.Contains(string(data), "otlpEndpoint") {
+		t.Fatalf("expected seeded Gemini settings with otlpEndpoint: err=%v\n%s", err, data)
+	}
+
+	if out, err := runTerma(t, "update", "--refresh"); err != nil {
+		t.Fatalf("update --refresh: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(geminiSettings); strings.Contains(string(data), "otlpEndpoint") {
+		t.Errorf("Gemini settings retained otlpEndpoint after update --refresh:\n%s", data)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".gemini", "extensions", "terma")); !os.IsNotExist(err) {
+		t.Errorf("Gemini extension survived update --refresh: %v", err)
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("subsequent teardown failed: %v\n%s", err, out)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("backend received %d requests, want 0", hits.Load())
+	}
+}
+
+func TestDoctorRunsSunsetCleanupDespiteNonZeroExit(t *testing.T) {
+	srv, hits := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	prevVersion := testApp.version
+	testApp.version = "v0.3.4"
+	t.Cleanup(func() { testApp.version = prevVersion })
+
+	out, err := runTerma(t, "doctor")
+	if code, ok := exitCodeOf(err); !ok || code != 1 {
+		t.Fatalf("terma doctor: err = %v, want exit code 1\n%s", err, out)
+	}
+	if claim.Enabled(stateDir) {
+		t.Error("terma doctor left relay token active after external upgrade")
+	}
+	if _, err := os.Stat(claim.Dir(stateDir)); !os.IsNotExist(err) {
+		t.Errorf("terma doctor left relay state dir: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
+		t.Errorf("terma doctor left spool dir: %v", err)
+	}
+	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
+		t.Error("terma doctor did not record refreshed version")
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("backend received %d requests, want 0", hits.Load())
+	}
+}
+
 func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	srv, hits := failOnAnyBackendRequest(t)
 	_, configDir, stateDir, _ := nateTestEnvironment(t)

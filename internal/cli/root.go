@@ -19,7 +19,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
-	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
@@ -52,8 +51,8 @@ func (app *App) NewRootCommand() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       app.version,
-		PersistentPostRun: func(cmd *cobra.Command, _ []string) {
-			app.printUpdateNotice(cmd)
+		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
+			app.cleanupBeforeCommand(cmd)
 		},
 	}
 
@@ -115,23 +114,25 @@ func (app *App) newVersionCommand() *cobra.Command {
 	}
 }
 
-// printUpdateNotice stops any lingering 0.3.x relay once after an upgrade, without
-// contacting the network.
-func (app *App) printUpdateNotice(cmd *cobra.Command) {
-	if !app.automaticUpdatesAllowed(cmd, canPrompt()) {
+// cleanupBeforeCommand stops any lingering 0.3.x relay once after an external upgrade,
+// before the command runs, so commands that report deprecation with a non-zero exit
+// (doctor, status, setup, switch, update) still stop the old relay without touching the network.
+func (app *App) cleanupBeforeCommand(cmd *cobra.Command) {
+	if !app.cleanupAllowed(cmd) {
 		return
 	}
 	app.refreshAfterUpgrade(cmd.Context())
 }
 
-func (app *App) automaticUpdatesAllowed(cmd *cobra.Command, interactive bool) bool {
-	if !interactive || (app.flags.output != "" && app.flags.output != "table") || selfupdate.OptedOut(os.Getenv) {
-		return false
-	}
+func (app *App) cleanupAllowed(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "auth", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "auth", "hook", "launch", "spool", "relay", "version", "completion", "__complete", "__completeNoDesc", "nate", "teardown":
 			return false
+		case "update":
+			if f := c.Flags().Lookup("refresh"); f != nil && f.Value.String() == "true" {
+				return false
+			}
 		}
 	}
 	return true

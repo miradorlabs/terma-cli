@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -76,21 +77,34 @@ func (app *App) renderSunsetDoctor(out io.Writer) {
 	doctor.RenderSummary(out, doctor.Build([]doctor.Check{check}))
 }
 
-// sunsetCleanup stops any lingering 0.3.x relay, removes its background service, retires
-// its token, and clears queued local telemetry without touching the network.
+// sunsetCleanup unconfigures relay exporters while the token is still present, stops any
+// lingering 0.3.x relay, removes its background service, retires its token, and clears
+// queued local telemetry without touching the network.
 func (app *App) sunsetCleanup(ctx context.Context) error {
 	if app.stateDir == "" {
 		return nil
 	}
 	var errs []error
+	// Unconfigure exporters before the relay token is removed: some agents identify terma's
+	// entries by the token in the exporter URL.
+	if app.agents != nil {
+		token, _ := daemon.Token(app.stateDir)
+		for _, e := range app.agents.With[agents.RelayExporter]() {
+			if _, err := e.UnconfigureRelay(ctx, token); err != nil {
+				errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
+			}
+		}
+	}
 	if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
 		errs = append(errs, err)
 	}
 	if err := daemon.RetireToken(app.stateDir, "", ""); err != nil {
 		errs = append(errs, err)
 	}
+	var serviceErr error
 	if realTerma() && service.Supported() {
 		if _, err := daemon.RemoveService(ctx, app.stateDir); err != nil {
+			serviceErr = err
 			errs = append(errs, err)
 		}
 	}
@@ -104,8 +118,10 @@ func (app *App) sunsetCleanup(ctx context.Context) error {
 	if err := os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)); err != nil {
 		errs = append(errs, err)
 	}
-	if err := selfupdate.SaveRefreshed(app.stateDir, app.version); err != nil {
-		errs = append(errs, err)
+	if serviceErr == nil {
+		if err := selfupdate.SaveRefreshed(app.stateDir, app.version); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
 }
