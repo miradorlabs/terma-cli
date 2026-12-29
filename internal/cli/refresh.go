@@ -58,11 +58,15 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 }
 
 func (app *App) printHookApprovals(out io.Writer) {
-	cfg, err := app.loadConfig()
+	file, err := config.LoadFile(app.dir)
 	if err != nil {
 		return
 	}
-	for _, step := range app.globalMode().TrustSteps(cfg.Harnesses) {
+	var selected []string
+	for _, p := range file.Profiles {
+		selected = append(selected, p.Harnesses...)
+	}
+	for _, step := range app.globalMode().TrustSteps(selected) {
 		fmt.Fprintf(out, "  ! %s\n", step)
 	}
 }

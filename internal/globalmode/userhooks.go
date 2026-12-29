@@ -20,7 +20,7 @@ func (m Machine) TrustSteps(selected []string) []string {
 		if !ok || m.ManagedDeployed(name) {
 			continue
 		}
-		if present, trusted, err := a.UserHooksTrusted(); err != nil || present && !trusted {
+		if present, trusted, err := a.UserHooksTrusted(); err == nil && present && !trusted {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
 	}
