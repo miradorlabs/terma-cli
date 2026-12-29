@@ -333,6 +333,25 @@ func TestDoctorRunsSunsetCleanupDespiteNonZeroExit(t *testing.T) {
 	}
 }
 
+func TestSunsetLeavesPersonalOrgSetupAlone(t *testing.T) {
+	srv, _ := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	if err := os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prevVersion := testApp.version
+	testApp.version = "0.3.4"
+	t.Cleanup(func() { testApp.version = prevVersion })
+	for _, args := range [][]string{{"doctor"}, {"update", "--refresh"}, {"teardown", "--yes"}} {
+		if _, err := runTerma(t, args...); err == nil {
+			t.Fatalf("%v succeeded against a newer setup", args)
+		}
+		if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); err != nil || !claim.Enabled(stateDir) || !selfupdate.NeedsRefresh(stateDir, testApp.version) {
+			t.Fatalf("%v changed personal-org state", args)
+		}
+	}
+}
+
 func TestSunsetCleanupRetriesWhenExporterFails(t *testing.T) {
 	srv, hits := failOnAnyBackendRequest(t)
 	home := t.TempDir()
@@ -354,14 +373,14 @@ func TestSunsetCleanupRetriesWhenExporterFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := runTerma(t, "update", "--refresh"); err == nil {
-		t.Fatal("expected update --refresh to report exporter failure")
+	if out, err := runTerma(t, "update", "--refresh"); err == nil || strings.Contains(out, "Stopped") {
+		t.Fatalf("expected update --refresh to report exporter failure: %v\n%s", err, out)
 	}
 	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {
 		t.Error("refreshed marker was saved despite exporter failure; retry would be skipped")
 	}
-	if !claim.Enabled(stateDir) {
-		t.Error("relay token was retired despite exporter failure; retry could not match settings")
+	if claim.Enabled(stateDir) {
+		t.Error("partial cleanup left the old relay enabled")
 	}
 	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
 		t.Errorf("spool dir was not cleared during partial cleanup: %v", err)

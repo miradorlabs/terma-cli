@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
@@ -76,18 +77,51 @@ func (app *App) renderSunsetDoctor(out io.Writer) {
 	doctor.RenderSummary(out, doctor.Build([]doctor.Check{check}))
 }
 
-// sunsetCleanup stops any lingering 0.3.x relay and service first, unconfigures relay
-// exporters while the relay token is still on disk, clears queued local telemetry, and
-// retires the relay token and state once exporters succeed. The refreshed marker is saved
-// only when every step succeeds so transient failures retry on the next command.
+func (app *App) checkLegacyState() error {
+	// Personal-org releases share these directories but mark their state at setup.
+	if _, err := os.Lstat(filepath.Join(app.stateDir, "format")); !errors.Is(err, os.ErrNotExist) {
+		if err != nil {
+			return err
+		}
+		return errors.New("leaving newer terma state untouched; use the latest terma CLI")
+	}
+	return nil
+}
+
+func (app *App) exporterToken() (string, error) {
+	path := claim.TokenPath(app.stateDir)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		data, err = os.ReadFile(path + ".sunset")
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	token := strings.TrimSpace(string(data))
+	if token == "" {
+		return "", errors.New("empty relay token: cannot identify exporter settings")
+	}
+	return token, nil
+}
+
 func (app *App) sunsetCleanup(ctx context.Context) error {
 	if app.stateDir == "" {
 		return nil
 	}
+	if err := app.checkLegacyState(); err != nil {
+		return err
+	}
 	var errs []error
 
-	// Stop the background service and any running relay before retiring the token so an
-	// older relay does not observe a missing token and respawn before shutdown.
+	// A 0.3.3 relay sends an exit heartbeat if its active token still exists at
+	// shutdown. Keep it under a different name until exporter cleanup succeeds.
+	path := claim.TokenPath(app.stateDir)
+	if err := os.Rename(path, path+".sunset"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		errs = append(errs, err)
+	}
 	if app.removeRelayService != nil && service.Supported() {
 		if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
 			errs = append(errs, err)
@@ -96,44 +130,33 @@ func (app *App) sunsetCleanup(ctx context.Context) error {
 	dir := claim.Dir(app.stateDir)
 	if _, err := os.Stat(dir); err == nil {
 		daemon.Stop(dir)
+		if daemon.Running(dir) {
+			return errors.New("the relay is still running; retry once it stops")
+		}
 	}
 
-	// Unconfigure exporters while the relay token is still readable: some agents identify
-	// terma's settings by the token in the exporter URL.
-	var exporterErrs []error
-	if app.agents != nil {
-		token, _ := daemon.Token(app.stateDir)
+	token, err := app.exporterToken()
+	if err != nil {
+		errs = append(errs, err)
+	} else if token != "" && app.agents != nil {
 		for _, e := range app.agents.With[agents.RelayExporter]() {
 			if _, err := e.UnconfigureRelay(ctx, token); err != nil {
-				exporterErrs = append(exporterErrs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
+				errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
 			}
 		}
 	}
-	errs = append(errs, exporterErrs...)
 
 	if err := os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)); err != nil {
 		errs = append(errs, err)
 	}
-
-	// Keep the token on disk if any exporter failed so a retry still matches its entries.
-	if len(exporterErrs) == 0 {
-		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
-			errs = append(errs, err)
-		}
-		if err := daemon.RetireToken(app.stateDir, "", ""); err != nil {
-			errs = append(errs, err)
-		}
-		if _, err := os.Stat(dir); err == nil {
-			if err := os.RemoveAll(dir); err != nil {
-				errs = append(errs, err)
-			}
-		}
+	if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
+		errs = append(errs, err)
 	}
-
-	if len(errs) == 0 {
-		if err := selfupdate.SaveRefreshed(app.stateDir, app.version); err != nil {
-			errs = append(errs, err)
-		}
+	if len(errs) != 0 {
+		return errors.Join(errs...)
 	}
-	return errors.Join(errs...)
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	return selfupdate.SaveRefreshed(app.stateDir, app.version)
 }

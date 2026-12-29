@@ -14,9 +14,11 @@ import (
 // service, unconfigures exporters, retires its token, and clears queued local telemetry.
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
-	err := app.sunsetCleanup(ctx)
+	if err := app.sunsetCleanup(ctx); err != nil {
+		return err
+	}
 	fmt.Fprintf(out, "Stopped terma 0.3.x telemetry (%s).\n", app.sunsetFix())
-	return err
+	return nil
 }
 
 // refreshAfterUpgrade cleans up any lingering 0.3.x relay once per release when this

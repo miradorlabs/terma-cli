@@ -121,7 +121,10 @@ func disconnectRelay(token string) ([]string, error) {
 		return removed.Paths, err
 	}
 	// Only settings holding the token are terma's to parse: the developer's own may not be JSON.
-	data, _ := os.ReadFile(settings)
+	data, err := os.ReadFile(settings)
+	if token != "" && err != nil && !errors.Is(err, os.ErrNotExist) {
+		return removed.Paths, err
+	}
 	if token == "" || !bytes.Contains(data, []byte("/"+token)) {
 		return removed.Paths, nil
 	}

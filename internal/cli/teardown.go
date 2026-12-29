@@ -97,7 +97,10 @@ func (app *App) globalMode() globalmode.Machine {
 }
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
-	token, _ := daemon.Token(app.stateDir)
+	token, err := app.exporterToken()
+	if err != nil {
+		return err
+	}
 	for _, e := range app.agents.With[agents.RelayExporter]() {
 		if slices.Contains(targets, e.Name()) {
 			continue
@@ -132,6 +135,9 @@ func (app *App) hookStateDirs() []string {
 // relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
 // relay's token aside for a setup under the same sign-in (daemon.RetireToken).
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
+	if err := app.checkLegacyState(); err != nil {
+		return err
+	}
 	// Before the journals and the relay's token, which recognise what terma wrote, go.
 	if err := app.releaseDeselected(ctx, nil, relayReport{
 		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
