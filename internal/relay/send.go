@@ -54,9 +54,11 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 			return out, wait, detail, 0
 		}
 	}
+	began := time.Now()
 	doCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	resp, err := s.r.opts.HTTP.Do(req.WithContext(doCtx))
+	s.took = time.Since(began)
 	if err != nil {
 		return retry, 0, err.Error(), 0
 	}

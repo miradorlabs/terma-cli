@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -528,4 +530,43 @@ func TestSendTimeoutBoundsOnlyTheRequest(t *testing.T) {
 	if len(sig.bounded) != 0 {
 		t.Fatalf("%v given sendTimeout's deadline; want only the request bounded", sig.bounded)
 	}
+}
+
+type slowRefreshSignIn struct{ testSignIn }
+
+func (s *slowRefreshSignIn) Refused(ctx context.Context, token string) {
+	time.Sleep(sendTimeout + time.Second)
+	s.testSignIn.Refused(ctx, token)
+}
+
+func TestASlowTokenRefreshDoesNotShrinkTheBatch(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		for i := range maxMergeFiles {
+			queueAt(t, dir, accountA, time.Now().Add(time.Duration(i)))
+		}
+		var batches []int
+		ingest := roundTripper(func(req *http.Request) (*http.Response, error) {
+			body, _ := io.ReadAll(req.Body)
+			var m logspb.LogsData
+			if err := proto.Unmarshal(body, &m); err != nil {
+				return nil, err
+			}
+			batches = append(batches, len(m.ResourceLogs))
+			status := http.StatusOK
+			if len(batches) == 1 {
+				status = http.StatusUnauthorized
+			}
+			return &http.Response{StatusCode: status, Body: http.NoBody}, nil
+		})
+		pol := Policy{Endpoint: "https://collector.example", IncludePrompts: true, IncludeToolContent: true}
+		runRelay(t, newRelay(Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: ingest}, SignIn: &slowRefreshSignIn{testSignIn{account: accountA}},
+			Resolve: func(claim.Claim) (Policy, error) { return pol, nil }}))
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if want := []int{maxMergeFiles, maxMergeFiles}; !slices.Equal(batches, want) {
+			t.Fatalf("batches of %v files around the refresh, want %v", batches, want)
+		}
+	})
 }
