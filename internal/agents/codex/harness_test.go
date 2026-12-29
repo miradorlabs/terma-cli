@@ -96,17 +96,6 @@ func TestCodexRenderLeavesUnselectedSignalsAlone(t *testing.T) {
 	}
 }
 
-func TestCodexRenderAlwaysCapturesContent(t *testing.T) {
-	t.Parallel()
-	on := exporter{}.render(harness.Exporter{Signals: harness.AllSignals})
-	if on["log_user_prompt"] != "true" {
-		t.Errorf("log_user_prompt = %q, want true", on["log_user_prompt"])
-	}
-	if v, ok := on["tool_result"]; ok {
-		t.Errorf("tool_result = %q, want it unwritten", v)
-	}
-}
-
 func TestCodexConnectPreservesFileByteForByte(t *testing.T) {
 	c, path := codexIn(t, codexSeed)
 

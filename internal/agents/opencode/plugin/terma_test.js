@@ -822,8 +822,10 @@ test("a terma that cannot be run: one warning, nothing exported, no further atte
   expect(r.requests()).toEqual([])
 })
 
+const shortRecordWait = SOURCE.replace("const RECORD_WAIT_MS = 5000", "const RECORD_WAIT_MS = 300")
+
 test("a session whose record never arrives exports nothing and claims nothing", async () => {
-  const { r, hooks } = await start()
+  const { r, hooks } = await start({}, { source: shortRecordWait })
   await hooks["chat.message"]({ sessionID: "ses_n" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] })
   await hooks.event(assistantDone("ses_n", "msg_a"))
   await hooks.event(ev("session.idle", { sessionID: "ses_n" }))
@@ -834,8 +836,7 @@ test("a session whose record never arrives exports nothing and claims nothing", 
 
 test("a lookup that never answers leaves the session dark", async () => {
   const client = { app: { log: async () => {} }, session: { get: () => new Promise(() => {}) } }
-  const source = SOURCE.replace("const RECORD_WAIT_MS = 5000", "const RECORD_WAIT_MS = 300")
-  const { r, hooks } = await start({}, { client, source })
+  const { r, hooks } = await start({}, { client, source: shortRecordWait })
   await hooks.event(ev("session.idle", { sessionID: "ses_hang" }))
   await globalThis[KEY].sessions.get("ses_hang").first
   expect(globalThis[KEY].sessions.get("ses_hang").dark).toBe(true)
@@ -853,8 +854,7 @@ const DARK_TASKS = {
   ],
 }
 test("a session under one that went dark is not exported", async () => {
-  const source = SOURCE.replace("const RECORD_WAIT_MS = 5000", "const RECORD_WAIT_MS = 300")
-  const { r, hooks } = await start({}, { client: fakeClient(() => null), source })
+  const { r, hooks } = await start({}, { client: fakeClient(() => null), source: shortRecordWait })
   await hooks.event(ev("session.idle", { sessionID: "ses_dk" }))
   await globalThis[KEY].sessions.get("ses_dk").first
   await hooks.event(sessionCreated("ses_under", { parentID: "ses_dk" }))
@@ -2388,6 +2388,7 @@ test("a resumed session's title call takes only its own rise, over the record's 
 
 test("a session OpenCode cannot describe, and whose creation was not seen, exports nothing and claims nothing", async () => {
   const { r, oc, close } = await start2({}, {
+    source: shortRecordWait,
     get: (id) => {
       if (id === "ses_throws") throw new Error("gone")
       return null
