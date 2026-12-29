@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/applypatch"
@@ -115,7 +116,8 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if err := startOutput(ctx, env, in); err != nil {
+	source := sync.OnceValues(func() (json.RawMessage, string) { return rolloutSource(ctx, in.SessionID, in.TranscriptPath) })
+	if err := startOutput(env, in, source); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
@@ -129,7 +131,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if codexDesktopRoute(env, r) {
 		attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 	}
-	if spawn, status := rolloutSpawn(ctx, in.SessionID, in.TranscriptPath); status == hookrun.StatusPresent {
+	if spawn, status := spawnFrom(source()); status == hookrun.StatusPresent {
 		codexSpawnAttrs(attrs, semconv.TermaSessionParentIDKey, spawn)
 	}
 	env.EmitStart(r, sess, attrs)

@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 
@@ -19,10 +18,10 @@ func openCoach(env hookrun.Env, in *codexHookInput) coach.Session {
 	return s
 }
 
-func startOutput(ctx context.Context, env hookrun.Env, in *codexHookInput) error {
+func startOutput(env hookrun.Env, in *codexHookInput, source func() (json.RawMessage, string)) error {
 	var out promptOutput
-	if notice := env.SignInNotice(in.Source, in.Cwd); notice != "" && in.AgentID == "" && coach.PersonPresent(env.Getenv, execRun) {
-		if _, status := rolloutSpawn(ctx, in.SessionID, in.TranscriptPath); status != hookrun.StatusPresent {
+	if notice := env.SignInNotice(in.Source, in.Cwd); notice != "" && in.AgentID == "" {
+		if started, _ := source(); string(started) == `"cli"` {
 			out.SystemMessage = notice
 		}
 	}

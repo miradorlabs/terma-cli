@@ -3,6 +3,7 @@ package doctor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -580,5 +581,25 @@ func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 	}
 	if key := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, KeyRefused: true}); !strings.Contains(key, "key") {
 		t.Errorf("a refused key's fix = %q", key)
+	}
+}
+
+func TestADeliveryTheSignInStoppedHalfwaySaysWhatArrived(t *testing.T) {
+	stopped := Delivery{Err: errors.New("refresh in doubt"), SignInUnavailable: true}
+	for _, tc := range []struct {
+		sent, queued int
+		want         string
+	}{
+		{0, 201, "nothing was sent, 201 still queued: refresh in doubt"},
+		{200, 1, "delivered 200 events, 1 still queued: refresh in doubt"},
+	} {
+		p := Probes{Spool: func() SpoolState { return SpoolState{Open: true, Queued: tc.queued} }, SignInFix: "terma setup", Deliver: func(context.Context) (Delivery, error) {
+			d := stopped
+			d.Sent, d.Delivered = tc.sent, fmt.Sprintf("%d events", tc.sent)
+			return d, nil
+		}}
+		if c := BackendCheck(t.Context(), p, ""); c.Status != Fail || c.Detail != tc.want || c.Fix != "terma setup" {
+			t.Errorf("sent %d: %+v, want %q", tc.sent, c, tc.want)
+		}
 	}
 }

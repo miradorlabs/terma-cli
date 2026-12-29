@@ -15,6 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -184,7 +185,6 @@ func countGitCalls(t *testing.T) func() int {
 }
 
 func TestSignedOutHooksRunNoGitAndKeepNothing(t *testing.T) {
-	t.Setenv("TERMA_COACH_HEADLESS", "1")
 	routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
 		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, true))
 		return err
@@ -192,11 +192,12 @@ func TestSignedOutHooksRunNoGitAndKeepNothing(t *testing.T) {
 	hookruntest.RelayOn(t, testApp.stateDir)
 	root := hookruntest.InitRepo(t)
 	signOutHere(t)
+	atATerminal(t)
 	gitCalls := countGitCalls(t)
 	for name, dir := range map[string]string{"in Git": root, "outside Git": t.TempDir()} {
 		t.Run(name, func(t *testing.T) {
 			t.Chdir(dir)
-			payload, err := json.Marshal(map[string]string{"session_id": "thread-out", "turn_id": "turn-1", "source": "startup", "prompt": "a private prompt", "cwd": dir})
+			payload, err := json.Marshal(map[string]string{"session_id": noticeThread, "turn_id": "turn-1", "source": "startup", "prompt": "a private prompt", "cwd": dir})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -222,32 +223,11 @@ func TestSignedOutHooksRunNoGitAndKeepNothing(t *testing.T) {
 		if d == nil || d.IsDir() {
 			return nil
 		}
-		if data, _ := os.ReadFile(path); bytes.Contains(data, []byte("private prompt")) || bytes.Contains(data, []byte("thread-out")) {
+		if data, _ := os.ReadFile(path); bytes.Contains(data, []byte("private prompt")) || bytes.Contains(data, []byte(noticeThread)) {
 			t.Errorf("a signed-out hook kept something of the session in %s", path)
 		}
 		return nil
 	})
-}
-
-func TestACodexChildThreadIsNotToldAboutTheSignIn(t *testing.T) {
-	t.Setenv("TERMA_COACH_HEADLESS", "1")
-	root := collectedRepo(t)
-	signOutHere(t)
-	home := t.TempDir()
-	t.Setenv("CODEX_HOME", home)
-	const child = "01a04490-7a2c-7b1e-8000-000000000002"
-	rollout := filepath.Join(home, "sessions", "2026", "09", "16", "rollout-2026-09-16T10-00-00-"+child+".jsonl")
-	if err := os.MkdirAll(filepath.Dir(rollout), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	overwrite(t, rollout, `{"type":"session_meta","payload":{"id":"`+child+`","source":{"subagent":{"thread_spawn":{"depth":1,"parent_thread_id":"01a04490-7a2c-7b1e-8000-000000000001"}}}}}`+"\n")
-	payload, err := json.Marshal(map[string]string{"session_id": child, "source": "startup", "cwd": root, "transcript_path": rollout})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out := hookOutput(t, "codex-session-start", string(payload)); out != "" {
-		t.Errorf("a child thread printed %q", out)
-	}
 }
 
 func TestADamagedSignInIsNotQuoted(t *testing.T) {
@@ -264,66 +244,131 @@ func TestADamagedSignInIsNotQuoted(t *testing.T) {
 	}
 }
 
+const noticeThread = "01a04490-7a2c-7b1e-8000-000000000002"
+
+func sessionOpened(t *testing.T, event, cwd, source string) string {
+	t.Helper()
+	return hookOutput(t, event, `{"session_id":"`+noticeThread+`","hook_event_name":"SessionStart","source":"`+source+`","cwd":"`+hookruntest.InJSON(cwd)+`"}`)
+}
+
+func codexRollout(t *testing.T, source, instructions string) {
+	t.Helper()
+	dir := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "09", "16")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	overwrite(t, filepath.Join(dir, "rollout-2026-09-16T10-00-00-"+noticeThread+".jsonl"),
+		`{"type":"session_meta","payload":{"id":"`+noticeThread+`","source":`+source+`,"base_instructions":"`+instructions+`"}}`+"\n")
+}
+
+func atATerminal(t *testing.T) {
+	t.Helper()
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+	t.Setenv("CODEX_HOME", t.TempDir())
+	codexRollout(t, `"cli"`, "")
+}
+
 func TestASessionOpenedWithoutAWorkingSignInSaysSoOnce(t *testing.T) {
 	for _, agent := range []string{"session-start", "codex-session-start"} {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("TERMA_COACH_HEADLESS", "1")
 			root := collectedRepo(t)
-			payload := func(source string) string {
-				return `{"session_id":"thread-1","hook_event_name":"SessionStart","source":"` + source + `","cwd":"` + root + `"}`
-			}
-			if out := hookOutput(t, agent, payload("startup")); strings.Contains(out, "systemMessage") {
+			atATerminal(t)
+			if out := sessionOpened(t, agent, root, "startup"); strings.Contains(out, "systemMessage") {
 				t.Errorf("a working sign-in printed %q", out)
 			}
 			signOutHere(t)
-			out := hookOutput(t, agent, payload("startup"))
-			if !strings.Contains(out, `"systemMessage"`) || !strings.Contains(out, "terma setup") || !strings.Contains(out, "signed out") || strings.Contains(out, "hookSpecificOutput") {
-				t.Errorf("signed out, the session start printed %q", out)
+			for _, source := range []string{"startup", "resume"} {
+				out := sessionOpened(t, agent, root, source)
+				if !strings.Contains(out, `"systemMessage"`) || !strings.Contains(out, "terma setup") || !strings.Contains(out, "signed out") || strings.Contains(out, "hookSpecificOutput") {
+					t.Errorf("signed out, on %s the session start printed %q", source, out)
+				}
 			}
 			for _, source := range []string{"compact", "clear"} {
-				if out := hookOutput(t, agent, payload(source)); out != "" {
+				if out := sessionOpened(t, agent, root, source); out != "" {
 					t.Errorf("after %s it said it again: %q", source, out)
 				}
 			}
 			elsewhere := t.TempDir()
 			t.Chdir(elsewhere)
-			if out := hookOutput(t, agent, strings.ReplaceAll(payload("startup"), root, elsewhere)); out != "" {
+			if out := sessionOpened(t, agent, elsewhere, "startup"); out != "" {
 				t.Errorf("a place that is not collected printed %q", out)
 			}
 		})
 	}
 }
 
-func TestASessionOpenedWithAnInterruptedSignInSaysSo(t *testing.T) {
-	t.Setenv("TERMA_COACH_HEADLESS", "1")
+func TestASessionOpenedWithNobodyAtTheTerminalSaysNothing(t *testing.T) {
 	root := collectedRepo(t)
-	cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
-	if err != nil {
-		t.Fatal(err)
+	signOutHere(t)
+	for _, entrypoint := range []string{"", "sdk-cli", "sdk-py", "claude-desktop"} {
+		t.Setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+		if out := sessionOpened(t, "session-start", root, "startup"); out != "" {
+			t.Errorf("Claude Code started as %q printed %q", entrypoint, out)
+		}
 	}
-	cred.RefreshToken, cred.ExpiresAt, cred.RefreshInDoubtSince = refreshTokenPrefix+"interrupted", time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)
-	if err := saveSignIn(testApp.dir, cred); err != nil {
-		t.Fatal(err)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if out := sessionOpened(t, "codex-session-start", root, "startup"); out != "" {
+		t.Errorf("Codex without a rollout printed %q", out)
 	}
-	out := hookOutput(t, "session-start", `{"session_id":"thread-1","hook_event_name":"SessionStart","source":"startup","cwd":"`+root+`"}`)
-	if !strings.Contains(out, `"systemMessage"`) || !strings.Contains(out, "interrupted") || !strings.Contains(out, "terma setup") {
-		t.Errorf("the session start printed %q", out)
+	for _, source := range []string{`"exec"`, `"mcp"`, `{"subagent":"review"}`, `{"subagent":{"other":"memory"}}`, `null`,
+		`{"subagent":{"thread_spawn":{"depth":1,"parent_thread_id":"01a04490-7a2c-7b1e-8000-000000000001"}}}`} {
+		codexRollout(t, source, "")
+		if out := sessionOpened(t, "codex-session-start", root, "startup"); out != "" {
+			t.Errorf("Codex started as %s printed %q", source, out)
+		}
+	}
+	codexRollout(t, `"cli"`, strings.Repeat("x", 64<<10))
+	if out := sessionOpened(t, "codex-session-start", root, "startup"); out != "" {
+		t.Errorf("Codex with a rollout too long to read printed %q", out)
 	}
 }
 
-func TestNoNoticeWhereAHeadlessRunCannotBeToldApart(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("command lines can be read here")
+func setUpWithAServerKey(t *testing.T) {
+	t.Helper()
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.ServerKeySignIn = true }); err != nil {
+		t.Fatal(err)
 	}
-	root := collectedRepo(t)
-	signOutHere(t)
-	payload, err := json.Marshal(map[string]string{"session_id": "thread-1", "source": "startup", "cwd": root})
+	st, _, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []string{"session-start", "codex-session-start"} {
-		if out := hookOutput(t, event, string(payload)); out != "" {
-			t.Errorf("%s printed %q", event, out)
-		}
+	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, sendas.NoPersonLane, func(s *routing.State) error {
+		_, err := s.Select(st.Projects[0])
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASessionOpenedWithAnInterruptedSignInSaysSo(t *testing.T) {
+	for name, tc := range map[string]struct{ retired, serverKey, want bool }{
+		"interrupted":                    {want: true},
+		"retired":                        {retired: true},
+		"set up with a server key since": {serverKey: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := collectedRepo(t)
+			atATerminal(t)
+			cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cred.RefreshToken, cred.ExpiresAt, cred.RefreshInDoubtSince = refreshTokenPrefix+"interrupted", time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)
+			if tc.retired {
+				cred.RetiredAt = time.Now()
+			}
+			if err := saveSignIn(testApp.dir, cred); err != nil {
+				t.Fatal(err)
+			}
+			if tc.serverKey {
+				setUpWithAServerKey(t)
+			}
+			for _, agent := range []string{"session-start", "codex-session-start"} {
+				out := sessionOpened(t, agent, root, "startup")
+				if got := strings.Contains(out, `"systemMessage"`) && strings.Contains(out, "interrupted") && strings.Contains(out, "terma setup"); got != tc.want || !tc.want && out != "" {
+					t.Errorf("%s printed %q", agent, out)
+				}
+			}
+		})
 	}
 }

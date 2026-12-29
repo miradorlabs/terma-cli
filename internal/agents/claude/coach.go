@@ -20,8 +20,8 @@ func openCoach(env hookrun.Env, in *claudeHookInput) coach.Session {
 
 func startOutput(env hookrun.Env, in *claudeHookInput) error {
 	var out promptOutput
-	if notice := env.SignInNotice(in.Source, in.Cwd); notice != "" && in.AgentID == "" && !headlessRun(env.Getenv) && coach.PersonPresent(env.Getenv, printRun) {
-		out.SystemMessage = notice
+	if in.AgentID == "" && env.Getenv != nil && env.Getenv("CLAUDE_CODE_ENTRYPOINT") == "cli" {
+		out.SystemMessage = env.SignInNotice(in.Source, in.Cwd)
 	}
 	err := openCoach(env, in).Start(coachProfile, func(guide string) error {
 		if guide == "" {

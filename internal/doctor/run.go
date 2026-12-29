@@ -330,7 +330,14 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 			return Check{Status: Fail, Detail: "this project's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
 		}
 		if res.SignInUnavailable {
-			return Check{Status: Fail, Detail: "nothing was sent: " + res.Err.Error(), Fix: p.signInFix()}
+			detail := "nothing was sent"
+			if res.Sent > 0 {
+				detail = "delivered " + res.Delivered
+			}
+			if p.Spool != nil {
+				detail += fmt.Sprintf(", %d still queued", p.Spool().Queued)
+			}
+			return Check{Status: Fail, Detail: detail + ": " + res.Err.Error(), Fix: p.signInFix()}
 		}
 		if len(res.Failures) == 0 {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
