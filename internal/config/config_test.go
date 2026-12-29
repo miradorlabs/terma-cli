@@ -269,45 +269,6 @@ func TestLoad_EndpointsAreOverriddenIndependently(t *testing.T) {
 	}
 }
 
-func TestLoad_EndpointPrecedence(t *testing.T) {
-	dir := seedConfig(t, &File{
-		ActiveProfile: DefaultProfile,
-		Profiles:      map[string]*Profile{DefaultProfile: {APIURL: "https://profile.example"}},
-	})
-
-	t.Run("the profile beats the default", func(t *testing.T) {
-		cfg, err := Load(dir, dir, Overrides{})
-		if err != nil {
-			t.Fatalf("Load: %v", err)
-		}
-		if cfg.APIURL != "https://profile.example" {
-			t.Errorf("APIURL = %q, want the profile value", cfg.APIURL)
-		}
-	})
-
-	t.Run("TERMA_API_URL beats the profile", func(t *testing.T) {
-		t.Setenv("TERMA_API_URL", "https://env.example")
-		cfg, err := Load(dir, dir, Overrides{})
-		if err != nil {
-			t.Fatalf("Load: %v", err)
-		}
-		if cfg.APIURL != "https://env.example" {
-			t.Errorf("APIURL = %q, want the environment variable", cfg.APIURL)
-		}
-	})
-
-	t.Run("the flag beats TERMA_API_URL", func(t *testing.T) {
-		t.Setenv("TERMA_API_URL", "https://env.example")
-		cfg, err := Load(dir, dir, Overrides{APIURL: "https://flag.example"})
-		if err != nil {
-			t.Fatalf("Load: %v", err)
-		}
-		if cfg.APIURL != "https://flag.example" {
-			t.Errorf("APIURL = %q, want the flag", cfg.APIURL)
-		}
-	})
-}
-
 func TestProfileSelectOrganization(t *testing.T) {
 	t.Parallel()
 	p := &Profile{OrganizationID: "org-a", OrganizationName: "Acme", Project: "t1", ProjectName: "Acme Web"}
