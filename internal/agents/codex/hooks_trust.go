@@ -52,6 +52,9 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	if len(state) == 0 {
 		return trust, nil
 	}
+	if hooksPath, err = filepath.Abs(hooksPath); err != nil {
+		return trust, err
+	}
 	prefixes := []string{hooksPath + ":"}
 	if resolved, err := filepath.EvalSymlinks(hooksPath); err == nil && resolved != hooksPath {
 		prefixes = append(prefixes, resolved+":")

@@ -26,9 +26,9 @@ func codexHooksApprovedByHand(t *testing.T, earlierRelease bool) (hooksPath, con
 	t.Helper()
 	useConfigDir(t, t.TempDir())
 	sandboxMachine(t)
-	original := testApp.version
-	testApp.version = "9.9.9"
-	t.Cleanup(func() { testApp.version = original })
+	version, managedRoot := testApp.version, testApp.managedRoot
+	testApp.version, testApp.managedRoot = "9.9.9", t.TempDir()
+	t.Cleanup(func() { testApp.version, testApp.managedRoot = version, managedRoot })
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", home)
 	hooksPath, configPath = filepath.Join(home, "hooks.json"), filepath.Join(home, "config.toml")
@@ -200,6 +200,15 @@ func TestAnUpgradeAsksForNoApprovalOfHooksItCannotRead(t *testing.T) {
 	}
 }
 
+func TestARelativeCodexHomeFindsItsApprovals(t *testing.T) {
+	hooksPath, _ := codexHooksApprovedByHand(t, false)
+	t.Chdir(filepath.Dir(filepath.Dir(hooksPath)))
+	t.Setenv("CODEX_HOME", filepath.Base(filepath.Dir(hooksPath)))
+	if steps, err := testApp.globalMode().TrustSteps([]string{"codex"}); err != nil || len(steps) != 0 {
+		t.Errorf("approved hooks read as unapproved through a relative CODEX_HOME: %q, %v", steps, err)
+	}
+}
+
 func approvalStepsSaid(t *testing.T) (said int, output string) {
 	t.Helper()
 	var out bytes.Buffer
@@ -245,6 +254,14 @@ func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
 			testApp.dir = t.TempDir()
 			return func() { testApp.dir = dir }
 		},
+		"another config folder is checked first, without Codex": func(t *testing.T, _ string) func() {
+			dir := testApp.dir
+			testApp.dir = t.TempDir()
+			if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude"} }); err != nil {
+				t.Fatal(err)
+			}
+			return func() { testApp.dir = dir }
+		},
 		"another command holds the refresh": func(t *testing.T, _ string) func() {
 			unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
 			if err != nil {
@@ -285,7 +302,7 @@ func TestTheApprovalStepLeavesRemovedStateAlone(t *testing.T) {
 	if err := os.Remove(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil {
 		t.Fatal(err)
 	}
-	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.version, func() error {
+	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.dir, testApp.version, func() error {
 		t.Error("checks approvals after terma was removed")
 		return nil
 	})
@@ -316,7 +333,7 @@ func TestWithoutCodexTheApprovalCheckRunsOnce(t *testing.T) {
 	if said, out := approvalStepsSaid(t); said != 0 {
 		t.Fatalf("said %d times without Codex:\n%s", said, out)
 	}
-	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.version, func() error {
+	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.dir, testApp.version, func() error {
 		t.Error("the check runs again")
 		return nil
 	})

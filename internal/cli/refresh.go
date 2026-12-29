@@ -92,7 +92,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	}
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)
-	defer selfupdate.SayApprovals(ctx, app.stateDir, app.version, func() error { return app.printHookApprovals(out) })
+	defer selfupdate.SayApprovals(ctx, app.stateDir, app.dir, app.version, func() error { return app.printHookApprovals(out) })
 	if !up.Due {
 		return
 	}
