@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 // runRefresh is `terma update --refresh`: stops any lingering 0.3.x relay, removes its
-// service, retires its token, and clears queued local telemetry.
+// service, unconfigures exporters, retires its token, and clears queued local telemetry.
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
 	err := app.sunsetCleanup(ctx)
@@ -24,5 +25,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context) {
 	if !selfupdate.NeedsRefresh(app.stateDir, app.version) {
 		return
 	}
-	_ = app.sunsetCleanup(ctx)
+	if err := app.sunsetCleanup(ctx); err != nil && os.Getenv("TERMA_DEBUG") != "" {
+		fmt.Fprintf(os.Stderr, "terma: sunset cleanup: %v\n", err)
+	}
 }

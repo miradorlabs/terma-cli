@@ -333,6 +333,62 @@ func TestDoctorRunsSunsetCleanupDespiteNonZeroExit(t *testing.T) {
 	}
 }
 
+func TestSunsetCleanupRetriesWhenExporterFails(t *testing.T) {
+	srv, hits := failOnAnyBackendRequest(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	_, stateDir := seedActiveSetup(t, srv)
+	seedRelayExporters(t, stateDir, "gemini")
+	prevVersion := testApp.version
+	testApp.version = "v0.3.4"
+	t.Cleanup(func() { testApp.version = prevVersion })
+
+	// Corrupt settings while retaining the token substring so UnconfigureRelay fails.
+	geminiSettings := filepath.Join(home, ".gemini", "settings.json")
+	validData, err := os.ReadFile(geminiSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(geminiSettings, []byte("{/tok-0123456789abcdef"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := runTerma(t, "update", "--refresh"); err == nil {
+		t.Fatal("expected update --refresh to report exporter failure")
+	}
+	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {
+		t.Error("refreshed marker was saved despite exporter failure; retry would be skipped")
+	}
+	if !claim.Enabled(stateDir) {
+		t.Error("relay token was retired despite exporter failure; retry could not match settings")
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
+		t.Errorf("spool dir was not cleared during partial cleanup: %v", err)
+	}
+
+	// Once the settings file is readable again, the next command retries and finishes cleanup.
+	if err := os.WriteFile(geminiSettings, validData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runTerma(t, "doctor")
+	if code, ok := exitCodeOf(err); !ok || code != 1 {
+		t.Fatalf("terma doctor: err = %v, want exit code 1\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(geminiSettings); strings.Contains(string(data), "otlpEndpoint") {
+		t.Errorf("retry did not remove otlpEndpoint from Gemini settings:\n%s", data)
+	}
+	if claim.Enabled(stateDir) {
+		t.Error("relay token remained active after retry succeeded")
+	}
+	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
+		t.Error("refreshed marker was not saved after retry succeeded")
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("backend received %d requests, want 0", hits.Load())
+	}
+}
+
 func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	srv, hits := failOnAnyBackendRequest(t)
 	_, configDir, stateDir, _ := nateTestEnvironment(t)

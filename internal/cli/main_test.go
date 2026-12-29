@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 var testApp = func() *App {
 	app := New(builtin.Agents, "dev")
 	app.binDirs = func() []string { return nil }
+	app.removeRelayService = func(context.Context, string) (bool, error) { return false, nil }
 	return app
 }()
 
@@ -52,6 +54,9 @@ func runIsolated(m *testing.M) int {
 		"GEMINI_CLI_HOME":     home,
 		"COPILOT_HOME":        home + "/.copilot",
 		"VSCODE_APPDATA":      home + "/.vscode-data",
+		"PI_CODING_AGENT_DIR": home + "/.pi/agent",
+		"HERMES_HOME":         home + "/.hermes",
+		"DSH_HOME":            home + "/.dsh",
 		"ZDOTDIR":             home,
 		"GIT_CONFIG_NOSYSTEM": "1",
 	} {

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
@@ -77,54 +76,64 @@ func (app *App) renderSunsetDoctor(out io.Writer) {
 	doctor.RenderSummary(out, doctor.Build([]doctor.Check{check}))
 }
 
-// sunsetCleanup unconfigures relay exporters while the token is still present, stops any
-// lingering 0.3.x relay, removes its background service, retires its token, and clears
-// queued local telemetry without touching the network.
+// sunsetCleanup stops any lingering 0.3.x relay and service first, unconfigures relay
+// exporters while the relay token is still on disk, clears queued local telemetry, and
+// retires the relay token and state once exporters succeed. The refreshed marker is saved
+// only when every step succeeds so transient failures retry on the next command.
 func (app *App) sunsetCleanup(ctx context.Context) error {
 	if app.stateDir == "" {
 		return nil
 	}
 	var errs []error
-	// Unconfigure exporters before the relay token is removed: some agents identify terma's
-	// entries by the token in the exporter URL.
-	if app.agents != nil {
-		token, _ := daemon.Token(app.stateDir)
-		for _, e := range app.agents.With[agents.RelayExporter]() {
-			if _, err := e.UnconfigureRelay(ctx, token); err != nil {
-				errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
-			}
-		}
-	}
-	if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
-		errs = append(errs, err)
-	}
-	if err := daemon.RetireToken(app.stateDir, "", ""); err != nil {
-		errs = append(errs, err)
-	}
-	var serviceErr error
-	if realTerma() && service.Supported() {
-		if _, err := daemon.RemoveService(ctx, app.stateDir); err != nil {
-			serviceErr = err
+
+	// Stop the background service and any running relay before retiring the token so an
+	// older relay does not observe a missing token and respawn before shutdown.
+	if app.removeRelayService != nil && service.Supported() {
+		if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	dir := claim.Dir(app.stateDir)
 	if _, err := os.Stat(dir); err == nil {
 		daemon.Stop(dir)
-		if err := os.RemoveAll(dir); err != nil {
-			errs = append(errs, err)
+	}
+
+	// Unconfigure exporters while the relay token is still readable: some agents identify
+	// terma's settings by the token in the exporter URL.
+	var exporterErrs []error
+	if app.agents != nil {
+		token, _ := daemon.Token(app.stateDir)
+		for _, e := range app.agents.With[agents.RelayExporter]() {
+			if _, err := e.UnconfigureRelay(ctx, token); err != nil {
+				exporterErrs = append(exporterErrs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
+			}
 		}
 	}
+	errs = append(errs, exporterErrs...)
+
 	if err := os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)); err != nil {
 		errs = append(errs, err)
 	}
-	if serviceErr == nil {
+
+	// Keep the token on disk if any exporter failed so a retry still matches its entries.
+	if len(exporterErrs) == 0 {
+		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
+			errs = append(errs, err)
+		}
+		if err := daemon.RetireToken(app.stateDir, "", ""); err != nil {
+			errs = append(errs, err)
+		}
+		if _, err := os.Stat(dir); err == nil {
+			if err := os.RemoveAll(dir); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+
+	if len(errs) == 0 {
 		if err := selfupdate.SaveRefreshed(app.stateDir, app.version); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
 }
-
-// realTerma is false for a test binary, which must not touch the machine's relay service.
-func realTerma() bool { return !testing.Testing() }

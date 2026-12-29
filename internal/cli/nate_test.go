@@ -22,6 +22,9 @@ func nateTestEnvironment(t *testing.T) (home, configDir, stateDir, workspace str
 	useDirs(t, configDir, stateDir)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent"))
+	t.Setenv("HERMES_HOME", filepath.Join(home, ".hermes"))
+	t.Setenv("DSH_HOME", filepath.Join(home, ".dsh"))
 	return home, configDir, stateDir, workspace
 }
 
