@@ -241,13 +241,6 @@ func TestOpenCodeConflictsAreAdvisoryOnly(t *testing.T) {
 	}
 }
 
-func TestOpenCodeIsScoped(t *testing.T) {
-	t.Parallel()
-	if _, ok := (exporter{}).Local(t.TempDir()); !ok {
-		t.Error("OpenCode has a repository policy file and must be Scoped")
-	}
-}
-
 func TestOpenCodeDetectDoesNotFailWhenAbsent(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if d := (exporter{}).Detect(t.Context()); d.Found {

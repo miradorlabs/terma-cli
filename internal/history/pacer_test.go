@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -283,65 +284,63 @@ func TestAWorkerWaitingOnItsPaceSlotStillWaitsOutALater429(t *testing.T) {
 	}
 }
 
+type uploadRecorder struct {
+	mu       sync.Mutex
+	arrivals []time.Time
+}
+
+func (u *uploadRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
+	defer r.Body.Close()
+	if n, err := io.Copy(io.Discard, r.Body); err != nil || n != 3<<20 {
+		return nil, errors.New("expected a 3 MiB upload")
+	}
+	u.mu.Lock()
+	u.arrivals = append(u.arrivals, time.Now())
+	u.mu.Unlock()
+	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+}
+
 func TestSlowPreflightChecksDoNotBunchUploadsIntoA429(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
-	tokens, last := float64(8<<20), time.Time{}
-	var throttled atomic.Int32
-	var arrivals []time.Time
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		now := time.Now()
-		if !last.IsZero() {
-			tokens = min(8<<20, tokens+now.Sub(last).Seconds()*(2<<20))
-		}
-		last = now
-		ok := tokens >= float64(len(body))
-		if ok {
-			tokens -= float64(len(body))
-			arrivals = append(arrivals, now)
-		}
-		mu.Unlock()
-		if !ok {
-			throttled.Add(1)
-			w.Header().Set("Retry-After", "1")
-			w.WriteHeader(http.StatusTooManyRequests)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-	tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}}, Rand: func() float64 { return 0 }}
-	p := tr.NewRoutePacer()
-	body := make([]byte, 3<<20)
-	var wg sync.WaitGroup
-	for _, delay := range []time.Duration{750 * time.Millisecond, 375 * time.Millisecond, 0} {
-		wg.Go(func() {
-			first := true
-			if err := p.Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: body, BeforeAttempt: func(context.Context) error {
-				if first {
-					first = false
-					time.Sleep(delay)
+	checkPacedUploads(t, 1)
+}
+
+func checkPacedUploads(t *testing.T, slowCheck int) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		recorder := &uploadRecorder{}
+		tr := &Transport{HTTP: &http.Client{Transport: recorder}, SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}}}
+		p := tr.NewRoutePacer()
+		body := make([]byte, 3<<20)
+		var wg sync.WaitGroup
+		for _, delay := range []time.Duration{750 * time.Millisecond, 375 * time.Millisecond, 0} {
+			wg.Go(func() {
+				checks := 0
+				if err := p.Send(t.Context(), SendRequest{Endpoint: "https://upload.test", ProjectID: "p1", Account: "a", Body: body, BeforeAttempt: func(context.Context) error {
+					checks++
+					if checks == slowCheck {
+						time.Sleep(delay)
+					}
+					return nil
+				}}); err != nil {
+					t.Error(err)
 				}
-				return nil
-			}}); err != nil {
-				t.Error(err)
-			}
-		})
-		time.Sleep(10 * time.Millisecond)
-	}
-	wg.Wait()
-	mu.Lock()
-	defer mu.Unlock()
-	if throttled.Load() != 0 || len(arrivals) != 3 {
-		t.Fatalf("server 429s %d, accepted %d: three 3 MiB uploads at 8 MiB/s must stay under a 2 MiB/s, 8 MiB-burst limit when two preflights are slow", throttled.Load(), len(arrivals))
-	}
-	for i := 1; i < len(arrivals); i++ {
-		if gap := arrivals[i].Sub(arrivals[i-1]); gap < 200*time.Millisecond {
-			t.Fatalf("uploads %d and %d arrived %v apart, want them paced about 375 ms apart, not bunched", i, i+1, gap)
+				if checks < slowCheck {
+					t.Errorf("send skipped check %d", slowCheck)
+				}
+			})
+			time.Sleep(10 * time.Millisecond)
 		}
-	}
+		wg.Wait()
+		if len(recorder.arrivals) != 3 {
+			t.Fatalf("got %d uploads, want 3", len(recorder.arrivals))
+		}
+		for i, at := range recorder.arrivals[1:] {
+			if gap := at.Sub(recorder.arrivals[i]); gap < 375*time.Millisecond {
+				t.Fatalf("3 MiB uploads at 8 MiB/s arrived %v apart, want at least 375 ms", gap)
+			}
+		}
+	})
 }
 
 type blockingSignIn struct {

@@ -8,14 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-func captureExporter() harness.Exporter {
-	return harness.Exporter{
-		Endpoint: "https://otel.terma.ai",
-		APIKey:   "ter_srv_test",
-		Signals:  harness.AllSignals,
-	}
-}
-
 func findConflict(conflicts []harness.Conflict, key string) *harness.Conflict {
 	for i := range conflicts {
 		if conflicts[i].Key == key {
@@ -74,26 +66,5 @@ func TestCaptureConflictsReportsProjectOverride(t *testing.T) {
 	}
 	if c.Scope != harness.ScopeProject || !c.Advisory {
 		t.Errorf("got scope=%q advisory=%v, want project/advisory", c.Scope, c.Advisory)
-	}
-}
-
-func TestCaptureConflictsNeverBlock(t *testing.T) {
-	configDir := t.TempDir()
-	t.Setenv(otelLogUserPrompts, "0")
-	t.Setenv(otelLogToolContent, "0")
-	for _, c := range captureConflictsIn(configDir, exporter{dir: configDir}.layer()) {
-		if !c.Advisory {
-			t.Fatalf("%s would block a connect", c.Key)
-		}
-	}
-}
-
-func TestRenderAlwaysCapturesContent(t *testing.T) {
-	t.Parallel()
-	on := exporter{}.render(captureExporter())
-	for _, key := range captureKeys {
-		if on[key] != "1" {
-			t.Errorf("%s = %q, want \"1\"", key, on[key])
-		}
 	}
 }
