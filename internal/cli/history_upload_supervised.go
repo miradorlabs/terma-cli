@@ -353,6 +353,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
+	if out.hourly {
+		wait = time.Hour
+	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
 		if s.retryErr != nil {

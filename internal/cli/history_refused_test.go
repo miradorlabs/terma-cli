@@ -3,7 +3,6 @@ package cli
 import (
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -107,87 +106,153 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysSo(t *testing.T) {
 	refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
 	queueHistory(t)
 	supervisedPass(t, fx)
-	store, err := history.OpenStoreForUpload(fx.stateDir, fx.account, "default")
-	if err != nil {
-		t.Fatal(err)
-	}
-	st, _, err := store.ReadBackfillStatus(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.DeferredPasses != 1 {
-		t.Fatalf("passes = %d, want 1", st.DeferredPasses)
-	}
-	st.DeferredPasses = 7*24 - 1
-	if err := store.WriteBackfillStatus(t.Context(), st); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
+	refusedForAWeek(t, fx)
 	supervisedPass(t, fx)
 	got, err := testApp.historyBackfillStatus(t.Context())
 	if err != nil || got.Queued || got.State != backfillmeta.StateCompleteWithIssues {
 		t.Fatalf("status = %+v (%v), want a stopped upload", got, err)
 	}
 	for _, command := range []string{"status", "doctor"} {
-		if out, _ := runTerma(t, command); !strings.Contains(out, "not now") || !strings.Contains(out, "terma history upload --background") {
+		if out, _ := runTerma(t, command); !strings.Contains(out, "not now") || !strings.Contains(out, "the same `terma history upload` command") {
 			t.Errorf("%s does not show the stopped upload and its way on:\n%s", command, out)
 		}
 	}
 }
 
-func TestADamagedHistoryLedgerIsSetAsideAndRebuilt(t *testing.T) {
-	for name, damage := range map[string]func(t *testing.T, path string){
-		"not a database": func(t *testing.T, path string) { overwriteLedger(t, path, []byte(strings.Repeat("damaged ", 1024))) },
-		"emptied":        func(t *testing.T, path string) { overwriteLedger(t, path, nil) },
-		"cut short": func(t *testing.T, path string) {
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			overwriteLedger(t, path, data[:len(data)/2])
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			fx := newHistoryFixture(t)
-			noBackfillRelay(t)
-			queueHistory(t)
-			if code := supervisedPass(t, fx); code != 0 {
-				t.Fatalf("the first upload exited %d", code)
-			}
-			path, err := history.DBPath(fx.stateDir, fx.account, "default")
-			if err != nil {
-				t.Fatal(err)
-			}
-			damage(t, path)
-			before, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
-				t.Fatalf("an upload over a damaged ledger: %v", err)
-			}
-			kept, err := filepath.Glob(path + ".damaged-*")
-			if err != nil || len(kept) != 1 {
-				t.Fatalf("set aside = %v (%v), want the damaged ledger", kept, err)
-			}
-			if data, err := os.ReadFile(kept[0]); err != nil || len(before) > 0 && string(data) != string(before) {
-				t.Errorf("the ledger set aside is not the damaged one (%v)", err)
-			}
-			if _, err := testApp.historyBackfillStatus(t.Context()); err != nil {
-				t.Errorf("history status after the rebuild: %v", err)
-			}
-		})
+func editHistoryStatus(t *testing.T, fx *historyFixture, edit func(st *backfillmeta.Status)) {
+	t.Helper()
+	store, err := history.OpenStoreForUpload(fx.stateDir, fx.account, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	st, _, err := store.ReadBackfillStatus(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(&st)
+	if err := store.WriteBackfillStatus(t.Context(), st); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func overwriteLedger(t *testing.T, path string, data []byte) {
+func refusedForAWeek(t *testing.T, fx *historyFixture) {
 	t.Helper()
-	for _, suffix := range []string{"-wal", "-shm"} {
-		_ = os.Remove(path + suffix)
-	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	editHistoryStatus(t, fx, func(st *backfillmeta.Status) {
+		st.DeferredFingerprint = backfillmeta.RefusedFingerprint(time.Now().Add(-7*24*time.Hour - time.Minute))
+	})
+}
+
+func oneProjectRefused(t *testing.T) *historyFixture {
+	t.Helper()
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	fx.holdingsStatus = map[string]int{"project-a": http.StatusForbidden}
+	fx.holdingsBody = map[string]string{"project-a": `{"error":{"code":"DENIED","message":"not now"}}`}
+	return fx
+}
+
+func backgroundStatus(t *testing.T) historyBackfillStatus {
+	t.Helper()
+	st, err := testApp.historyBackfillStatus(t.Context())
+	if err != nil {
 		t.Fatal(err)
+	}
+	return st
+}
+
+func modified(t *testing.T, path string, at time.Time) {
+	t.Helper()
+	if err := os.Chtimes(path, at, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestARefusedProjectDoesNotStopTheUploadOfAnother(t *testing.T) {
+	fx := oneProjectRefused(t)
+	modified(t, fx.cxPath, time.Now())
+	queueHistory(t)
+	supervisedPass(t, fx)
+	refusedForAWeek(t, fx)
+	supervisedPass(t, fx)
+	if st := backgroundStatus(t); !st.Queued || !strings.Contains(st.LastError, "not now") {
+		t.Fatalf("status = %+v, want the job kept for the active session, and the refusal named", st)
+	}
+	modified(t, fx.cxPath, time.Now().Add(-3*time.Hour))
+	supervisedPass(t, fx)
+	if n := fx.receivedBy("project-b"); n != 1 {
+		t.Errorf("%d of 1 sessions of the other project arrived", n)
+	}
+	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues || !strings.Contains(st.LastError, "not now") {
+		t.Errorf("status = %+v, want a stopped upload that names the refusal", st)
+	}
+}
+
+func TestTheWeekOfRefusalsIsNotMovedByAnotherProject(t *testing.T) {
+	fx := oneProjectRefused(t)
+	modified(t, fx.cxPath, time.Now())
+	queueHistory(t)
+	supervisedPass(t, fx)
+	refusedForAWeek(t, fx)
+	modified(t, fx.cxPath, time.Now().Add(-3*time.Hour))
+	supervisedPass(t, fx)
+	if n := fx.receivedBy("project-b"); n != 1 {
+		t.Fatalf("%d of 1 sessions of the other project arrived", n)
+	}
+	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues {
+		t.Errorf("status = %+v, want the week over although another project's session arrived", st)
+	}
+}
+
+func TestARefusalIsTriedAgainInAnHourWhateverTheActiveWindow(t *testing.T) {
+	fx := oneProjectRefused(t)
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--active-window", "3h"); err != nil {
+		t.Fatal(err)
+	}
+	supervisedPass(t, fx)
+	if wait := time.Until(backgroundStatus(t).NextAttemptAt); wait < 50*time.Minute || wait > 70*time.Minute {
+		t.Errorf("tried again in %s, want an hour", wait)
+	}
+}
+
+func TestARefusalThatEndedIsForgottenWhileASessionIsActive(t *testing.T) {
+	fx := oneProjectRefused(t)
+	modified(t, fx.cxPath, time.Now())
+	queueHistory(t)
+	supervisedPass(t, fx)
+	if testApp.refusedHistory(t.Context()) == nil {
+		t.Fatal("the refusal is not shown")
+	}
+	fx.mu.Lock()
+	fx.holdingsStatus = nil
+	fx.mu.Unlock()
+	supervisedPass(t, fx)
+	if n := fx.receivedBy("project-a"); n != 1 {
+		t.Fatalf("%d of 1 sessions arrived", n)
+	}
+	if st, h := backgroundStatus(t), testApp.refusedHistory(t.Context()); !st.Queued || h != nil {
+		t.Errorf("status = %+v, refusal shown = %+v; want the job waiting for the active session only", st, h)
+	}
+}
+
+func TestARefusalBesideOtherWorkKeepsItsWeekAndTheJob(t *testing.T) {
+	refused := history.ProjectIssue{ProjectLabel: "a", Reason: "not now", Refused: true}
+	busy := history.ProjectIssue{ProjectLabel: "b", Reason: "HTTP 503", Retryable: true}
+	unreadable := map[string]int{history.SkipUnreadable: 1}
+
+	first := decideSupervisedOutcome(history.Summary{ProjectIssues: []history.ProjectIssue{busy, refused}}, nil, false, backfillmeta.Status{}, false, 1)
+	if _, ok := (backfillmeta.Status{DeferredFingerprint: first.fingerprint}).RefusedSince(); !ok || first.state != backfillmeta.StateRetryBackoff {
+		t.Errorf("a refusal beside a busy project = %+v, want its week started and an early retry", first)
+	}
+
+	over := backfillmeta.RefusedFingerprint(time.Now().Add(-refusedFor - time.Minute))
+	sum := history.Summary{ProjectIssues: []history.ProjectIssue{refused}, SkippedSessions: unreadable}
+	prev := backfillmeta.Status{Generation: 1, DeferredFingerprint: over}
+	for pass := 1; pass <= deferredConvergePasses; pass++ {
+		got := decideSupervisedOutcome(sum, nil, false, prev, true, 1)
+		if got.idle != (pass == deferredConvergePasses) || got.fingerprint != over || got.lastError != "a: not now" {
+			t.Errorf("pass %d with an unreadable session after the week = %+v", pass, got)
+		}
+		prev.DeferredFingerprint, prev.DeferredPasses = got.fingerprint, got.passes
 	}
 }

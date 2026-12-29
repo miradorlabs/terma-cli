@@ -111,7 +111,7 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
 	out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
 	out.LastError, out.UpdatedAt = st.LastError, st.UpdatedAt
-	out.refused = st.DeferredFingerprint == backfillmeta.RefusedFingerprint
+	_, out.refused = st.RefusedSince()
 	if job.DesiredState == backfillmeta.DesiredRunning && job.NextAttemptAt.After(now) {
 		out.NextAttemptAt = job.NextAttemptAt
 	}
