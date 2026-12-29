@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T19:52:16.606725085Z",
+  "generated_at": "2026-12-29T00:34:36.117786185Z",
   "events": [
+    {
+      "at": "2026-12-29T00:34:36.117786185Z",
+      "model": "qwen3-235b-a22b-2507",
+      "vendor": "alibaba",
+      "name": "Qwen3 235B A22B Instruct 2507",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 235,929 → 16,384"
+      ]
+    },
     {
       "at": "2026-12-28T14:14:07.786160711Z",
       "model": "kimi-k3.2-flash",
@@ -1902,15 +1913,6 @@
       "model": "deepseek-chat-v3-0324",
       "vendor": "deepseek",
       "name": "DeepSeek V3 0324",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-chat",
-      "vendor": "deepseek",
-      "name": "DeepSeek V3",
       "event": "listed",
       "changes": 0,
       "highlights": []
