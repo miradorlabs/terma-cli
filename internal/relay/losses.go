@@ -22,6 +22,7 @@ const (
 
 const lostPolicyTimeout = "policy_timeout"
 const lostNoDestination = "no_destination"
+const lostUnwritten = "outbox_write_failed"
 
 type OutboxLosses struct {
 	Counts map[string]int `json:"counts,omitempty"`
@@ -46,10 +47,18 @@ func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
 	}
 	r.lossMu.Lock()
 	defer r.lossMu.Unlock()
-	recordLossesDir(r.outbox.dir, lost, now)
+	if r.unrecorded == nil {
+		r.unrecorded = map[string]int{}
+	}
+	for reason, n := range lost {
+		r.unrecorded[reason] += n
+	}
+	if recordLossesDir(r.outbox.dir, r.unrecorded, now) == nil {
+		clear(r.unrecorded)
+	}
 }
 
-func recordLossesDir(dir string, lost map[string]int, now time.Time) {
+func recordLossesDir(dir string, lost map[string]int, now time.Time) error {
 	var l OutboxLosses
 	for reason, n := range lost {
 		if n == 0 {
@@ -63,8 +72,8 @@ func recordLossesDir(dir string, lost map[string]int, now time.Time) {
 		l.Counts[reason] += n
 	}
 	if l.Counts == nil {
-		return
+		return nil
 	}
 	l.Last = now.UTC()
-	_ = config.WriteJSON(filepath.Join(dir, lossesFile), l, 0o600)
+	return config.WriteJSON(filepath.Join(dir, lossesFile), l, 0o600)
 }
