@@ -106,8 +106,6 @@ type Delivery struct {
 	Endpoints   []string
 	Delivered   string
 	Undelivered []string
-
-	SignInUnavailable bool
 }
 
 type Failure struct {
@@ -186,7 +184,11 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 
 	timed(KeySpool, "event spool", d.eventSpool)
 	timed(KeyBackend, "backend receives events", func() Check {
-		return BackendCheck(ctx, env.Probes, d.projectID)
+		c := BackendCheck(ctx, env.Probes, d.projectID)
+		if c.Status == Fail && d.interrupted {
+			c.Fix = "terma setup"
+		}
+		return c
 	})
 
 	return Build(checks)
@@ -201,6 +203,8 @@ type run struct {
 	admitted  bool
 	projectID string
 	project   *routing.Project
+
+	interrupted bool
 }
 
 func unlessCaptureOff(pol config.Policy, c Check) Check {
@@ -251,7 +255,7 @@ func (d *run) signedIn() Check {
 		return Check{Status: Fail, Detail: "Terma no longer accepts this sign-in: update terma and run `terma login`; until then nothing is sent, and what is queued waits",
 			Fix: RetiredFix}
 	}
-	if cred.Interrupted {
+	if d.interrupted = cred.Interrupted; d.interrupted {
 		return Check{Status: Fail, Detail: "the sign-in's last refresh was interrupted, so what is collected waits on this machine", Fix: "terma setup"}
 	}
 	who, storage := cmp.Or(cred.Email, "your account"), cred.Origin()+", credentials "+cred.Storage()
@@ -328,16 +332,6 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 		if i := slices.IndexFunc(res.Failures, func(f Failure) bool { return f.ProjectID == projectID }); i >= 0 {
 			f := res.Failures[i]
 			return Check{Status: Fail, Detail: "this project's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
-		}
-		if res.SignInUnavailable {
-			detail := "nothing was sent"
-			if res.Sent > 0 {
-				detail = "delivered " + res.Delivered
-			}
-			if p.Spool != nil {
-				detail += fmt.Sprintf(", %d still queued", p.Spool().Queued)
-			}
-			return Check{Status: Fail, Detail: detail + ": " + res.Err.Error(), Fix: p.signInFix()}
 		}
 		if len(res.Failures) == 0 {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}

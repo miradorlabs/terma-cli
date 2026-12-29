@@ -28,7 +28,7 @@ func withoutARecoverRoute(f *fakeAuth) {
 	})
 }
 
-func interruptedSignIn(t *testing.T, expired, inDoubt time.Duration) string {
+func interruptedSignIn(t *testing.T, expired, inDoubt time.Duration) (*fakeAuth, string) {
 	t.Helper()
 	var project routing.Project
 	f, account := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
@@ -58,7 +58,7 @@ func interruptedSignIn(t *testing.T, expired, inDoubt time.Duration) string {
 		Enrollment: st.Projects[0].EnrollmentID, Repository: config.Repository{Origin: "github.com/acme/web"}}); err != nil {
 		t.Fatal(err)
 	}
-	return account
+	return f, account
 }
 
 func checkLine(out, name string) string {
@@ -71,17 +71,17 @@ func checkLine(out, name string) string {
 }
 
 func TestAnInterruptedSignInIsNamedByStatusAndDoctor(t *testing.T) {
-	account := interruptedSignIn(t, time.Hour, time.Hour)
+	_, account := interruptedSignIn(t, time.Hour, time.Hour)
 
 	out, _ := runTerma(t, "doctor")
 	if line := checkLine(out, "signed in"); !strings.Contains(out, "refresh was interrupted") || strings.Contains(line, "✓") {
 		t.Errorf("doctor does not name the interrupted sign-in:\n%s", out)
 	}
-	if line := checkLine(out, "backend receives events"); !strings.Contains(line, "nothing was sent") || !strings.Contains(out, "missing credential") {
+	if !strings.Contains(out, "missing credential") {
 		t.Errorf("doctor's delivery did not meet the server's answer:\n%s", out)
 	}
-	if strings.Contains(out, "check the network") || !strings.Contains(out, "terma setup") {
-		t.Errorf("doctor blames the network for an interrupted sign-in:\n%s", out)
+	if fix := backendFix(t, out); fix != "terma setup" || strings.Contains(out, "check the network") {
+		t.Errorf("doctor's fix for an interrupted sign-in is %q:\n%s", fix, out)
 	}
 	if lane := auth.Account(testApp.dir, config.DefaultProfile, ""); lane != "" && lane != account {
 		t.Errorf("doctor moved the sign-in to %q", lane)
@@ -91,6 +91,57 @@ func TestAnInterruptedSignInIsNamedByStatusAndDoctor(t *testing.T) {
 	if line := checkLine(out, "Account"); !strings.Contains(line, "interrupted") || !strings.Contains(out, "terma setup") {
 		t.Errorf("status does not name the interrupted sign-in:\n%s", out)
 	}
+}
+
+func TestARefreshToldToWaitIsNotSentToSetup(t *testing.T) {
+	f, account := interruptedSignIn(t, time.Hour, time.Hour)
+	serve := f.srv.Config.Handler
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/auth/user/token") {
+			w.Header().Set("Retry-After", "420")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		serve.ServeHTTP(w, r)
+	})
+	cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred.RefreshInDoubtSince, cred.RefreshInDoubtFor = time.Time{}, ""
+	if err := saveSignIn(testApp.dir, cred); err != nil {
+		t.Fatal(err)
+	}
+	st, _, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := spool.Open(filepath.Join(testApp.stateDir, spool.Dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Bind(account)
+	for range 200 {
+		if err := s.Append(spool.Event{Name: "terma.user.message", SessionID: "s-1", Profile: config.DefaultProfile,
+			Enrollment: st.Projects[0].EnrollmentID, Repository: config.Repository{Origin: "github.com/acme/web"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, _ := runTerma(t, "doctor")
+	if fix := backendFix(t, out); !strings.Contains(fix, "`terma doctor` again") || strings.Contains(fix, "terma setup") {
+		t.Errorf("a sign-in that only has to wait is told to %q:\n%s", fix, out)
+	}
+}
+
+func backendFix(t *testing.T, out string) string {
+	t.Helper()
+	_, attention, found := strings.Cut(out, "Setup needs attention")
+	_, fix, named := strings.Cut(attention, "backend receives events\n")
+	if !found || !named {
+		t.Fatalf("doctor has no fix for the delivery:\n%s", out)
+	}
+	fix, _, _ = strings.Cut(fix, "\n")
+	return strings.TrimSpace(fix)
 }
 
 func TestASignInThatCanStillRefreshIsNotCalledInterrupted(t *testing.T) {

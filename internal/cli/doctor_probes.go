@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
@@ -60,7 +59,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 			if err != nil {
 				return doctor.Delivery{}, err
 			}
-			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints, SignInUnavailable: errors.Is(res.Err, api.ErrSignInUnavailable)}
+			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints}
 			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg))
 			for _, f := range res.Failures {
 				d.Failures = append(d.Failures, doctorFailure(f, cfg.ServerKeySignIn))
