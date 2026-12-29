@@ -179,7 +179,8 @@ func TestASignInThatCanStillRefreshIsNotCalledInterrupted(t *testing.T) {
 				}
 			}
 			for command, line := range map[string]string{"status": "Account", "doctor": "signed in"} {
-				if out, _ := runTerma(t, command); strings.Contains(checkLine(out, line), "interrupted") {
+				out, _ := runTerma(t, command)
+				if got := checkLine(out, line); got == "" || strings.Contains(got, "interrupted") {
 					t.Errorf("%s:\n%s", command, out)
 				}
 			}
@@ -187,26 +188,22 @@ func TestASignInThatCanStillRefreshIsNotCalledInterrupted(t *testing.T) {
 	}
 }
 
-func TestADamagedFileIsNamedWithItsWayOut(t *testing.T) {
-	for name, tc := range map[string]struct {
-		path   func(dir string) string
-		damage func(t *testing.T, path string)
-	}{
-		"sign-in cut short": {config.CredentialsPath, func(t *testing.T, path string) { overwrite(t, path, `{"default": {"user_`) }},
-		"sign-in unreadable": {config.CredentialsPath, func(t *testing.T, path string) {
+func TestADamagedSignInIsNamedWithItsWayOut(t *testing.T) {
+	for name, damage := range map[string]func(t *testing.T, path string){
+		"cut short": func(t *testing.T, path string) { overwrite(t, path, `{"default": {"user_`) },
+		"unreadable": func(t *testing.T, path string) {
 			if err := os.Remove(path); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Mkdir(path, 0o700); err != nil {
 				t.Fatal(err)
 			}
-		}},
-		"config cut short": {config.Path, func(t *testing.T, path string) { overwrite(t, path, `{"profiles": {`) }},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			routedMachine(t, "alice", nil)
-			path := tc.path(testApp.dir)
-			tc.damage(t, path)
+			path := config.CredentialsPath(testApp.dir)
+			damage(t, path)
 			for _, command := range []string{"status", "doctor"} {
 				out, err := runTerma(t, command)
 				if err != nil {
@@ -235,6 +232,9 @@ func TestADamagedSignInIsNotQuoted(t *testing.T) {
 		out, err := runTerma(t, command)
 		if err != nil {
 			out += err.Error()
+		}
+		if !strings.Contains(strings.Join(strings.Fields(out), " "), "move it aside") {
+			t.Errorf("%s does not name the damaged file:\n%s", command, out)
 		}
 		if strings.Contains(out, "A-PRIVATE-VALUE") {
 			t.Errorf("%s quotes the damaged file:\n%s", command, out)
