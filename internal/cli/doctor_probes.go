@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
@@ -59,7 +60,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 			if err != nil {
 				return doctor.Delivery{}, err
 			}
-			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints}
+			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints, SignInUnavailable: errors.Is(res.Err, api.ErrSignInUnavailable)}
 			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg))
 			for _, f := range res.Failures {
 				d.Failures = append(d.Failures, doctorFailure(f, cfg.ServerKeySignIn))
@@ -84,7 +85,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 			}
 			return doctor.Credential{Email: cred.UserEmail, OrganizationID: cfg.OrganizationID,
 				OtherEnvironment: cred.CheckEnvironment(cfg.AuthURL) != nil, InFile: auth.StoredInFile(app.dir, cfg.ProfileName),
-				ViaDesktop: cred.ViaDesktop(), Retired: !cred.RetiredAt.IsZero()}, nil
+				ViaDesktop: cred.ViaDesktop(), Retired: !cred.RetiredAt.IsZero(), Interrupted: cred.RefreshInterrupted(time.Now())}, nil
 		},
 		Keys:      app.deliveryCredential(cfg),
 		SignInFix: app.signInFix(cfg),

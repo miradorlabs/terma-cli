@@ -81,6 +81,7 @@ type codexHookInput struct {
 	SessionID      string          `json:"session_id"`
 	TranscriptPath string          `json:"transcript_path"`
 	Event          string          `json:"hook_event_name"`
+	Source         string          `json:"source"`
 	Cwd            string          `json:"cwd"`
 	Model          string          `json:"model"`
 	TurnID         string          `json:"turn_id"`
@@ -114,7 +115,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if err := coachStart(env, in); err != nil {
+	if err := startOutput(ctx, env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)

@@ -243,11 +243,11 @@ func LoadFile(dir string) (*File, error) {
 		return &File{ActiveProfile: DefaultProfile, Profiles: map[string]*Profile{}}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
+		return nil, &DamagedFileError{Path: path, Err: err}
 	}
 	var file File
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, &DamagedFileError{Path: path, Err: err}
 	}
 	if file.Profiles == nil {
 		file.Profiles = map[string]*Profile{}

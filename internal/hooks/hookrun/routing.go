@@ -19,6 +19,8 @@ type Routing struct {
 	WithholdNotifications bool
 	state                 *routing.State
 	router                *routing.Router
+	signedOut             *routing.Router
+	missed                bool
 }
 
 func NewRouting(profile string, st *routing.State) *Routing {
@@ -54,6 +56,7 @@ func (rt *Routing) route(loc routing.Location, now time.Time) *dest {
 }
 func (e Env) resolveRouted(ctx context.Context) (*Repo, error) {
 	if !e.Routing.Usable() {
+		e.missSignedOut(ctx)
 		return nil, ErrNotAdmitted
 	}
 	r, err := e.routeHere(ctx)
