@@ -60,7 +60,7 @@ func asAnEarlierReleaseLeftThem(t *testing.T, hooksPath, configPath string) {
 	if bytes.Equal(older, hooks) {
 		t.Fatalf("no prompt hook in %s:\n%s", hooksPath, hooks)
 	}
-	overwrite(t, hooksPath, string(older))
+	replaceFile(t, hooksPath, string(older))
 	approvals, err := os.ReadFile(configPath)
 	if err != nil {
 		t.Fatal(err)
@@ -69,10 +69,10 @@ func asAnEarlierReleaseLeftThem(t *testing.T, hooksPath, configPath string) {
 	if bytes.Equal(stale, approvals) {
 		t.Fatalf("no prompt hook approval in %s:\n%s", configPath, approvals)
 	}
-	overwrite(t, configPath, string(stale))
+	replaceFile(t, configPath, string(stale))
 }
 
-func overwrite(t *testing.T, path, content string) {
+func replaceFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
