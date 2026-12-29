@@ -299,8 +299,11 @@ func TestTheApprovalStepLeavesRemovedStateAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil {
-		t.Fatal(err)
+	lock := filepath.Join(testApp.stateDir, selfupdate.Dir, "refresh.lock")
+	for _, path := range []string{filepath.Join(testApp.stateDir, config.StateFormatFile), lock} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 	selfupdate.SayApprovals(t.Context(), testApp.stateDir, testApp.dir, testApp.version, func() error {
 		t.Error("checks approvals after terma was removed")
@@ -308,6 +311,27 @@ func TestTheApprovalStepLeavesRemovedStateAlone(t *testing.T) {
 	})
 	if after, err := os.ReadFile(marker); err != nil || !bytes.Equal(before, after) {
 		t.Errorf("the marker changed after terma was removed: %s, %v", after, err)
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Errorf("the refresh lock came back after terma was removed: %v", err)
+	}
+}
+
+func TestTheSameRelativeConfigFolderElsewhereIsAnotherConfig(t *testing.T) {
+	codexHooksApprovedByHand(t, true)
+	if out, err := runTerma(t, "update", "--refresh"); err != nil {
+		t.Fatalf("update --refresh: %v\n%s", err, out)
+	}
+	for i := range 2 {
+		t.Chdir(t.TempDir())
+		said := false
+		selfupdate.SayApprovals(t.Context(), testApp.stateDir, ".terma", testApp.version, func() error {
+			said = true
+			return nil
+		})
+		if !said {
+			t.Errorf("folder %d was taken for one already checked", i+1)
+		}
 	}
 }
 

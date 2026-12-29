@@ -142,7 +142,8 @@ func (r refreshed) approvalsUnsaid(version, configDir string) bool {
 }
 
 func SayApprovals(ctx context.Context, dir, configDir, version string, say func() error) {
-	if !loadRefreshed(dir).approvalsUnsaid(version, configDir) {
+	configDir, err := filepath.Abs(configDir)
+	if err != nil || !config.StateReady(dir) || !loadRefreshed(dir).approvalsUnsaid(version, configDir) {
 		return
 	}
 	unlock, err := LockRefresh(ctx, dir, false)
@@ -150,8 +151,11 @@ func SayApprovals(ctx context.Context, dir, configDir, version string, say func(
 		return
 	}
 	defer unlock()
+	if !config.StateReady(dir) {
+		return
+	}
 	last := loadRefreshed(dir)
-	if !config.StateReady(dir) || !last.approvalsUnsaid(version, configDir) || say() != nil {
+	if !last.approvalsUnsaid(version, configDir) || say() != nil {
 		return
 	}
 	last.ApprovalsSaid = append(last.ApprovalsSaid, configDir)

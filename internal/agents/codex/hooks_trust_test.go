@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -87,5 +88,43 @@ func TestCodexHookTrustWithoutAConfig(t *testing.T) {
 	}
 	if trust.Reviewed() {
 		t.Fatalf("want no record, got %+v", trust)
+	}
+}
+
+func TestCodexHookTrustPrefersThePathCodexUses(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, link := filepath.Join(root, "real"), filepath.Join(root, ".codex")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(home, link); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	record := func(dir, hash string) string {
+		return fmt.Sprintf("[hooks.state.%q]\ntrusted_hash = %q\n", filepath.Join(dir, "hooks.json")+":stop:0:0", hash)
+	}
+	for path, content := range map[string]string{"hooks.json": "{}", "config.toml": record(home, "resolved") + record(link, "link")} {
+		if err := os.WriteFile(filepath.Join(home, path), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HOME", root)
+	t.Setenv("USERPROFILE", root)
+	t.Chdir(root)
+	for _, tc := range []struct{ codexHome, want string }{{"", "link"}, {link, "resolved"}, {".codex", "resolved"}} {
+		t.Setenv("CODEX_HOME", tc.codexHome)
+		hooksPath, err := userHooksPath()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 20 {
+			trust, err := (exporter{}).hookTrustFor(hooksPath)
+			if err != nil || trust.Entries != 1 || trust.TrustedHashes["stop:0:0"] != tc.want {
+				t.Fatalf("CODEX_HOME=%q: %+v, %v, want the %s record", tc.codexHome, trust, err, tc.want)
+			}
+		}
 	}
 }
