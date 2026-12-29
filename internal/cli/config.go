@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -199,4 +200,19 @@ deployment and switch between them.`,
 	cmd.Flags().StringVar(&appURL, "app-url", "", "Terma app base URL")
 	cmd.Flags().StringVar(&otlpURL, "otlp-url", "", "Terma OTLP ingest URL (the relay sends there)")
 	return cmd
+}
+
+// storedKeys are the delivery keys in this machine's keystore, masked.
+func (app *App) storedKeys(agent, projectID string) string {
+	key, err := keystore.Get(app.dir, projectID)
+	if agent != "" {
+		key, err = keystore.GetFor(app.dir, agent, projectID)
+	}
+	if err != nil {
+		return "in the system keychain, which is locked or unavailable"
+	}
+	if key == "" {
+		return ""
+	}
+	return keystore.Mask(key)
 }

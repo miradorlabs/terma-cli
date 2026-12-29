@@ -1,13 +1,13 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -16,11 +16,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/globalmode"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/spool"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 func (app *App) newTeardownCommand() *cobra.Command {
@@ -38,14 +40,9 @@ func (app *App) newTeardownCommand() *cobra.Command {
      (its address and any telemetry not yet delivered). Its token is set aside, so
      the hooks of agents still running start nothing and send nothing.
   3. Deletes what the hooks kept on this machine: session records, cursors and any
-     events not yet delivered, and the teams' collection policies, which the next
-     setup fetches again.
+     events not yet delivered, and the teams' collection policies.
 
-Your sign-in is kept, so ` + "`terma setup`" + ` sets this machine up again in seconds,
-with the relay's token as it was: agents still running keep reporting without a restart.
---sign-out also revokes the sign-in, and the next setup mints a new token. On a
-machine set up with a server key, it stops the key being this machine's sign-in; the
-key itself is revoked in the Terma web app.`,
+--sign-out also deletes the local sign-in credentials on this machine.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			// Refused before anything changes, so teardown never stops halfway.
@@ -81,13 +78,54 @@ key itself is revoked in the Terma web app.`,
 					return err
 				}
 			}
-			fmt.Fprintln(out, "terma is torn down on this machine; `terma setup` sets it up again.")
+			fmt.Fprintln(out, "terma is torn down on this machine.")
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&signOut, "sign-out", false, "also revoke this machine's sign-in")
+	cmd.Flags().BoolVar(&signOut, "sign-out", false, "also delete this machine's local sign-in credentials")
 	cmd.Flags().BoolVarP(&assumeYes, "yes", "y", false, "skip the confirmation prompt")
 	return cmd
+}
+
+type relayReport struct {
+	ok   func(label, what string)
+	then func(step string)
+}
+
+func (app *App) globalMode() globalmode.Machine {
+	return globalmode.Machine{ConfigDir: app.dir, Agents: app.agents, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
+}
+
+func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
+	token, _ := daemon.Token(app.stateDir)
+	for _, e := range app.agents.With[agents.RelayExporter]() {
+		if slices.Contains(targets, e.Name()) {
+			continue
+		}
+		result, err := e.UnconfigureRelay(ctx, token)
+		if err != nil {
+			return fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err)
+		}
+		if len(result.Paths) > 0 {
+			paths := make([]string, 0, len(result.Paths))
+			for _, path := range result.Paths {
+				paths = append(paths, output.TildePath(path))
+			}
+			r.ok(e.DisplayName(), "no longer sends to the local relay ("+strings.Join(paths, ", ")+")")
+		}
+		for _, note := range result.Notes {
+			r.then(note)
+		}
+	}
+	return nil
+}
+
+func (app *App) hookStateDirs() []string {
+	dirs := slices.Clone(hookrun.StateDirs)
+	for _, k := range app.agents.With[agents.StateKeeper]() {
+		dirs = append(dirs, k.StateDirs()...)
+	}
+	return dirs
 }
 
 // undoSetup restores everything setup changed outside terma's own state and stops the
@@ -175,10 +213,7 @@ func (app *App) retireRelayToken(keep bool) error {
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")
 
-// signOut revokes every session this profile holds server-side and deletes the local
-// credentials, one per organization signed into. A failed revoke still clears the local
-// file: the developer asked to be signed out. A profile set up with a server key stops
-// counting it as its sign-in; the key itself is revoked only in the Terma web app.
+// signOut deletes the local credentials on this machine without contacting the backend.
 func (app *App) signOut(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	cfg, err := app.loadConfig()
@@ -197,8 +232,7 @@ func (app *App) signOut(cmd *cobra.Command) error {
 	creds, err := auth.Credentials(app.dir, cfg.ProfileName)
 	switch {
 	case secret.IsUnavailable(err):
-		// Signed out all the same: only the server-side revoke needs the tokens.
-		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the sessions to revoke them server-side (%v).\n", err)
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read local sessions (%v).\n", err)
 	case err != nil:
 		return err
 	case len(creds) == 0:
@@ -206,12 +240,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 			fmt.Fprintln(out, "Already signed out.")
 		}
 		return nil
-	}
-	for _, cred := range creds {
-		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session for %s server-side (%v).\n",
-				cmp.Or(cred.OrganizationID, "this organization"), err)
-		}
 	}
 	if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
 		return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))

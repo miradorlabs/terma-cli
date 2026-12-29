@@ -49,7 +49,10 @@ bench() {
   git add src/a.go
   echo "feat: bench" > "$tmp/msg.txt"
   sh "$hook" "$tmp/msg.txt" message
-  grep -q "Agent-Session-Id: $sid" "$tmp/msg.txt" || { echo "$2: the hook did not stamp: the timed path is not the real one" >&2; exit 1; }
+  if grep -q "Agent-Session-Id:" "$tmp/msg.txt"; then
+    echo "$2: sunset 0.3.x hook unexpectedly stamped a trailer" >&2
+    exit 1
+  fi
   times=""
   i=0
   while [ $i -lt 7 ]; do

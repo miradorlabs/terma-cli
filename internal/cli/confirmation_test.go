@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -39,39 +38,6 @@ func TestConfirmationsSharePipedAnswers(t *testing.T) {
 		got, err := confirmDefault(cmd, "Continue?", true)
 		if err != nil || got != want {
 			t.Fatalf("prompt %d: got %v, %v; want %v", i, got, err, want)
-		}
-	}
-}
-
-func TestBrowserEnterRequiresNewline(t *testing.T) {
-	for _, input := range []string{"\n", "", "y"} {
-		cmd := &cobra.Command{}
-		cmd.SetContext(context.Background())
-		cmd.SetIn(strings.NewReader(input))
-		var out bytes.Buffer
-		cmd.SetErr(&out)
-		err := waitForBrowserEnter(cmd)
-		if (err == nil) != (input == "\n") {
-			t.Errorf("input %q: %v", input, err)
-		}
-		if !strings.Contains(out.String(), "Press Enter") {
-			t.Fatal("missing browser handoff explanation")
-		}
-	}
-}
-
-func TestBrowserEnterPreservesNextAnswer(t *testing.T) {
-	cmd := &cobra.Command{}
-	cmd.SetContext(context.Background())
-	cmd.SetIn(strings.NewReader("\nyes\nno\n"))
-	cmd.SetErr(io.Discard)
-	if err := waitForBrowserEnter(cmd); err != nil {
-		t.Fatal(err)
-	}
-	for i, want := range []bool{true, false} {
-		got, err := confirmDefault(cmd, "Continue?", !want)
-		if err != nil || got != want {
-			t.Fatalf("prompt %d after browser pause: got %v, %v; want %v", i, got, err, want)
 		}
 	}
 }

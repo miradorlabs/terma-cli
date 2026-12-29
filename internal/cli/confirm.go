@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -98,8 +97,4 @@ func yesAnswer(line string, def bool) bool {
 		return def
 	}
 	return false
-}
-
-func joinNames(names []string) string {
-	return cmp.Or(output.And(names), "your coding agents")
 }

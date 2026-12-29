@@ -7,23 +7,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"slices"
 	"syscall"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/doctor"
-	"github.com/miradorlabs/terma-cli/internal/procinfo"
-	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	termaproject "github.com/miradorlabs/terma-cli/internal/project"
+	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
@@ -44,21 +39,16 @@ type globalFlags struct {
 func (app *App) NewRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "terma",
-		Short: "Attribute AI coding spend to the sessions, files, and commits that produced it",
-		Long: `terma connects your coding agents to Terma and stamps the commits they produce.
+		Short: "terma 0.3.x (deprecated — team orgs are sunset; upgrade to the latest terma CLI)",
+		Long: `terma 0.3.x (team orgs) has been sunset and telemetry collection is disabled.
 
-  terma setup      once per developer: signs you in, chooses your team and coding
-                   agents, and writes machine-wide hooks. Your team's policy lists
-                   the repositories it collects; nothing is written into a
-                   repository's files.
-                   Run it again to repair the machine.
-  terma switch     signs out and runs setup again: another account, organization
-                   or team.
-  terma doctor     verifies the whole chain end to end; every failure names its fix.
-  terma update     installs the latest release and refreshes what terma installed.
-  terma teardown   undoes setup on this machine (--sign-out also signs out).
-
-Every command is safe to run again.`,
+  terma doctor     reports deprecation status and how to upgrade to the latest
+                   terma CLI for personal orgs.
+  terma teardown   undoes setup on this machine (--sign-out deletes local
+                   credentials).
+  terma update     prints how to upgrade to the latest terma CLI.
+  terma setup      disabled in 0.3.x; upgrade first, then run setup.
+  terma switch     disabled in 0.3.x; upgrade first, then run setup.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       app.version,
@@ -125,22 +115,13 @@ func (app *App) newVersionCommand() *cobra.Command {
 	}
 }
 
-// printUpdateNotice runs update maintenance after interactive commands, never from a
-// hook or a spool flush, which must stay silent and fast. It first says, once, what the
-// relay, which prints nothing, installed in the background since the last one.
+// printUpdateNotice stops any lingering 0.3.x relay once after an upgrade, without
+// contacting the network.
 func (app *App) printUpdateNotice(cmd *cobra.Command) {
 	if !app.automaticUpdatesAllowed(cmd, canPrompt()) {
 		return
 	}
-	if line := selfupdate.TellUpdated(app.stateDir); line != "" {
-		fmt.Fprintln(cmd.ErrOrStderr(), line)
-	}
-	app.refreshAfterUpgrade(cmd.Context(), cmd.ErrOrStderr())
-	exe, err := os.Executable()
-	if err != nil {
-		return
-	}
-	app.updateClient().Maintain(cmd.Context(), app.dir, app.stateDir, exe, cmd.ErrOrStderr())
+	app.refreshAfterUpgrade(cmd.Context())
 }
 
 func (app *App) automaticUpdatesAllowed(cmd *cobra.Command, interactive bool) bool {
@@ -149,8 +130,6 @@ func (app *App) automaticUpdatesAllowed(cmd *cobra.Command, interactive bool) bo
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		// nate removes the updater's state and the executable; its post-run must not recreate them.
-		// auth's stdout is read by the terma-mcp bridge, which waits on it.
 		case "auth", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
@@ -158,9 +137,16 @@ func (app *App) automaticUpdatesAllowed(cmd *cobra.Command, interactive bool) bo
 	return true
 }
 
-// quietCommand reports whether args run a hook or a spool flush, which print nothing.
+// quietCommand reports whether args run a hook, spool, or relay daemon command, which must
+// exit 0 silently even when configuration directories cannot be resolved.
 func quietCommand(args []string) bool {
-	return len(args) > 0 && slices.Contains([]string{"hook", "spool"}, args[0])
+	if len(args) == 0 {
+		return false
+	}
+	if slices.Contains([]string{"hook", "spool"}, args[0]) {
+		return true
+	}
+	return args[0] == "relay" && len(args) > 1 && (args[1] == "run" || args[1] == "supervise")
 }
 
 // App is terma's command line: what every command reads, held for one run.
@@ -176,41 +162,23 @@ type App struct {
 	// hookExecutable is the terma machine-wide and global git hooks call, by its start path.
 	hookExecutable       func() (string, error)
 	managedRoot          string
-	runUpdateStep        func(ctx context.Context, out io.Writer, argv ...string) error
 	nateBinaryCandidates func() []string
 	nateRemoveBinary     func(cmd *cobra.Command, path string) error
-	// spawnRelay starts the terma at exe (this one when "") as a relay for a state
-	// directory, detached, as a hook does.
-	spawnRelay func(exe, stateDir, version string)
-	// backgroundStep runs one update program for the relay, with no terminal and detached,
-	// its output to out.
-	backgroundStep func(ctx context.Context, out io.Writer, argv ...string) error
-	// canAsk reports whether a person is at a terminal to answer questions.
-	canAsk func() bool
-	// binary is the executable as this process started from it, for the updater: a command
-	// that ran a while, or the relay, may outlive its version, once another install
-	// replaces the binary.
-	binary os.FileInfo
 }
 
 // New is the command line for the agents agentsFor registers under a config directory, at
 // version.
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {
-	app := &App{agentsFor: agentsFor, version: version, binDirs: doctor.WellKnownBinDirs, hookExecutable: procinfo.AbsExecutable,
-		managedRoot: "/", runUpdateStep: runUpdateStep, nateRemoveBinary: removeNateBinary, spawnRelay: daemon.SpawnFrom,
-		backgroundStep: runBackgroundStep,
-		canAsk:         canPrompt}
-	app.nateBinaryCandidates = app.installedTermaBinaries
-	if exe, err := os.Executable(); err == nil {
-		app.binary, _ = os.Stat(exe)
+	app := &App{
+		agentsFor:        agentsFor,
+		version:          version,
+		binDirs:          doctor.WellKnownBinDirs,
+		hookExecutable:   procinfo.AbsExecutable,
+		managedRoot:      "/",
+		nateRemoveBinary: removeNateBinary,
 	}
+	app.nateBinaryCandidates = app.installedTermaBinaries
 	return app
-}
-
-// updateClient is the release updater as this process: its version, and the executable it
-// started from.
-func (app *App) updateClient() *selfupdate.Client {
-	return &selfupdate.Client{Version: app.version, Binary: app.binary}
 }
 
 // configure points the command line, and the agents it registers, at the config directory
@@ -229,7 +197,7 @@ func (app *App) Execute() int {
 		stateDir, err = config.StateDir()
 	}
 	if err != nil {
-		// A hook or a flush has no one to tell, and must never fail what called it.
+		// A hook, spool, or relay daemon has no one to tell, and must never fail what called it.
 		if quietCommand(os.Args[1:]) {
 			return 0
 		}
@@ -316,16 +284,4 @@ func (app *App) loadProjectConfig() (*config.Config, error) {
 	}
 	cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.TeamID)
 	return cfg, nil
-}
-
-func (app *App) newClient(cfg *config.Config) (*api.Client, error) {
-	return api.New(cfg, api.Options{Version: app.version, ProjectID: cfg.ProjectID})
-}
-
-func workspaceHere(ctx context.Context) (root, gitDir string, err error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", "", err
-	}
-	return termaproject.Locate(ctx, cwd)
 }

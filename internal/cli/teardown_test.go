@@ -2,16 +2,15 @@ package cli
 
 import (
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
-	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -84,8 +83,8 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("teardown: %v\n%s", err, out)
 		}
-		if !strings.Contains(out, "`terma setup` sets it up again") {
-			t.Fatalf("teardown should say how to undo it:\n%s", out)
+		if !strings.Contains(out, "terma is torn down on this machine.") {
+			t.Fatalf("teardown output unexpected:\n%s", out)
 		}
 	}
 	if _, err := os.Stat(relayDir); !os.IsNotExist(err) {
@@ -149,54 +148,32 @@ func TestTeardownSignOutWithAnAPIKeyChangesNothing(t *testing.T) {
 	}
 }
 
-// A teardown and setup under the same sign-in keep the relay's token, so an agent still
-// running with it is not refused; a sign-out discards it, and the next setup mints anew.
-func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
-	relaySandbox(t)
-	cfg, err := testApp.loadConfig()
-	if err != nil {
+func seedRelayExporters(t *testing.T, stateDir string, names ...string) {
+	t.Helper()
+	token := "tok-0123456789abcdef"
+	if err := os.MkdirAll(filepath.Dir(claim.TokenPath(stateDir)), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	seedPolicyLogin(t, cfg.AuthURL)
-	addr := freeAddr(t)
-	setUp := func() string {
-		t.Helper()
-		if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr, "--harness", "claude"); err != nil {
-			t.Fatalf("relay setup: %v\n%s", err, out)
-		}
-		token, err := daemon.Token(testApp.stateDir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return token
-	}
-	before := setUp()
-	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
-		t.Fatalf("teardown: %v\n%s", err, out)
-	}
-	if claim.Enabled(testApp.stateDir) {
-		t.Fatal("teardown left the relay enabled")
-	}
-	if after := setUp(); after != before {
-		t.Fatalf("setup after teardown minted a new token: agents still running present %q", before)
-	}
-
-	if err := testApp.undoSetup(t.Context(), io.Discard, false); err != nil { // teardown --sign-out
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte(token+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if after := setUp(); after == before {
-		t.Fatal("the token survived a sign-out")
+	cfg := agents.RelayConfig{Endpoint: "http://" + claim.DefaultAddr, Token: token, HookCommand: []string{"terma", "hook"}}
+	for _, name := range names {
+		e, ok := testApp.agents.Find[agents.RelayExporter](name)
+		if !ok {
+			t.Fatalf("no relay exporter %q", name)
+		}
+		if _, err := e.ConfigureRelay(t.Context(), cfg); err != nil {
+			t.Fatalf("configure %s: %v", name, err)
+		}
 	}
 }
 
-// Teardown removes the plugins terma wrote as an agent's relay exporter, which no connect journal covers.
+// Teardown removes the plugins an earlier 0.3.x setup wrote as an agent's relay exporter.
 func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
-	relaySandbox(t)
-	home := os.Getenv("HOME")
+	home, _, stateDir, _ := nateTestEnvironment(t)
 	t.Setenv("GEMINI_CLI_HOME", home)
-	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t), "--harness", "pi,dsh,gemini"); err != nil {
-		t.Fatalf("relay setup: %v\n%s", err, out)
-	}
+	seedRelayExporters(t, stateDir, "pi", "dsh", "gemini")
 	plugins := []string{
 		filepath.Join(home, ".pi", "agent", "extensions", "terma.ts"),
 		filepath.Join(home, ".dsh", "plugins", "terma-relay.mjs"),
@@ -204,7 +181,7 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	}
 	for _, p := range plugins {
 		if _, err := os.Stat(p); err != nil {
-			t.Fatalf("setup wrote no %s: %v", p, err)
+			t.Fatalf("seed wrote no %s: %v", p, err)
 		}
 	}
 	out, err := runTerma(t, "teardown", "--yes")
@@ -226,10 +203,8 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 
 // Teardown restores no exporter setting changed since setup, and names each one.
 func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
-	relaySandbox(t)
-	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t), "--harness", "claude"); err != nil {
-		t.Fatalf("relay setup: %v\n%s", err, out)
-	}
+	_, _, stateDir, _ := nateTestEnvironment(t)
+	seedRelayExporters(t, stateDir, "claude")
 	path, err := harnessOf(t, "claude").ConfigPath()
 	if err != nil {
 		t.Fatal(err)
