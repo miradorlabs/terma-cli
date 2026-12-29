@@ -13,18 +13,22 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-func (m Machine) TrustSteps(selected []string) []string {
+func (m Machine) TrustSteps(selected []string) ([]string, error) {
 	var steps []string
+	var errs []error
 	for _, name := range m.userHookAgents(selected) {
 		a, ok := m.Agents.Find[agents.UserHooksTrust](name)
 		if !ok || m.ManagedDeployed(name) {
 			continue
 		}
-		if present, trusted, err := a.UserHooksTrusted(); err == nil && present && !trusted {
+		present, trusted, err := a.UserHooksTrusted()
+		if err != nil {
+			errs = append(errs, err)
+		} else if present && !trusted {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
 	}
-	return steps
+	return steps, errors.Join(errs...)
 }
 
 func (m Machine) userHookAgents(selected []string) []string {

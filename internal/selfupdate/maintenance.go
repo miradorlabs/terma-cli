@@ -136,13 +136,20 @@ func SaveRefreshed(dir, version string) error {
 	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version}, 0600)
 }
 
-func SayApprovals(dir, version string) bool {
-	last := loadRefreshed(dir)
-	if last.Version != version || last.ApprovalsSaid {
-		return false
+func SayApprovals(ctx context.Context, dir, version string, say func() error) {
+	unsaid := refreshed{Version: version}
+	if loadRefreshed(dir) != unsaid {
+		return
 	}
-	last.ApprovalsSaid = true
-	return config.WriteJSON(statePath(dir, refreshedFile), last, 0600) == nil
+	unlock, err := LockRefresh(ctx, dir, false)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	if loadRefreshed(dir) != unsaid || say() != nil {
+		return
+	}
+	_ = config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version, ApprovalsSaid: true}, 0600)
 }
 
 func Lock(dir string) (func(), error) {

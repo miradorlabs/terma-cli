@@ -17,6 +17,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
 const approveHooksStep = "Approve Terma's hooks in Codex"
@@ -54,8 +55,8 @@ func codexHooksApprovedByHand(t *testing.T, earlierRelease bool) (hooksPath, con
 	if earlierRelease {
 		approveAnAsyncPromptHook(t, hooksPath, configPath)
 	}
-	if steps := testApp.globalMode().TrustSteps([]string{"codex"}); len(steps) != 0 {
-		t.Fatalf("the hooks are not approved to begin with: %q", steps)
+	if steps, err := testApp.globalMode().TrustSteps([]string{"codex"}); err != nil || len(steps) != 0 {
+		t.Fatalf("the hooks are not approved to begin with: %q, %v", steps, err)
 	}
 	markReady(t, testApp.stateDir)
 	return hooksPath, configPath
@@ -117,18 +118,24 @@ func TestAnUpgradeThatChangesAHandApprovedHookSaysToApproveIt(t *testing.T) {
 			t.Fatalf("update --refresh: %v\n%s", err, out)
 		}
 	}
-	for name, first := range map[string]func(*testing.T){
-		"the command refreshes":                     func(*testing.T) {},
+	for name, refreshes := range map[string]func(*testing.T){
+		"the command refreshes":                     nil,
 		"the new relay refreshed first":             relayStarts,
 		"the old relay ran update --refresh before": oldRelayRefreshes,
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, configPath := codexHooksApprovedByHand(t, true)
+			hooksPath, configPath := codexHooksApprovedByHand(t, true)
 			before, err := os.ReadFile(configPath)
 			if err != nil {
 				t.Fatal(err)
 			}
-			first(t)
+			if refreshes != nil {
+				older, _ := os.ReadFile(hooksPath)
+				refreshes(t)
+				if newer, err := os.ReadFile(hooksPath); err != nil || bytes.Equal(older, newer) {
+					t.Fatalf("the relay did not change the prompt hook (%v):\n%s", err, newer)
+				}
+			}
 			var out bytes.Buffer
 			testApp.refreshAfterUpgrade(context.Background(), &out)
 			if strings.Count(out.String(), approveHooksStep) != 1 {
@@ -193,28 +200,65 @@ func TestAnUpgradeAsksForNoApprovalOfHooksItCannotRead(t *testing.T) {
 	}
 }
 
+func approvalStepsSaid(t *testing.T) (said int, output string) {
+	t.Helper()
+	var out bytes.Buffer
+	testApp.refreshAfterUpgrade(context.Background(), &out)
+	return strings.Count(out.String(), approveHooksStep), out.String()
+}
+
 func TestAFailingRefreshDoesNotRepeatTheApprovalStep(t *testing.T) {
 	codexHooksApprovedByHand(t, true)
 	claude := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", claude)
 	settings := filepath.Join(claude, "settings.json")
 	replaceFile(t, settings, "{ not json")
-	said := 0
 	for range 3 {
-		var out bytes.Buffer
-		testApp.refreshAfterUpgrade(context.Background(), &out)
-		if !strings.Contains(out.String(), "could not refresh") {
-			t.Fatalf("the refresh did not fail:\n%s", &out)
+		if said, out := approvalStepsSaid(t); said != 0 || !strings.Contains(out, "could not refresh") {
+			t.Fatalf("while the refresh fails, the step was said %d times:\n%s", said, out)
 		}
-		said += strings.Count(out.String(), approveHooksStep)
 	}
 	replaceFile(t, settings, "{}")
-	for range 2 {
-		var out bytes.Buffer
-		testApp.refreshAfterUpgrade(context.Background(), &out)
-		said += strings.Count(out.String(), approveHooksStep)
+	for i, want := range []int{1, 0} {
+		if said, out := approvalStepsSaid(t); said != want {
+			t.Errorf("command %d after the repair said the step %d times, want %d:\n%s", i+1, said, want, out)
+		}
 	}
-	if said != 1 {
-		t.Errorf("said %d times, want once, when the refresh is done", said)
+}
+
+func TestTheApprovalStepWaitsUntilItCanBeChecked(t *testing.T) {
+	for name, block := range map[string]func(t *testing.T, configPath string) (unblock func()){
+		"the trust record cannot be read": func(t *testing.T, configPath string) func() {
+			whole, err := os.ReadFile(configPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			replaceFile(t, configPath, "[ not toml")
+			return func() { replaceFile(t, configPath, string(whole)) }
+		},
+		"another command holds the refresh": func(t *testing.T, _ string) func() {
+			unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return unlock
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, configPath := codexHooksApprovedByHand(t, true)
+			if out, err := runTerma(t, "update", "--refresh"); err != nil {
+				t.Fatalf("update --refresh: %v\n%s", err, out)
+			}
+			unblock := block(t, configPath)
+			if said, out := approvalStepsSaid(t); said != 0 {
+				t.Errorf("said %d times before it could be checked:\n%s", said, out)
+			}
+			unblock()
+			for i, want := range []int{1, 0} {
+				if said, out := approvalStepsSaid(t); said != want {
+					t.Errorf("command %d afterwards said the step %d times, want %d:\n%s", i+1, said, want, out)
+				}
+			}
+		})
 	}
 }

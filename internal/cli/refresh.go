@@ -53,14 +53,14 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
 	printReadOnlyRefresh(out, res.ReadOnly)
-	app.printHookApprovals(out)
+	_ = app.printHookApprovals(out)
 	return err
 }
 
-func (app *App) printHookApprovals(out io.Writer) {
+func (app *App) printHookApprovals(out io.Writer) error {
 	file, err := config.LoadFile(app.dir)
 	if err != nil {
-		return
+		return err
 	}
 	var selected []string
 	for _, p := range file.Profiles {
@@ -68,9 +68,11 @@ func (app *App) printHookApprovals(out io.Writer) {
 			selected = append(selected, p.Harnesses...)
 		}
 	}
-	for _, step := range app.globalMode().TrustSteps(selected) {
+	steps, err := app.globalMode().TrustSteps(selected)
+	for _, step := range steps {
 		fmt.Fprintf(out, "  ! %s\n", step)
 	}
+	return err
 }
 
 func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {
@@ -85,9 +87,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	}
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)
-	if selfupdate.SayApprovals(app.stateDir, app.version) {
-		defer app.printHookApprovals(out)
-	}
+	defer selfupdate.SayApprovals(ctx, app.stateDir, app.version, func() error { return app.printHookApprovals(out) })
 	if !up.Due {
 		return
 	}

@@ -40,7 +40,8 @@ func (m Machine) apply(selected []string, install bool, said, approved, then fun
 	if err != nil {
 		return ro, err
 	}
-	for _, step := range m.TrustSteps(selected) {
+	steps, _ := m.TrustSteps(selected)
+	for _, step := range steps {
 		then(step)
 	}
 	if install {
