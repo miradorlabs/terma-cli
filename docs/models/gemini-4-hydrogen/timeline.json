@@ -3,6 +3,33 @@
   "id": "gemini-4-hydrogen",
   "steps": [
     {
+      "at": "2026-12-29T17:23:51.037373013Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1076 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -699,3 +699,23 @@\n more queries to Google Search. You will be charged for each individual search\n query performed.\n \n+\n+## Performance {#performance}\n+\n+The following table compares Gemini Hydrogen with other models across standard benchmarks. Bold values mark the highest score in each row.\n+\n+| Category | Benchmark | Gemini Hydrogen | Claude Sonnet 5.5 | GPT-6.1 Terra |\n+| :--- | :--- | :--- | :--- | :--- |\n+| Agentic coding | SWE-sweep (Antigravity CLI for Gemini) | **13.5%** | 3.1% | 5.8% |\n+| Agentic coding | Terminal-Bench 4.1 (cheating-adjusted, mini-SWE-agent vision for Gemini) | 57.0% | **63.9%** | - |\n+| Knowledge work | Agents' Last Exam v1.1 (score, Antigravity CLI for Gemini) | **71.6%** | 60.4% | 69.8% |\n+| Knowledge work | AutomationBench-AA | **76.1%** | 71.8% | 60.2% |\n+| Knowledge work | Vending-Bench 2 (bank balance, USD) | **$14,549** | $11,165 | $9,107 |\n+| Computer use | OSWorld-2.1 (offline subset) | 77.6% | **83.9%** | 74.2% |\n+| Multimodal understanding | MKA (Climb WSR accuracy) | **53.4%** | 52.0% | 43.8% |\n+| Multimodal understanding | Chartography | **66.6%** | 61.6% | 63.2% |\n+| Science and math | Terminal-Bench-Science 0.1 (mini-SWE-agent vision for Gemini) | 51.4% | **59.9%** | 58.3% |\n+| Reasoning | HLE-Diamond | **58.8%** | 53.3% | 47.3% |\n+\n+See the [Gemini Hydrogen evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-hydrogen) for details.\n+\n",
+          "stats": {
+            "added_chars": 1076,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": [
@@ -1849,62 +1876,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-16T14:29:23.708776523Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+236 −222 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -1,7 +1,7 @@\n > ## AI Agent Context\n-> Get the complete documentation index at: https://aistudio.google.com/llms.txt\n-> Use this file to discover all available pages.\n-> For the full documentation in a single file, fetch: https://aistudio.google.com/llms-full.txt\n+> - Full documentation index: https://aistudio.google.com/llms.txt\n+> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n+> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n \n # Gemini 4 Hydrogen\n \n",
-          "stats": {
-            "added_chars": 236,
-            "removed_chars": 222
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+236 −222 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -1,7 +1,7 @@\n > ## AI Agent Context\n-> Get the complete documentation index at: https://aistudio.google.com/llms.txt\n-> Use this file to discover all available pages.\n-> For the full documentation in a single file, fetch: https://aistudio.google.com/llms-full.txt\n+> - Full documentation index: https://aistudio.google.com/llms.txt\n+> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n+> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n \n # What's new in Gemini 4 Hydrogen\n \n",
-          "stats": {
-            "added_chars": 236,
-            "removed_chars": 222
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-12T17:53:06.258113706Z",
-      "last": "2026-11-16T03:33:44.312533187Z",
-      "steps": 6
+      "last": "2026-11-16T14:29:23.708776523Z",
+      "steps": 7
     }
   ]
 }
