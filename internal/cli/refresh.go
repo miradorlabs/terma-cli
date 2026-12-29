@@ -53,7 +53,18 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
 	printReadOnlyRefresh(out, res.ReadOnly)
+	app.printHookApprovals(out)
 	return err
+}
+
+func (app *App) printHookApprovals(out io.Writer) {
+	cfg, err := app.loadConfig()
+	if err != nil {
+		return
+	}
+	for _, step := range app.globalMode().TrustSteps(cfg.Harnesses) {
+		fmt.Fprintf(out, "  ! %s\n", step)
+	}
 }
 
 func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {
@@ -75,6 +86,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 		fmt.Fprintf(out, "terma %s refreshed %d file(s) an earlier version installed.\n", app.version, len(up.Changed))
 	}
 	printReadOnlyRefresh(out, up.ReadOnly)
+	app.printHookApprovals(out)
 	if err != nil {
 		fmt.Fprintf(out, "terma %s could not refresh what an earlier version installed (%v). Run `terma update` to retry.\n", app.version, err)
 	}
