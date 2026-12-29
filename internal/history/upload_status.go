@@ -260,7 +260,11 @@ func retryFinish(code int) bool {
 	return code != http.StatusNoContent && code/100 != 4
 }
 
+const replyBodyWait = 500 * time.Millisecond
+
 func postStatus(ctx context.Context, client *http.Client, opts Options, projectID, token string, body []byte) (time.Duration, int) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	endpoint := strings.TrimRight(opts.EndpointFor(projectID), "/")
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/v1/historical/status", bytes.NewReader(body))
 	if err != nil {
@@ -277,6 +281,8 @@ func postStatus(ctx context.Context, client *http.Client, opts Options, projectI
 	defer func() { _ = resp.Body.Close() }()
 	code := resp.StatusCode
 	if code/100 == 4 && !retryFinish(code) {
+		stalled := time.AfterFunc(replyBodyWait, cancel)
+		defer stalled.Stop()
 		answer, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		if fromNetwork(code, sendas.IsWebPage(resp.Header.Get("Content-Type"), answer)) {
 			code = 0
