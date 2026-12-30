@@ -396,6 +396,13 @@ func TestARefusalIsShownBesideAProjectThatFails(t *testing.T) {
 }
 
 func TestARefusedPartOfTheHistoryDoesNotKeepAFullUploadOpen(t *testing.T) {
+	for _, part := range [][]string{{"--since", "87600h"}, {"--harness", "claude"}} {
+		t.Run(part[0], func(t *testing.T) { refusedPart(t, part) })
+	}
+}
+
+func refusedPart(t *testing.T, part []string) {
+	t.Helper()
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
 	refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
@@ -406,7 +413,7 @@ func TestARefusedPartOfTheHistoryDoesNotKeepAFullUploadOpen(t *testing.T) {
 		}
 		return http.StatusNoContent
 	})
-	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "87600h"); err != nil {
+	if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload", "--background"}, part...)...); err != nil {
 		t.Fatal(err)
 	}
 	supervisedPass(t, fx)

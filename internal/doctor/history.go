@@ -20,7 +20,11 @@ func (h History) Check() Check {
 	}
 	detail := "refused, will retry"
 	if h.NextAttempt.After(time.Now()) {
-		detail += " at " + h.NextAttempt.Local().Format(time.Kitchen)
+		at, layout := h.NextAttempt.Local(), time.Kitchen
+		if at.YearDay() != time.Now().YearDay() {
+			layout = "Jan 2 " + time.Kitchen
+		}
+		detail += " at " + at.Format(layout)
 	}
 	return Check{Status: Warn, Detail: detail + ": " + h.Reason, Fix: "terma history status --profile " + quoted(h.Profile)}
 }

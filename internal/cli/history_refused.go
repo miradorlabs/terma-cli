@@ -39,9 +39,14 @@ func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.S
 	return done && !refused, issues
 }
 
-func (app *App) backgroundRefused(cfg *config.Config, lane string) bool {
-	job, found, err := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-	return err == nil && found && job.FullWindow && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane)
+func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {
+	return func(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
+		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
+		if jobErr == nil && found && job.FullWindow && len(job.Harnesses) == 0 && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane) {
+			return supervisedStatusOutcome(sum, err, prev)
+		}
+		return uploadStatusOutcome(sum, err, prev)
+	}
 }
 
 func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool {

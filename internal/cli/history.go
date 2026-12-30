@@ -350,9 +350,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil {
 		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
 		if fullHistorySelection(args.since, since, now) || supervised && args.sup.job.FullWindow {
-			opts.StatusOutcome = uploadStatusOutcome
-			if supervised || app.backgroundRefused(cfg, lane) {
-				opts.StatusOutcome = supervisedStatusOutcome
+			opts.StatusOutcome = supervisedStatusOutcome
+			if !supervised {
+				opts.StatusOutcome = app.foregroundStatusOutcome(cfg, lane)
 			}
 			if chosen != nil {
 				for _, src := range historySources(app.agents, nil) {
