@@ -144,11 +144,11 @@ func (s *Spool) appendEvents(ctx context.Context, bind bool, events []Event) err
 			}
 			continue
 		}
-		line, err := json.Marshal(e)
+		line, err := encodeLine(e)
 		if err != nil {
 			return err
 		}
-		lines = append(append(lines, line...), '\n')
+		lines = append(lines, line...)
 	}
 	countLost := func() {
 		for why, n := range lost {
@@ -183,6 +183,14 @@ func (s *Spool) appendEvents(ctx context.Context, bind bool, events []Event) err
 	}
 	countLost()
 	return nil
+}
+
+func encodeLine(e Event) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(e)
+	return b.Bytes(), err
 }
 
 func onNewLine(f *os.File, size int64, lines []byte) ([]byte, error) {
@@ -253,6 +261,6 @@ func (s *Spool) Peek(n int) ([]Event, error) {
 		return nil, err
 	}
 	defer unlock()
-	events, err := s.readBatch(n, 0, time.Time{})
+	events, err := s.readBatch(batchLimits{events: n}, 0, time.Time{})
 	return events.Events, err
 }
