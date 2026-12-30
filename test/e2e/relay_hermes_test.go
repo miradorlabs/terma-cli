@@ -157,3 +157,23 @@ func TestHermesAttribution(t *testing.T) {
 		}
 	})
 }
+
+func TestHermesRefusedEditIsNotReported(t *testing.T) {
+	forEachHermes(t, func(t *testing.T, b Binary) {
+		track(t)
+		sb := hermesSandbox("patch", map[string]any{"mode": "replace", "path": "README.md", "old_string": "not in the file", "new_string": "x"})(t)
+		sb.UseHermesPluginDirect()
+		sb.HermesRun(b, sb.Repo, "Change README.md.")
+		sid := hermesSession(t, sb)
+		if len(sb.WaitEvents("terma.session.end", sid, 10*time.Second)) == 0 {
+			t.Fatalf("the Hermes session did not end; spool: %+v", sb.Spool())
+		}
+		if evs := sb.Events("terma.files.touched", sid); len(evs) != 0 {
+			t.Errorf("an edit Hermes refused was reported: %+v", evs)
+		}
+		sb.write("README.md", "a person's own change\n")
+		if msg := sb.Commit("by hand"); strings.Contains(msg, "Agent-Session-Id") {
+			t.Errorf("a person's commit is credited to Hermes:\n%s", msg)
+		}
+	})
+}

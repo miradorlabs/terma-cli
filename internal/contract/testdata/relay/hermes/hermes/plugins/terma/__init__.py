@@ -284,6 +284,16 @@ def _on_post_api_request(session_id="", model="", response_model="", provider=""
     }, error=finish_reason == "error")
 
 
+def _succeeded(status, result):
+    if status:
+        return status == "ok"
+    try:
+        parsed = json.loads(result) if isinstance(result, str) else result
+    except ValueError:
+        return True
+    return not (isinstance(parsed, dict) and parsed.get("error"))
+
+
 def _on_post_tool_call(session_id="", tool_name="", args=None, result=None, tool_call_id="", duration_ms=None,
                        status="", turn_id="", **_):
     if not session_id:
@@ -300,7 +310,7 @@ def _on_post_tool_call(session_id="", tool_name="", args=None, result=None, tool
         "hermes.turn_id": turn_id,
     }, error=bool(status) and status != "ok")
     path = args.get("path") if isinstance(args, dict) else None
-    if tool_name in EDIT_TOOLS and isinstance(path, str) and path:
+    if tool_name in EDIT_TOOLS and isinstance(path, str) and path and _succeeded(status, result):
         _terma_hook("hermes-file-edit", {"session_id": session_id, "cwd": _cwd(), "tool": tool_name, "file": path})
 
 
