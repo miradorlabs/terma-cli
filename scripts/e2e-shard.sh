@@ -6,23 +6,24 @@
 # OpenCode shard once per pinned build (TERMA_E2E_OPENCODE_VERSIONS).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SHARDS="claude-workloads claude codex-workloads codex-ui codex copilot dsh-grok omp pi-workloads pi opencode others"
+SHARDS="claude-workloads claude codex-workloads codex-ui codex copilot-profile copilot dsh-grok omp pi-workloads pi opencode others"
 
 [ $# -eq 2 ] || { echo "usage: $0 <shard|list> '<go test -run pattern>'" >&2; exit 2; }
 
 pattern() {
 	case "$1" in
-	# The workload comparisons alone take about as long as the other scenarios together.
-	claude-workloads) echo '^TestRelayWorkloadsClaude$' ;;
-	claude) echo 'Claude|^TestRelayT3$' ;;
+	# The workload comparisons and T3 take about as long as the other scenarios together.
+	claude-workloads) echo '^TestRelay(WorkloadsClaude|T3)$' ;;
+	claude) echo 'Claude' ;;
 	codex-workloads) echo '^Test(RelayWorkloadsCodex|CodexTelemetry)$' ;;
 	codex-ui) echo '^TestRelayCodex(LongTurn|DaemonTUI|Desktop.*)$' ;;
 	codex) echo 'Codex' ;;
 	# GitHub Copilot, which runs against GitHub's service: its own check.
+	copilot-profile) echo '^TestCopilotProfile' ;;
 	copilot) echo 'Copilot' ;;
 	dsh-grok) echo 'Dsh|Grok' ;;
 	omp) echo 'Omp' ;;
-	pi-workloads) echo '^TestRelay(WorkloadsPi|Pi)$' ;;
+	pi-workloads) echo '^TestRelay(WorkloadsPi|Pi|PiOutsideARepository|PiChildren)$' ;;
 	pi) echo 'Pi([A-Z]|$)' ;;
 	opencode) echo 'OpenCode' ;;
 	others) echo '.' ;;

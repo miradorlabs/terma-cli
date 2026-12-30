@@ -140,6 +140,7 @@ func TestRelayOmpContentOnlyToTheRelay(t *testing.T) {
 		for _, override := range []string{"shell", "repository .env"} {
 			for _, flags := range [][]string{nil, {"--no-extensions"}} {
 				t.Run(strings.TrimSpace(override+" "+strings.Join(flags, " ")), func(t *testing.T) {
+					t.Parallel()
 					sb := ompSandbox(t, "")(t)
 					other := StartReceiver(t)
 					env := []string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=" + other.URL() + "/v1/traces", "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf"}
