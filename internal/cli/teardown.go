@@ -19,6 +19,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/globalmode"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -137,7 +138,12 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if err := app.checkLegacyConfig(); err != nil {
 		return err
 	}
-	return app.withStoppedRelay(func() error { return app.undoStopped(ctx, out, keepToken) })
+	return app.withStoppedRelay(func() error {
+		if claim.Enabled(app.stateDir) {
+			return nil // the token could not be set aside, which withStoppedRelay reports: keep it, and retry
+		}
+		return app.undoStopped(ctx, out, keepToken)
+	})
 }
 
 // undoStopped is undoSetup once no relay runs.

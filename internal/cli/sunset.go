@@ -211,7 +211,7 @@ func (app *App) setTokenAside() error {
 		org, authURL = daemon.Identity(cfg)
 	}
 	if err := daemon.RetireToken(app.stateDir, org, authURL); err != nil {
-		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s writable, then run `terma doctor` again (%w)", claim.Dir(app.stateDir), err)
+		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s and %s writable, then run `terma doctor` again (%w)", app.stateDir, claim.Dir(app.stateDir), err)
 	}
 	return nil
 }

@@ -436,7 +436,7 @@ func TestCleanupSaysWhenTheRelayIsNotDisabled(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	out, err := runTerma(t, "update", "--refresh")
-	if err == nil || !strings.Contains(err.Error(), "not disabled yet: make "+dir+" writable") {
+	if err == nil || !strings.Contains(err.Error(), "not disabled yet: make "+stateDir+" and "+dir+" writable") {
 		t.Fatalf("update --refresh = %v\n%s", err, out)
 	}
 	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {

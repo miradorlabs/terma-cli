@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -255,6 +256,38 @@ func TestTeardownLeavesFilesItCannotProveAreIts(t *testing.T) {
 		}
 		requireOnlyRelayLock(t, stateDir)
 	}
+}
+
+// Without the token kept aside nothing recognises the exporters, so a teardown that cannot
+// keep it changes nothing, and works once it can.
+func TestTeardownStopsWhenItCannotKeepTheToken(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs directory permissions to bind")
+	}
+	home, _, stateDir, _ := nateTestEnvironment(t)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	seedRelayExporters(t, stateDir, "gemini")
+	extension := filepath.Join(home, ".gemini", "extensions", "terma")
+	if err := os.Chmod(stateDir, 0o500); err != nil { // the relay's directory stays writable
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(stateDir, 0o700) })
+	if out, err := runTerma(t, "teardown", "--yes"); err == nil || !strings.Contains(err.Error(), "not disabled yet") {
+		t.Fatalf("teardown = %v\n%s", err, out)
+	}
+	if _, err := os.Stat(extension); err != nil || !claim.Enabled(stateDir) {
+		t.Fatalf("a teardown that could not keep the token went on: extension %v, token there %v", err, claim.Enabled(stateDir))
+	}
+	if err := os.Chmod(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("retry: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(extension); !os.IsNotExist(err) {
+		t.Errorf("the retry left Gemini's extension: %v", err)
+	}
+	requireOnlyRelayLock(t, stateDir)
 }
 
 // Teardown restores no exporter setting changed since setup, and names each one.
