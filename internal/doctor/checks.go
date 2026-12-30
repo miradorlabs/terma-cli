@@ -208,6 +208,9 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 			Detail: "the local relay on " + addr + " delivers to the " + relay.Environment + " environment, not this profile's " + env + ", so it forwards none of this profile's sessions",
 			Fix:    "terma setup"}
 	}
+	if relay.TokenUnusable {
+		return Check{Status: Fail, Detail: "the local relay's token is empty or unreadable, so it refuses what the agents export", Fix: "terma setup"}
+	}
 	mine := func(e agents.Agent) bool {
 		if len(selected) == 0 {
 			return reg.IsSupported(e.Name())

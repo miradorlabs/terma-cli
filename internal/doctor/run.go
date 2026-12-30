@@ -89,6 +89,7 @@ type Relay struct {
 	OutboxLosses                     map[string]int
 	OutboxLossAt                     time.Time
 	Token                            string
+	TokenUnusable                    bool
 }
 
 type SpoolState struct {

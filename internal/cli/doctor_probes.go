@@ -150,6 +150,7 @@ func (app *App) relayFacts() doctor.Relay {
 		}
 	}
 	r.Token, _ = daemon.Token(app.stateDir)
+	r.TokenUnusable = app.relayTokenUnusable()
 	if service.Supported() {
 		state := daemon.CheckService(app.stateDir)
 		r.ServiceInstalled, r.ServiceCurrent = state.Installed, state.Current

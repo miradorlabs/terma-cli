@@ -40,9 +40,13 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	if err != nil {
 		return err
 	}
+	unusable := app.relayTokenUnusable()
 	token, err := app.ensureRelayToken()
 	if err != nil {
 		return err
+	}
+	if unusable {
+		daemon.Stop(dir)
 	}
 	if daemon.AddrDamaged(dir) {
 		if err := app.moveRelay(claim.DefaultAddr); err != nil {
@@ -69,6 +73,11 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 		}
 	})
 	return nil
+}
+
+func (app *App) relayTokenUnusable() bool {
+	token, _ := daemon.Token(app.stateDir)
+	return token == "" && claim.Enabled(app.stateDir)
 }
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {

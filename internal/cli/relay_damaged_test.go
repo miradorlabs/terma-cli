@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
@@ -33,5 +34,47 @@ func TestSetupRepairsADamagedRelayAddress(t *testing.T) {
 				t.Errorf("Codex is not pointed at the relay:\n%s", data)
 			}
 		})
+	}
+}
+
+func TestDoctorFindsAndSetupRepairsAnUnusableRelayToken(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	put(t, filepath.Join(claim.Dir(testApp.stateDir), daemon.AddrFile), freeAddr(t)+"\n")
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	path := claim.TokenPath(testApp.stateDir)
+	check := func() doctor.Check {
+		return doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "proj_x", "", []string{"codex"}, "terma setup")
+	}
+	for name, damage := range map[string]func(){
+		"empty": func() { put(t, path, "") },
+		"blank": func() { put(t, path, " \n") },
+		"unreadable": func() {
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		if c := check(); strings.Contains(c.Detail, "token") {
+			t.Fatalf("%s: doctor complains about a good token: %+v", name, c)
+		}
+		damage()
+		if c := check(); c.Status != doctor.Fail || !strings.Contains(c.Detail, "token") || c.Fix != "terma setup" {
+			t.Errorf("%s: doctor reports %+v", name, c)
+		}
+		if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+			t.Fatalf("%s: setup: %v\n%s", name, err, out)
+		}
+		token, err := daemon.Token(testApp.stateDir)
+		if err != nil || token == "" {
+			t.Fatalf("%s: setup left the token %q, %v", name, token, err)
+		}
+		if data, _ := os.ReadFile(filepath.Join(os.Getenv("CODEX_HOME"), "config.toml")); !strings.Contains(string(data), token) {
+			t.Errorf("%s: Codex does not present the new token", name)
+		}
 	}
 }
