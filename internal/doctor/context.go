@@ -41,7 +41,7 @@ func repositorySection(env Env, now time.Time) Section {
 	if env.RepoErr != nil {
 		return s
 	}
-	if work, err := workRows(env.StateDir, env.Root, env.GitDir); err == nil {
+	if work, err := workRows(env, now); err == nil {
 		for _, r := range work {
 			s.Lines = append(s.Lines, keyLine(r))
 		}
