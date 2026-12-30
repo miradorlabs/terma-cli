@@ -239,6 +239,10 @@ case ":$PATH:" in
     fi ;;
 esac
 case "$("$dest/terma" version 2>/dev/null)" in
-  "terma 0.3."*) say "Note: terma 0.3.x is retired and collects nothing. Install the current terma with \`curl -fsSL https://terma.ai/install.sh | bash\`, then run \`terma setup\`." ;;
+  "terma 0.3."*)
+    # The same place, but not the release TERMA_VERSION pins, which may be exported.
+    pins='TERMA_VERSION='
+    [ -z "${TERMA_INSTALL_DIR:-}" ] || pins="${pins} TERMA_INSTALL_DIR='$(printf '%s' "$dest" | sed "s/'/'\\\\''/g")'"
+    say "Note: terma 0.3.x is retired and collects nothing. Install the current terma with \`curl -fsSL https://terma.ai/install.sh | ${pins} bash\`, then run \`terma setup\`." ;;
   *) say "Next: run ${next}." ;;
 esac

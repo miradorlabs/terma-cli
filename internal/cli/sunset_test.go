@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -366,6 +368,150 @@ func TestCleanupStopsWhenANewerSetupTakesOver(t *testing.T) {
 	}
 }
 
+// startRelay runs a process that stands for a relay: it is recorded with version and the lock
+// is held until it exits. It returns whether the process still runs.
+func startRelay(t *testing.T, stateDir, record string) (running func() bool) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a process there is asked to stop through a file only a relay reads")
+	}
+	unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc := exec.Command("sleep", "60")
+	if err := proc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan struct{})
+	go func() { _ = proc.Wait(); unlock(); close(exited) }()
+	t.Cleanup(func() { _ = proc.Process.Kill(); <-exited })
+	if err := os.WriteFile(filepath.Join(claim.Dir(stateDir), daemon.RunFile), fmt.Appendf(nil, record, proc.Process.Pid), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func() bool {
+		select {
+		case <-exited:
+			return false
+		default:
+			return true
+		}
+	}
+}
+
+const (
+	oldRelay   = `{"pid":%d,"version":"0.3.3"}`
+	newerRelay = `{"pid":%d,"version":"0.4.0","routing":true}`
+)
+
+// snapshot is every file under dir, the relay's lock and record aside.
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	if err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == daemon.LockFile || d.Name() == daemon.RunFile {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		files[path] = string(data)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// 0.3.3's setup keeps the marker of a 0.4 setup it runs over, so its relay can run beside it:
+// that relay is stopped, and nothing else changes. A relay of 0.4 keeps running.
+func TestOnlyAnOldRelayIsStoppedBesideANewerSetup(t *testing.T) {
+	for _, tc := range []struct {
+		args   []string
+		record string
+		stops  bool
+		code   int
+	}{
+		{[]string{"update", "--refresh"}, oldRelay, true, 0},
+		{[]string{"doctor"}, oldRelay, true, 1},
+		{[]string{"teardown", "--yes"}, oldRelay, true, 1},
+		{[]string{"update", "--refresh"}, newerRelay, false, 1},
+		{[]string{"doctor"}, newerRelay, false, 1},
+		{[]string{"teardown", "--yes"}, newerRelay, false, 1},
+	} {
+		t.Run(strings.Join(tc.args, " ")+map[bool]string{true: " beside 0.3", false: " beside 0.4"}[tc.stops], func(t *testing.T) {
+			srv, _ := failOnAnyBackendRequest(t)
+			configDir, stateDir := seedActiveSetup(t, srv)
+			releaseVersion(t)
+			if err := os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			running := startRelay(t, stateDir, tc.record)
+			state, cfg := snapshot(t, stateDir), snapshot(t, configDir)
+
+			out, err := runTerma(t, tc.args...)
+			if (err != nil) != (tc.code != 0) {
+				t.Errorf("err = %v, want exit code %d", err, tc.code)
+			}
+			if err != nil {
+				out += err.Error()
+			}
+			if running() == tc.stops {
+				t.Errorf("relay running = %t, want %t", running(), !tc.stops)
+			}
+			if said := strings.Contains(out, "stopped the 0.3.x relay"); said != tc.stops || !strings.Contains(out, "whose `terma teardown` undoes the setup") {
+				t.Errorf("output does not say what happened and the way out:\n%s", out)
+			}
+			if !maps.Equal(state, snapshot(t, stateDir)) || !maps.Equal(cfg, snapshot(t, configDir)) {
+				t.Error("files of the newer setup changed")
+			}
+		})
+	}
+}
+
+// A newer setup may finish between the caller's check and the busy lock: its relay and token
+// are then left alone, and it is not taken for an old relay that will not stop.
+func TestCleanupLeavesANewerSetupThatJustFinished(t *testing.T) {
+	srv, _ := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	running := startRelay(t, stateDir, newerRelay)
+	if err := os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, stateDir)
+	if err := testApp.withStoppedRelay(func() error { t.Error("ran without the lock"); return nil }); !errors.Is(err, errNewerState) {
+		t.Errorf("withStoppedRelay = %v, want %v", err, errNewerState)
+	}
+	if !running() || !maps.Equal(before, snapshot(t, stateDir)) {
+		t.Error("the newer setup's relay or files changed")
+	}
+}
+
+// A newer setup that still holds the lock when the wait ends is named as what it is.
+func TestCleanupNamesWhatHoldsTheLock(t *testing.T) {
+	for name, marks := range map[string]bool{"setup finished": true, "setup under way": false} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := failOnAnyBackendRequest(t)
+			_, stateDir := seedActiveSetup(t, srv)
+			unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlock()
+			if marks {
+				go func() {
+					for claim.Enabled(stateDir) {
+						time.Sleep(time.Millisecond)
+					}
+					_ = os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600)
+				}()
+			}
+			err = testApp.sunsetCleanup(t.Context())
+			if err == nil || strings.Contains(err.Error(), "relay is still running") || errors.Is(err, errNewerState) != marks {
+				t.Errorf("cleanup = %v", err)
+			}
+		})
+	}
+}
+
 // 0.4's teardown removes its marker and leaves a retired token and profile that name an account.
 func TestSunsetLeavesATornDownPersonalOrgSetupAlone(t *testing.T) {
 	configDir, stateDir := t.TempDir(), t.TempDir()
@@ -568,7 +714,8 @@ func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	}
 }
 
-// npm installs globally into its current prefix, which may not be the one this copy is in.
+// npm installs globally into its current prefix, which may not be the one this copy is in,
+// whether or not this shell finds npm.
 func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("terma does not tell npm's layouts apart on Windows")
@@ -583,7 +730,7 @@ func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, f := range []string{filepath.Join(pkg, "terma"), filepath.Join(pkg, "terma.js"), filepath.Join(prefix, "bin", "npm")} {
+	for _, f := range []string{filepath.Join(pkg, "terma"), filepath.Join(pkg, "terma.js")} {
 		if err := os.WriteFile(f, nil, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -591,6 +738,7 @@ func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
 	if err := os.Symlink(filepath.Join(pkg, "terma.js"), filepath.Join(prefix, "bin", "terma")); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("PATH", t.TempDir())
 	want := "npm install -g --prefix '" + prefix + "' @miradorlabs/terma@latest"
 	if got := upgradeCommand(filepath.Join(pkg, "terma"), "0.3.4", runtime.GOOS); got != want {
 		t.Errorf("upgradeCommand = %q, want %q", got, want)
@@ -608,6 +756,7 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 		{"homebrew cellar", "/opt/homebrew/Cellar/terma/0.3.4/bin/terma", "darwin", "brew upgrade terma"},
 		{"npm project", "/work/app/node_modules/@miradorlabs/terma/bin/terma", "darwin", "npm install --prefix '/work/app' @miradorlabs/terma@latest"},
 		{"custom directory", "/opt/my tools/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/opt/my tools' bash"},
+		{"windows custom directory in capitals", `D:\Tools\TERMA.EXE`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\Tools'; irm https://terma.ai/install.ps1 | iex`},
 		{"windows custom directory", `D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; irm https://terma.ai/install.ps1 | iex`},
 	}
 	for _, tc := range cases {

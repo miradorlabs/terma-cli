@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
@@ -31,7 +33,8 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	owned, err := relayexport.Holds(dir, token)
+	// The file terma writes the token to, not a copy of it kept beside the plugin.
+	owned, err := relayexport.Holds(filepath.Join(dir, pluginFile), token)
 	if errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, nil
 	}
@@ -43,11 +46,14 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	}
 	// Removing the files stops it either way; disabling keeps Hermes from looking for it.
 	disabled := disablePlugin(ctx)
-	result, err := relayexport.RemoveOwn(dir, token)
-	if err == nil && disabled != nil {
+	if err := os.RemoveAll(dir); err != nil {
+		return agents.RelayResult{}, err
+	}
+	result := agents.RelayResult{Paths: []string{dir}}
+	if disabled != nil {
 		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it: %v.", dir, disabled))
 	}
-	return result, err
+	return result, nil
 }
 
 var _ agents.RelayExporter = Agent{}

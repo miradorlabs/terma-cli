@@ -252,7 +252,10 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
     $envKey.Dispose()
   }
   if ($installed -like 'terma 0.3.*') {
-    Say 'Note: terma 0.3.x is retired and collects nothing. Install the current terma with `irm https://terma.ai/install.ps1 | iex`, then run `terma setup`.'
+    # The same place, but not the release TERMA_VERSION pins, which outlives this script.
+    $pins = '$env:TERMA_VERSION = $null; '
+    if ($env:TERMA_INSTALL_DIR) { $pins += "`$env:TERMA_INSTALL_DIR = '$($dest -replace "'", "''")'; " }
+    Say ('Note: terma 0.3.x is retired and collects nothing. Install the current terma with `' + $pins + 'irm https://terma.ai/install.ps1 | iex`, then run `terma setup`.')
   } else {
     Say "Next: run $next."
   }

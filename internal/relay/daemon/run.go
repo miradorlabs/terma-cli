@@ -326,6 +326,8 @@ type RunInfo struct {
 	Service bool `json:"service"`
 	// Version is the terma it runs.
 	Version string `json:"version,omitempty"`
+	// Routing is set by the relays of 0.4 and later, which share this record.
+	Routing bool `json:"routing,omitempty"`
 }
 
 // RunningRelay is what the relay holding dir's lock recorded about itself; false when none

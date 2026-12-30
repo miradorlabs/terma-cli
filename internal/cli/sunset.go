@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -39,20 +38,20 @@ func upgradeCommand(exe, version, goos string) string {
 				return "npm install --prefix " + quoteArg(m.Project, goos) + " @miradorlabs/terma@latest"
 			}
 			// npm's current prefix may be another than the one this copy is in.
-			if i := slices.Index(m.Argv, "--prefix"); i >= 0 {
-				return "npm install -g --prefix " + quoteArg(m.Argv[i+1], goos) + " @miradorlabs/terma@latest"
+			if prefix, _, ok := strings.Cut(m.Terma, "/lib/node_modules/@miradorlabs/terma/"); ok {
+				return "npm install -g --prefix " + quoteArg(prefix, goos) + " @miradorlabs/terma@latest"
 			}
 			return "npm install -g @miradorlabs/terma@latest"
 		}
 	}
 	if goos == "windows" {
-		slashed := strings.ReplaceAll(exe, `\`, "/")
+		slashed := strings.ToLower(strings.ReplaceAll(exe, `\`, "/"))
 		install := "irm https://terma.ai/install.ps1 | iex"
 		dir, ok := strings.CutSuffix(slashed, "/terma.exe")
-		if !ok || strings.HasSuffix(strings.ToLower(dir), "/appdata/local/programs/terma") {
+		if !ok || strings.HasSuffix(dir, "/appdata/local/programs/terma") {
 			return install
 		}
-		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(dir)], goos) + "; " + install
+		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(exe)-len("/terma.exe")], goos) + "; " + install
 	}
 	dir, ok := strings.CutSuffix(exe, "/terma")
 	if !ok || strings.HasSuffix(dir, "/.local/bin") {
@@ -107,7 +106,25 @@ func (app *App) renderSunsetDoctor(out io.Writer) {
 
 // errNewerState means the machine belongs to a personal-org terma (0.4 and later), which
 // shares 0.3.x's directories.
-var errNewerState = errors.New("this machine is set up with a newer terma, which this 0.3.x binary leaves untouched; use the latest terma CLI")
+var errNewerState = errors.New("this machine is set up with a newer terma, which this 0.3.x binary leaves untouched; use the latest terma CLI, whose `terma teardown` undoes the setup")
+
+// errStoppedLeftover is errNewerState once stopLeftoverRelay has stopped a 0.3.x relay.
+var errStoppedLeftover = fmt.Errorf("stopped the 0.3.x relay that still ran here; %w", errNewerState)
+
+// stopLeftoverRelay stops the 0.3.x relay that runs beside a newer terma's state, as after a
+// 0.3.x setup over a 0.4 one, and nothing else: the files there may be either's. refused is
+// why the caller changes nothing, returned as it is when no such relay runs.
+func (app *App) stopLeftoverRelay(refused error) error {
+	dir := claim.Dir(app.stateDir)
+	if !errors.Is(refused, errNewerState) || daemon.LegacyPID(dir) == 0 {
+		return refused
+	}
+	daemon.Stop(dir)
+	if pid := daemon.LegacyPID(dir); pid != 0 {
+		return fmt.Errorf("the 0.3.x relay is still running: stop its process (pid %d), then try again; %w", pid, refused)
+	}
+	return errStoppedLeftover
+}
 
 // checkLegacyState refuses state a personal-org terma owns: one that is set up marks it, and
 // one that was torn down leaves its retired relay token, which names an account.
@@ -185,12 +202,23 @@ func (app *App) withStoppedRelay(fn func() error) error {
 	lockPath := filepath.Join(dir, daemon.LockFile)
 	unlock, err := flock.TryLock(lockPath)
 	if flock.IsBusy(err) {
+		// The caller's check may be old by now, and the holder a newer setup or its relay.
+		if err := app.checkLegacyState(); err != nil {
+			return err
+		}
 		asideErr := app.setTokenAside()
 		daemon.Stop(dir)
 		ctx, cancel := context.WithTimeout(context.Background(), relayLockWait)
 		defer cancel()
 		if unlock, err = flock.Lock(ctx, lockPath); err != nil {
-			return errors.Join(asideErr, fmt.Errorf("the 0.3.x relay is still running: stop its process, then run `terma doctor` again (%w)", err))
+			if err := app.checkLegacyState(); err != nil {
+				return err
+			}
+			holder := "another terma is using the relay's files: try again once it is done"
+			if pid := daemon.LegacyPID(dir); pid != 0 {
+				holder = fmt.Sprintf("the 0.3.x relay is still running: stop its process (pid %d), then try again", pid)
+			}
+			return errors.Join(asideErr, fmt.Errorf("%s (%w)", holder, err))
 		}
 	}
 	if err != nil {
@@ -202,10 +230,11 @@ func (app *App) withStoppedRelay(fn func() error) error {
 		return err
 	}
 	// Under the lock no relay runs, so the record of the last one names no process to signal.
+	asideErr := app.setTokenAside()
 	if err := os.Remove(filepath.Join(dir, daemon.RunFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return errors.Join(asideErr, err)
 	}
-	return errors.Join(app.setTokenAside(), fn())
+	return errors.Join(asideErr, fn())
 }
 
 // setTokenAside keeps the relay's token where teardown, and a newer terma's setup, look for
@@ -216,7 +245,7 @@ func (app *App) setTokenAside() error {
 		org, authURL = daemon.Identity(cfg)
 	}
 	if err := daemon.RetireToken(app.stateDir, org, authURL); err != nil {
-		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s and %s writable, then run `terma doctor` again (%w)", app.stateDir, claim.Dir(app.stateDir), err)
+		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s and %s writable, then try again (%w)", app.stateDir, claim.Dir(app.stateDir), err)
 	}
 	return nil
 }
@@ -252,7 +281,7 @@ func (app *App) sunsetCleanup(ctx context.Context) error {
 		return nil
 	}
 	if err := app.checkLegacyState(); err != nil {
-		return err
+		return app.stopLeftoverRelay(err)
 	}
 	return app.withStoppedRelay(func() error {
 		var errs []error

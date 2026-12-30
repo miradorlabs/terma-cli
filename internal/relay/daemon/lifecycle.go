@@ -22,13 +22,11 @@ import (
 // RetryAfter is how long hooks leave a failed start before trying again.
 const RetryAfter = time.Minute
 
-// Stop asks a running relay to stop and waits for its lock, so a changed address or token
-// takes effect; it also returns once another relay, such as the service's waiting behind
-// it, has taken over. Only the relay holding the lock is asked (relayPID): the record a
-// relay that crashed, or ran before a reboot, left behind names a pid another process may
-// have now.
+// Stop asks a running 0.3.x relay to stop and waits for its lock; it also returns once
+// another relay, such as the service's waiting behind it, has taken over. A newer terma's
+// relay is never asked (LegacyPID).
 func Stop(dir string) {
-	pid := relayPID(dir)
+	pid := LegacyPID(dir)
 	if pid == 0 {
 		return
 	}
@@ -75,6 +73,17 @@ func relayPID(dir string) int {
 		return 0
 	}
 	return pid
+}
+
+// LegacyPID is the pid of the 0.3.x (or earlier) relay holding dir's lock, 0 when there is
+// none. Every 0.3.x release records its version, and 0.4 records its own and that it routes,
+// so a record that says neither is not known to be 0.3's and counts as none.
+func LegacyPID(dir string) int {
+	info, ok := RunningRelay(dir)
+	if !ok || info.Routing || !selfupdate.Newer(info.Version, "0.4.0") || relayPID(dir) != info.PID {
+		return 0
+	}
+	return info.PID
 }
 
 // recordedPID is the pid the running relay recorded, 0 when none.

@@ -288,6 +288,12 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []str
 	if err != nil {
 		return false, nil, fmt.Errorf("%s does not parse as JSON with comments, so terma leaves it alone: %w", path, err)
 	}
+	// Another setup sharing this home has pointed them at its own relay since: its switches read
+	// the same as this one's, so all of them stay.
+	if endpoint, _ := doc.text(hostEndpoint); token != "" && strings.HasPrefix(endpoint, "http://127.0.0.1:") &&
+		strings.HasSuffix(endpoint, "/v1/traces") && !strings.Contains(endpoint, "/"+token+"/") {
+		return false, []string{hostEndpoint}, nil
+	}
 	if j == nil {
 		j = doc.unrecorded(path, token)
 	}

@@ -53,19 +53,35 @@ func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agen
 	return result, err
 }
 
-// UnconfigureRelay restores omp's .env and removes terma's extension.
-func (a Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
+// UnconfigureRelay restores omp's .env and removes terma's extension when it is this setup's.
+// The extension names no token, so the .env setup writes with it says whose it is: that goes
+// last, for a run that fails halfway to find it again.
+func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
 	dir, err := ompAgentDir()
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	result, err := relayexport.Unnative(a.Harness())
-	if err != nil {
-		return result, err
+	owned, err := relayexport.Holds(filepath.Join(dir, envFileName), token)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return agents.RelayResult{}, err
 	}
-	removed, err := removeOwn(dir, append([]string{extensionPath}, legacyPaths...))
+	var removed, notes []string
+	if owned {
+		if removed, err = removeOwn(dir, append([]string{extensionPath}, legacyPaths...)); err != nil {
+			return agents.RelayResult{Paths: removed}, err
+		}
+	} else if extension := filepath.Join(dir, extensionPath); exists(extension) {
+		notes = []string{relayexport.LeftAlone(extension)}
+	}
+	result, err := relayexport.Unnative(a.Harness(), token)
 	result.Paths = append(result.Paths, removed...)
+	result.Notes = append(result.Notes, notes...)
 	return result, err
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
 
 // RelayPointed reports whether omp's .env points its exporter at the relay at addr, with no

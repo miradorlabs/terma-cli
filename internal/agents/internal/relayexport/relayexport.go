@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -22,8 +21,15 @@ func Native(h harness.Harness, cfg agents.RelayConfig) (agents.RelayResult, erro
 }
 
 // Unnative undoes Native, restoring the agent's own exporter settings from its journal,
-// and names any it did not restore because they changed since.
-func Unnative(h harness.Harness) (agents.RelayResult, error) {
+// and names any it did not restore because they changed since. Settings that export with
+// another token than this setup's belong to whoever set them up since, and stay: two setups
+// write some of the same values, so the journal cannot tell them apart.
+func Unnative(h harness.Harness, token string) (agents.RelayResult, error) {
+	if st, err := h.Status(); err == nil && st.Connected && token != "" {
+		if owned, err := Holds(st.ConfigPath, token); err == nil && !owned {
+			return agents.RelayResult{Notes: []string{"Left " + output.TildePath(st.ConfigPath) + " as it is: it no longer sends to this setup's relay."}}, nil
+		}
+	}
 	result, err := h.Disconnect()
 	if err != nil || result.Removed+result.Restored+len(result.Skipped) == 0 {
 		return agents.RelayResult{}, err
@@ -43,7 +49,7 @@ func Unnative(h harness.Harness) (agents.RelayResult, error) {
 	return out, nil
 }
 
-// RemoveOwn deletes the file or directory terma wrote as an agent's relay exporter, which
+// RemoveOwn deletes the file terma wrote as an agent's relay exporter, which
 // holds the relay's token. One that does not is the developer's, or another setup's sharing
 // this home, and stays with a note.
 func RemoveOwn(path, token string) (agents.RelayResult, error) {
@@ -57,7 +63,7 @@ func RemoveOwn(path, token string) (agents.RelayResult, error) {
 	if !owned {
 		return agents.RelayResult{Notes: []string{LeftAlone(path)}}, nil
 	}
-	if err := os.RemoveAll(path); err != nil {
+	if err := os.Remove(path); err != nil {
 		return agents.RelayResult{}, err
 	}
 	return agents.RelayResult{Paths: []string{path}}, nil
@@ -68,33 +74,10 @@ func LeftAlone(path string) string {
 	return "Left " + output.TildePath(path) + " in place: it does not hold this setup's relay token. Delete it if terma wrote it."
 }
 
-// Holds reports whether the file at path, or one in the directory there, holds token.
+// Holds reports whether the file at path holds token.
 func Holds(path, token string) (bool, error) {
-	if _, err := os.Lstat(path); err != nil {
-		return false, err
-	}
-	if token == "" {
-		return false, nil
-	}
-	found := false
-	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		if bytes.Contains(data, []byte(token)) {
-			found = true
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return found, err
+	data, err := os.ReadFile(path)
+	return err == nil && token != "" && bytes.Contains(data, []byte(token)), err
 }
 
 // NativePointed reports whether h's exporter sends to the relay at addr.

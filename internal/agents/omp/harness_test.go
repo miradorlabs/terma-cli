@@ -504,6 +504,31 @@ func TestConfigureRelayReplacesLegacyFiles(t *testing.T) {
 	}
 }
 
+// Another setup sharing omp's directory wrote its extension and .env over this one's.
+func TestUnconfigureRelayLeavesAnotherSetupsExtension(t *testing.T) {
+	a, env := ompIn(t)
+	if _, err := a.ConfigureRelay(context.Background(), relayConfig()); err != nil {
+		t.Fatal(err)
+	}
+	other := relayConfig()
+	other.Token = "another-setups-token"
+	if _, err := (Agent{ConfigDir: t.TempDir()}).ConfigureRelay(context.Background(), other); err != nil {
+		t.Fatal(err)
+	}
+	ext := filepath.Join(filepath.Dir(env), "extensions", "terma-omp.ts")
+	wantExt, wantEnv := read(t, ext), read(t, env)
+	res, err := a.UnconfigureRelay(context.Background(), relayToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read(t, ext) != wantExt || read(t, env) != wantEnv {
+		t.Error("teardown changed the other setup's files")
+	}
+	if !slices.ContainsFunc(res.Notes, func(n string) bool { return strings.Contains(n, "terma-omp.ts") }) {
+		t.Errorf("notes %q do not name the extension left", res.Notes)
+	}
+}
+
 // A setup that cannot write the extension leaves omp's exporter where it was: pointed at
 // the relay with nothing to claim its sessions, its spans would be held and dropped.
 func TestConfigureRelayWithoutTheExtensionLeavesTheEnv(t *testing.T) {

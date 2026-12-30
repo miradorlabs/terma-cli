@@ -136,7 +136,7 @@ func (app *App) hookStateDirs() []string {
 // relay's token aside for a setup under the same sign-in (daemon.RetireToken).
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
 	if err := app.checkLegacyConfig(); err != nil {
-		return err
+		return app.stopLeftoverRelay(err)
 	}
 	return app.withStoppedRelay(func() error {
 		if claim.Enabled(app.stateDir) {

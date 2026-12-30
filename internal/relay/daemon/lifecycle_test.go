@@ -27,7 +27,7 @@ func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 	exited := make(chan struct{})
 	go func() { _ = child.Wait(); close(exited) }()
 	pid := child.Process.Pid
-	if err := os.WriteFile(filepath.Join(dir, RunFile), fmt.Appendf(nil, `{"pid":%d}`, pid), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, RunFile), fmt.Appendf(nil, `{"pid":%d,"version":"0.3.3"}`, pid), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,6 +66,37 @@ func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 	}
 	unlock()
 	<-stopped
+}
+
+// The two lines share a directory, so only a record that says 0.3.x names a relay to stop.
+func TestLegacyPIDIsNeverANewerRelays(t *testing.T) {
+	t.Parallel()
+	_, dir, _ := setUpRelay(t)
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	pid := os.Getpid()
+	for record, want := range map[string]int{
+		`{"pid":%d,"version":"0.3.0"}`:                 pid,
+		`{"pid":%d,"version":"0.3.3","launch":"hook"}`: pid,
+		`{"pid":%d,"version":"0.4.0","routing":true}`:  0,
+		`{"pid":%d,"version":"0.4.0"}`:                 0,
+		`{"pid":%d,"version":"0.10.1"}`:                0,
+		`{"pid":%d,"version":"0.3.3","routing":true}`:  0,
+		`{"pid":%d,"version":"dev","routing":true}`:    0,
+		`{"pid":%d,"version":"dev"}`:                   0,
+		`{"pid":%d}`:                                   0,
+		`not json %d`:                                  0,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, RunFile), fmt.Appendf(nil, record, pid), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := LegacyPID(dir); got != want {
+			t.Errorf("LegacyPID with %s = %d, want %d", record, got, want)
+		}
+	}
 }
 
 // relayPID ties the record to the lock's holder: a lock seen held for an instant, or taken

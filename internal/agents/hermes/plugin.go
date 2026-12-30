@@ -24,6 +24,9 @@ var hermesPluginTemplate string
 //go:embed plugin/plugin.yaml
 var hermesPluginManifest string
 
+// pluginFile is the plugin's code, which holds the relay's token.
+const pluginFile = "__init__.py"
+
 const hermesConfigMarker = "CONFIG_JSON = None  # terma:config"
 
 type pluginConfig struct {
@@ -88,7 +91,7 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	if err := config.WriteFileAtomic(filepath.Join(dir, "plugin.yaml"), []byte(hermesPluginManifest), 0o600); err != nil {
 		return "", err
 	}
-	return dir, config.WriteFileAtomic(filepath.Join(dir, "__init__.py"), []byte(text), 0o600)
+	return dir, config.WriteFileAtomic(filepath.Join(dir, pluginFile), []byte(text), 0o600)
 }
 
 // enablePlugin runs `hermes plugins enable`, the supported writer of plugins.enabled;

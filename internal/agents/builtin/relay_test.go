@@ -134,6 +134,62 @@ func vscodeSettings(t *testing.T, home string) string {
 	return filepath.ToSlash(rel)
 }
 
+// Two setups with their own directories can share a home, where the later one's exporters
+// replace the earlier one's: undoing the earlier one leaves every file as the later wrote it.
+func TestUnconfigureRelayLeavesALaterSetupsExporters(t *testing.T) {
+	for _, a := range reg.With[agents.RelayExporter]() {
+		t.Run(a.Name(), func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("SHELL", "/bin/sh")
+			t.Setenv("PATH", "")
+			for key, dir := range map[string]string{
+				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
+				"PI_CODING_AGENT_DIR": "pi", "HERMES_HOME": "hermes",
+				"GEMINI_CLI_HOME": "gemini", "DSH_HOME": "dsh", "COPILOT_HOME": "copilot",
+			} {
+				t.Setenv(key, filepath.Join(home, dir))
+			}
+			vscodeSettings(t, home)
+			var first agents.RelayExporter
+			for _, setup := range []string{"first", "later"} {
+				e, _ := Agents(filepath.Join(t.TempDir(), setup)).Find[agents.RelayExporter](a.Name())
+				if first == nil {
+					first = e
+				}
+				if _, err := e.ConfigureRelay(t.Context(), agents.RelayConfig{Endpoint: "http://127.0.0.1:43180",
+					Token: setup + "-token-0123456789abcdef", HookCommand: []string{"terma", "hook"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			files := func() map[string]string {
+				found := map[string]string{}
+				_ = filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
+					if err == nil && !d.IsDir() {
+						data, _ := os.ReadFile(path)
+						found[strings.TrimPrefix(path, home)] = string(data)
+					}
+					return err
+				})
+				return found
+			}
+			before := files()
+			if _, err := first.UnconfigureRelay(t.Context(), "first-token-0123456789abcdef"); err != nil {
+				t.Fatal(err)
+			}
+			for path, content := range files() {
+				if before[path] != content {
+					t.Errorf("%s changed:\n%s\nwas:\n%s", path, content, before[path])
+				}
+				delete(before, path)
+			}
+			for path := range before {
+				t.Errorf("%s was removed", path)
+			}
+		})
+	}
+}
+
 // Unconfiguring leaves none of the relay's token in an agent's files, and again has nothing to undo.
 func TestUnconfigureRelayUndoesConfigure(t *testing.T) {
 	for _, a := range reg.With[agents.RelayExporter]() {

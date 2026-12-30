@@ -15,7 +15,12 @@ import (
 // release: it stops that relay for good (sunsetCleanup).
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
-	if err := app.sunsetCleanup(ctx); err != nil {
+	err := app.sunsetCleanup(ctx)
+	if errors.Is(err, errStoppedLeftover) {
+		fmt.Fprintf(out, "terma: %v\n", err) // what a refresh is for is done
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "Stopped terma 0.3.x telemetry (%s).\n", app.sunsetFix())

@@ -31,7 +31,7 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	if !owned {
 		return agents.RelayResult{Notes: []string{relayexport.LeftAlone(path)}}, nil
 	}
-	return relayexport.Unnative(exporter{dir: a.ConfigDir})
+	return relayexport.Unnative(exporter{dir: a.ConfigDir}, token)
 }
 
 // RelayPointed reports whether OpenCode's exporter sends to the relay at addr.

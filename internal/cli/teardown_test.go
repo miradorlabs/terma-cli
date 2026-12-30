@@ -235,6 +235,12 @@ func TestTeardownLeavesFilesItCannotProveAreIts(t *testing.T) {
 		filepath.Join(home, ".hermes", "plugins", "terma", "__init__.py"),
 		opencode,
 	}
+	// A copy of this setup's token beside the plugin proves nothing about the plugin.
+	stale := filepath.Join(home, ".hermes", "plugins", "terma", "__init__.py.bak")
+	if err := os.WriteFile(stale, []byte("another-setups-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, stale)
 	for _, token := range []string{"another-setups-token\n", ""} {
 		if err := os.MkdirAll(claim.Dir(stateDir), 0o700); err != nil {
 			t.Fatal(err)
