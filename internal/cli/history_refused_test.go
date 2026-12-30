@@ -4,6 +4,8 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"os/exec"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -159,7 +161,7 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
 	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
-	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "30d", "--active-window", "2h", "--max-rate", "2 MB/s"); err != nil {
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "30d", "--active-window", "2h"); err != nil {
 		t.Fatal(err)
 	}
 	supervisedPass(t, fx)
@@ -173,14 +175,14 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues {
 		t.Fatalf("status = %+v, want a stopped upload", st)
 	}
-	again := "terma history upload --background --profile default --since " + currentJob(t, fx).DesiredSince + ` --active-window 2h --max-rate "2 MB/s"`
+	again := "terma history upload --background --profile default --since " + currentJob(t, fx).DesiredSince + ` --active-window 2h`
 	for _, command := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
 		if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "stopped after a week") || !strings.Contains(out, again) {
 			t.Errorf("%v does not show the stopped upload and `%s`:\n%s", command, again, out)
 		}
 	}
 	projectAnswers(fx, nil)
-	if _, _, err := (termaRun{}).exec(t, strings.Fields(strings.ReplaceAll(again, `"2 MB/s"`, "2MB/s"))[1:]...); err != nil {
+	if _, _, err := (termaRun{}).exec(t, strings.Fields(again)[1:]...); err != nil {
 		t.Fatal(err)
 	}
 	if h := testApp.refusedHistory(); h != nil {
@@ -237,6 +239,63 @@ func TestAProjectThatWasNotAskedKeepsItsRefusal(t *testing.T) {
 	}
 	if got := currentJob(t, fx).Refused; len(got) != 1 || !maps.Equal(got, since) {
 		t.Errorf("refusals = %+v, want %+v", got, since)
+	}
+}
+
+func TestARefusalEndsWhenTheServerAlreadyHoldsTheSession(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	modified(t, fx.cxPath, time.Now())
+	queueHistory(t)
+	supervisedPass(t, fx)
+	projectAnswers(fx, nil)
+	fx.mu.Lock()
+	fx.held = map[string][]map[string]any{"project-a": {{"source_system": "claude", "session_id": "11111111-1111-1111-1111-111111111111"}}}
+	fx.mu.Unlock()
+	supervisedPass(t, fx)
+	if got := currentJob(t, fx).Refused; len(got) != 0 {
+		t.Errorf("refusals = %+v after the project said it has the session, want none", got)
+	}
+}
+
+func TestASignInThatCannotBeRenewedIsNotAProjectsRefusal(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	queueHistory(t)
+	cred := storedSession(&fakeAuth{srv: fx.srv})
+	cred.ExpiresAt = time.Now().Add(-time.Hour)
+	if err := saveSignIn(fx.cfgDir, cred); err != nil {
+		t.Fatal(err)
+	}
+	asked := false
+	serve := fx.srv.Config.Handler
+	fx.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/auth/user/token" {
+			serve.ServeHTTP(w, r)
+			return
+		}
+		asked = true
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"code":"DENIED","message":"not now"}}`))
+	})
+	supervisedPass(t, fx)
+	if got := currentJob(t, fx).Refused; !asked || len(got) != 0 {
+		t.Errorf("renewal asked = %v, refusals = %+v; want no project blamed", asked, got)
+	}
+}
+
+func TestTheRestartCommandSurvivesAShell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	job := backfillmeta.Job{Profile: "R&D it's", DesiredSince: "2026-12-01T00:00:00Z", Harnesses: []string{"claude", "codex"}, MaxRate: "2 MB/s", ExpectUser: "a@b.c"}
+	args := strings.TrimPrefix(historyUploadCommand(job), "terma ")
+	out, err := exec.Command("sh", "-c", `printf '%s\n' `+args).Output()
+	want := []string{"history", "upload", "--background", "--profile", job.Profile, "--since", job.DesiredSince, "--harness", "claude,codex", "--max-rate", job.MaxRate, "--expect-user", job.ExpectUser}
+	if got := strings.Split(strings.TrimSpace(string(out)), "\n"); err != nil || !slices.Equal(got, want) {
+		t.Errorf("a shell reads %q (%v), want %q", got, err, want)
 	}
 }
 

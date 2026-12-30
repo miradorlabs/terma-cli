@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 	"time"
 )
@@ -245,9 +244,7 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	}
 	l.b.rejected = 0
 	l.b.struck = false
-	if id := l.b.project.EnrollmentID; !slices.Contains(l.sum.Accepted, id) {
-		l.sum.Accepted = append(l.sum.Accepted, id)
-	}
+	l.sum.accept(l.b.project.EnrollmentID)
 	l.sum.SentSessions++
 	l.sum.SentRecords += records
 	l.sum.SentBytes += bytes

@@ -106,7 +106,7 @@ func filterHeldCandidates(
 			return nil, 0, HeldSet{}, true, true, nil
 		}
 		reason := fmt.Sprintf("holdings check failed: %v", err)
-		if isAPI && refusedStatus(apiErr.StatusCode) && !retryableHoldingsError(err) {
+		if isAPI && !apiErr.FromAuthHost && refusedStatus(apiErr.StatusCode) && !retryableHoldingsError(err) {
 			stopRouteRefused(b, failSkip, SkipHoldingsFailed, reason, BlockPhasePlan, opts.Now(), report, sum)
 		} else {
 			stopRouteRetryable(b, failSkip, SkipHoldingsFailed, reason, BlockPhasePlan, retryableHoldingsError(err), report, sum)
@@ -122,6 +122,9 @@ func filterHeldCandidates(
 			continue
 		}
 		upload = append(upload, sp)
+	}
+	if len(upload)+resumed == 0 {
+		sum.accept(b.project.EnrollmentID)
 	}
 	return upload, held, heldSet, false, false, nil
 }

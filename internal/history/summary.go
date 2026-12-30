@@ -220,3 +220,9 @@ func SortedSkipKeys(m map[string]int) []string {
 	slices.Sort(keys)
 	return keys
 }
+
+func (s *Summary) accept(enrollment string) {
+	if !slices.Contains(s.Accepted, enrollment) {
+		s.Accepted = append(s.Accepted, enrollment)
+	}
+}

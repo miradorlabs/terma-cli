@@ -3,9 +3,11 @@ package cli
 import (
 	"cmp"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history"
@@ -110,8 +112,14 @@ func historyUploadCommand(job backfillmeta.Job) string {
 }
 
 func shellWord(value string) string {
-	if strings.ContainsAny(value, " \t") {
+	safe := func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("._-/:,@+", r)
+	}
+	switch {
+	case value != "" && !strings.ContainsFunc(value, func(r rune) bool { return !safe(r) }):
+		return value
+	case runtime.GOOS == "windows":
 		return `"` + value + `"`
 	}
-	return value
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
