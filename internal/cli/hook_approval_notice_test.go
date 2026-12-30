@@ -212,10 +212,18 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		"JSON output":           {changed: true, command: "projects --json"},
-		"doctor says it itself": {changed: true, command: "doctor"},
-		"setup says it itself":  {changed: true, command: "setup"},
-		"an agent's hook":       {changed: true, command: "hook"},
+		"JSON output": {changed: true, command: "projects --json"},
+		"doctor, whose report came before the refresh": {changed: true, command: "doctor", want: 1},
+		"another command in the changed hook's place": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
+			data, _ := os.ReadFile(hooksPath)
+			other := regexp.MustCompile(`codex-user-prompt-submit`).ReplaceAll(data, []byte("codex-user-prompt-submit; other"))
+			if bytes.Equal(data, other) {
+				t.Fatal("no hook was replaced")
+			}
+			replaceFile(t, hooksPath, string(other))
+		}},
+		"setup says it itself": {changed: true, command: "setup"},
+		"an agent's hook":      {changed: true, command: "hook"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			hooksPath, configPath := codexHooksApprovedByHand(t, tc.changed)

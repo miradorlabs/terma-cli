@@ -155,7 +155,7 @@ func (app *App) tellSignInAfterUpdate(cmd *cobra.Command, interactive bool) {
 }
 
 func (app *App) tellHookApprovals(cmd *cobra.Command, interactive bool) {
-	if app.humanFacing(cmd, interactive) && !slices.Contains([]string{"setup", "teardown", "doctor"}, cmd.Name()) {
+	if app.humanFacing(cmd, interactive) && !slices.Contains([]string{"setup", "teardown"}, cmd.Name()) {
 		app.printHookApprovals(cmd.ErrOrStderr())
 	}
 }

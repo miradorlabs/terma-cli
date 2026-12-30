@@ -83,7 +83,13 @@ func approvalPath(hooksPath string) (string, error) {
 		return hooksPath, nil
 	}
 	home, file := filepath.Split(hooksPath)
-	if !filepath.IsAbs(home) {
+	if onWindows {
+		abs, err := filepath.Abs(home)
+		if err != nil {
+			return "", err
+		}
+		home = abs
+	} else if !filepath.IsAbs(home) {
 		wd, err := os.Getwd()
 		if err != nil {
 			return "", err

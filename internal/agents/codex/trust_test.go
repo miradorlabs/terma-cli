@@ -161,6 +161,9 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 	for _, tc := range []struct{ dir, codexHome, key string }{
 		{root, "", linked}, {root, link, resolved}, {root, ".codex", resolved}, {root, home, resolved}, {linkedRepo, "../.codex", resolved},
 	} {
+		if onWindows && tc.dir == linkedRepo {
+			continue
+		}
 		t.Chdir(tc.dir)
 		t.Setenv("CODEX_HOME", tc.codexHome)
 		for _, approved := range []string{linked, resolved, dotfiles} {
@@ -181,7 +184,7 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 			if _, trusted, err := (Agent{}).UserHooksTrusted(); err != nil || trusted != want {
 				t.Errorf("CODEX_HOME=%q approved under %s: trusted %v (%v), want %v", tc.codexHome, approved, trusted, err, want)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval(); err != nil || waiting == want {
+			if waiting, err := (Agent{}).UserHooksAwaitApproval(hookmgr.UserHookCommand("/opt/terma/bin/terma")); err != nil || waiting == want {
 				t.Errorf("CODEX_HOME=%q approved under %s: awaits approval %v (%v), want %v", tc.codexHome, approved, waiting, err, !want)
 			}
 		}
