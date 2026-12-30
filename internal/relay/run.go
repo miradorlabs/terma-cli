@@ -13,9 +13,9 @@ func (r *Relay) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	if r.projects() && r.outbox.dir != "" {
-		r.lossMu.Lock()
+		r.lossFileMu.Lock()
 		_, _ = PurgeOldOutbox(r.outbox.dir, time.Now())
-		r.lossMu.Unlock()
+		r.lossFileMu.Unlock()
 	}
 	r.janitor(time.Now())
 	r.recoverOutbox()

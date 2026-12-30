@@ -121,24 +121,59 @@ func TestLossesAddToWhatTheFileAlreadyHolds(t *testing.T) {
 	}
 }
 
-func TestALossesFileThatCannotBeReadIsNotReplaced(t *testing.T) {
+func TestLossesNoteWithoutWaitingForTheFile(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	path := filepath.Join(dir, lossesFile)
-	if err := os.Mkdir(path, 0o700); err != nil {
-		t.Fatal(err)
+	r := newRelay(Options{Dir: t.TempDir(), Token: token})
+	r.lossFileMu.Lock()
+	noted := make(chan struct{})
+	go func() { r.noteLosses(map[string]int{lostUnwritten: 1}, time.Now()); close(noted) }()
+	select {
+	case <-noted:
+	case <-time.After(5 * time.Second):
+		t.Error("noting a loss waits for a flush, and the agent with it")
 	}
-	r := newRelay(Options{Dir: dir, Token: token})
-	r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
-	if info, err := os.Stat(path); err != nil || !info.IsDir() {
-		t.Fatalf("the unreadable losses were replaced (%v)", err)
-	}
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	r.flushLosses()
-	if got, err := ReadOutboxLosses(dir); err != nil || got.Counts[lostUnwritten] != 2 {
-		t.Fatalf("losses %+v (%v), want the 2 records once the file can be read", got, err)
+	r.lossFileMu.Unlock()
+	<-noted
+}
+
+func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
+	t.Parallel()
+	saved := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		lost []time.Duration
+		want int
+	}{
+		"the first is within the window of the saved ones": {[]time.Duration{lossWindow - time.Minute, lossWindow + time.Minute}, 5},
+		"the first is past the window":                     {[]time.Duration{lossWindow + time.Minute, lossWindow + 2*time.Minute}, 2},
+		"a quiet window between them":                      {[]time.Duration{time.Minute, lossWindow + 2*time.Minute}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := filepath.Join(t.TempDir(), "outbox")
+			if err := writeLosses(dir, lossesAt(map[string]int{lostUnwritten: 3}, saved)); err != nil {
+				t.Fatal(err)
+			}
+			r := newRelay(Options{Dir: dir, Token: token})
+			if err := os.Rename(dir, dir+".away"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dir, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for _, after := range tc.lost {
+				r.recordLosses(map[string]int{lostUnwritten: 1}, saved.Add(after))
+			}
+			if err := os.Remove(dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(dir+".away", dir); err != nil {
+				t.Fatal(err)
+			}
+			r.flushLosses()
+			if got, err := ReadOutboxLosses(dir); err != nil || got.Counts[lostUnwritten] != tc.want {
+				t.Fatalf("losses %+v (%v), want %d", got, err, tc.want)
+			}
+		})
 	}
 }
 

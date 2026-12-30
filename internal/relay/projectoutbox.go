@@ -145,7 +145,7 @@ func PurgeOldOutbox(dir string, now time.Time) (int, error) {
 		pruneEmptyUp(d, levels)
 	}
 	if dropped > 0 {
-		_ = recordLossesDir(dir, map[string]int{lostNoDestination: dropped}, now)
+		_ = writeLosses(dir, lossesAt(map[string]int{lostNoDestination: dropped}, now))
 	}
 	return dropped, err
 }
