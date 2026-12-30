@@ -100,7 +100,21 @@ func approvalPath(hooksPath string) (string, error) {
 		home = filepath.Join(wd, home)
 	}
 	home, err := filepath.EvalSymlinks(home)
-	return filepath.Join(home, file), err
+	return filepath.Join(asOnDisk(home), file), err
+}
+
+func asOnDisk(path string) string {
+	parent, name := filepath.Dir(path), filepath.Base(path)
+	if parent == path {
+		return path
+	}
+	entries, _ := os.ReadDir(parent)
+	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name }) {
+		if i := slices.IndexFunc(entries, func(e os.DirEntry) bool { return strings.EqualFold(e.Name(), name) }); i >= 0 {
+			name = entries[i].Name()
+		}
+	}
+	return filepath.Join(asOnDisk(parent), name)
 }
 
 const codexTrustState = "codex-hook-trust.json"

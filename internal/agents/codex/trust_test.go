@@ -160,9 +160,14 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 		t.Fatal(err)
 	}
 	linked, resolved := filepath.Join(link, "hooks.json"), filepath.Join(home, "hooks.json")
-	for _, tc := range []struct{ dir, codexHome, key string }{
+	homes := []struct{ dir, codexHome, key string }{
 		{root, "", linked}, {root, link, resolved}, {root, ".codex", resolved}, {root, home, resolved}, {linkedRepo, "../.codex", resolved},
-	} {
+	}
+	otherCase := filepath.Join(root, "REAL")
+	if _, err := os.Stat(otherCase); err == nil {
+		homes = append(homes, struct{ dir, codexHome, key string }{root, otherCase, resolved})
+	}
+	for _, tc := range homes {
 		if runtime.GOOS == "windows" && tc.dir == linkedRepo {
 			continue
 		}
