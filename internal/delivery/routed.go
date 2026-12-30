@@ -115,6 +115,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.accepted, out.err); recErr != nil {
 				errs = append(errs, recErr)
 			}
+			p.extra[job.dest] = out.extra
 			if out.refusal != nil && out.err == nil {
 				p.failed[job.dest] = true
 				p.res.Failures = append(p.res.Failures, Failure{ProjectID: out.project.ProjectID, Endpoint: out.endpoint, Err: out.refusal})
@@ -189,13 +190,11 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		var sender *otlpSender
 		var wireEvents []spool.Event
 		if len(sendEvents) > 0 {
-			endpoint := p.r.Endpoint(job.cfg, project.ProjectID)
-			moved := out.endpoint != "" && endpoint != out.endpoint
-			if moved || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
+			if p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
-				out.project, out.endpoint = project, endpoint
+				out.project, out.endpoint = project, cmp.Or(out.endpoint, p.r.Endpoint(job.cfg, project.ProjectID))
 				sender = &otlpSender{
 					Endpoint:    out.endpoint,
 					APIKey:      job.key,
@@ -233,7 +232,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		failedBefore := !p.s.RetryAt(job.dest).IsZero()
 		out.shipped = ship(func(part []spool.Event) ([]spool.Event, error) {
 			return send(reqCtx, job, part, out)
-		}, job.pc.raw, failedBefore, p.r.currentTime())
+		}, job.pc.raw, failedBefore, p.extra[job.dest], p.r.currentTime())
 	}
 
 	if len(jobs) == 1 || limit == 1 {

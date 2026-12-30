@@ -8,7 +8,7 @@ const (
 )
 
 type refusedEntry struct {
-	signal      Signal
+	entry
 	tried, next time.Time
 	alone       bool
 }
@@ -33,15 +33,10 @@ func (s *sender) waitsLocked(e entry, now time.Time) bool {
 func (s *sender) deferred() (waiting []entry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.refused) == 0 {
-		return nil
-	}
 	now := time.Now()
-	for _, q := range s.queue {
-		for _, e := range q {
-			if s.waitsLocked(e, now) {
-				waiting = append(waiting, e)
-			}
+	for _, p := range s.refused {
+		if now.Before(p.next) {
+			waiting = append(waiting, p.entry)
 		}
 	}
 	return waiting
@@ -77,12 +72,15 @@ func (s *sender) stepAside(e entry) (alone bool) {
 		if s.refused == nil {
 			s.refused = map[string]*refusedEntry{}
 		}
-		p = &refusedEntry{signal: e.signal}
+		p = &refusedEntry{entry: e}
 		s.refused[e.name] = p
 	} else {
 		p.alone = s.accepted[e.signal].After(p.tried)
 	}
-	p.tried, p.next = now, now.Add(refusedRetry)
+	p.tried, p.next = now, now.Add(maxBackoff)
+	if p.alone {
+		p.next = now.Add(refusedRetry)
+	}
 	return p.alone
 }
 

@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -24,16 +26,18 @@ func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestRecordsMadeUnderAnExpiredPolicyWaitOnDiskForTheirAccount(t *testing.T) {
 	for name, tc := range map[string]struct {
-		signedIn string
-		then     func(*routing.Project, time.Time)
-		want     int
-		left     int
+		diskFails bool
+		signedIn  string
+		then      func(*routing.Project, time.Time)
+		want      int
+		left      int
 	}{
-		"the policy is read again":            {"alice", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt = now }, 1, 0},
-		"the policy stays expired":            {"alice", func(*routing.Project, time.Time) {}, 0, 1},
-		"another account signs in":            {"bob", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt = now }, 0, 1},
-		"the project turns the account away":  {"alice", func(p *routing.Project, now time.Time) { p.Refusals, p.RefusedAt = 2, now }, 0, 0},
-		"the policy now withholds everything": {"alice", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt, p.Policy.CollectsNothing = now, true }, 0, 0},
+		"the disk fails at first":             {true, "alice", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt = now }, 1, 0},
+		"the policy is read again":            {false, "alice", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt = now }, 1, 0},
+		"the policy stays expired":            {false, "alice", func(*routing.Project, time.Time) {}, 0, 1},
+		"another account signs in":            {false, "bob", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt = now }, 0, 1},
+		"the project turns the account away":  {false, "alice", func(p *routing.Project, now time.Time) { p.Refusals, p.RefusedAt = 2, now }, 0, 0},
+		"the policy now withholds everything": {false, "alice", func(p *routing.Project, now time.Time) { p.Policy.FetchedAt, p.Policy.CollectsNothing = now, true }, 0, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
@@ -64,6 +68,12 @@ func TestRecordsMadeUnderAnExpiredPolicyWaitOnDiskForTheirAccount(t *testing.T) 
 					return r, func() { cancel(); <-done }
 				}
 
+				blocker := filepath.Join(outboxDir, ".projects")
+				if tc.diskFails {
+					if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
 				r, stop := start("alice")
 				req := httptest.NewRequest(http.MethodPost, "/v1/logs", bytes.NewReader(sessionLogBytes(t, "s1", "SECRET-PROMPT", time.Now())))
 				req.Header.Set("Authorization", "Bearer relay-tok")
@@ -74,6 +84,12 @@ func TestRecordsMadeUnderAnExpiredPolicyWaitOnDiskForTheirAccount(t *testing.T) 
 					t.Fatalf("ingest = %d", rec.Code)
 				}
 				time.Sleep(2 * time.Second)
+				if tc.diskFails {
+					if err := os.Remove(blocker); err != nil {
+						t.Fatal(err)
+					}
+					time.Sleep(2 * time.Second)
+				}
 				if queued := queuedProjectFiles(t, outboxDir); len(queued) != 1 {
 					t.Errorf("%d queued while the relay runs, want the record on disk before it stops", len(queued))
 				}

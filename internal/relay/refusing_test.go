@@ -257,6 +257,29 @@ func TestARefusedRecordIsDiscardedWithoutWaitingForItsNextTry(t *testing.T) {
 	}
 }
 
+func TestARefusalNothingElseConfirmsIsTriedAgainSoon(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		refusals := 0
+		cloud.answer = func(body string) (int, error) {
+			if !strings.Contains(body, "rec-") {
+				return http.StatusTooManyRequests, nil
+			}
+			if refusals++; refusals <= stuckAttempts {
+				return http.StatusServiceUnavailable, nil
+			}
+			return http.StatusOK, nil
+		}
+		queue(records(0, 1)...)
+		work, stop := start()
+		defer stop()
+		work("metric")
+		time.Sleep(10 * time.Minute)
+		if missing := cloud.missing(records(0, 1)); len(missing) > 0 {
+			t.Error("the log still waits ten minutes after the server would take it, behind a rate-limited metric")
+		}
+	})
+}
+
 func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), dir string) {
 		cloud.answer = func(body string) (int, error) {

@@ -16,9 +16,9 @@ const (
 )
 
 type shipped struct {
-	accepted, requests int
-	undone             []spool.Event
-	refusal, err       error
+	accepted, extra int
+	undone          []spool.Event
+	refusal, err    error
 }
 
 type sendFunc func([]spool.Event) (allowed []spool.Event, err error)
@@ -28,7 +28,7 @@ func refusedContent(err error) bool {
 	return ok && !ingest.KeyRefused() && !ingest.Retired() && !ingest.RetryLater
 }
 
-func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) shipped {
+func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
 	var fresh, refusedBefore []spool.Event
 	for _, e := range all {
 		if e.RefusedAt.IsZero() {
@@ -37,11 +37,12 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) sh
 			refusedBefore = append(refusedBefore, e)
 		}
 	}
-	var out shipped
+	out := shipped{extra: spent}
 	if len(fresh) > 0 {
-		allowed, err := out.try(send, fresh)
+		allowed, err := send(fresh)
 		switch {
 		case err == nil:
+			out.accepted = len(allowed)
 		case failedBefore && len(allowed) > 1 && refusedContent(err):
 			out.search(send, allowed, now)
 		default:
@@ -50,7 +51,7 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) sh
 	}
 	var again []spool.Event
 	for i, e := range refusedBefore {
-		if out.err != nil || i >= barrenLimit || out.requests > searchLimit {
+		if out.err != nil || len(again) >= barrenLimit || out.extra >= searchLimit {
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
@@ -72,7 +73,7 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) sh
 }
 
 func (o *shipped) try(send sendFunc, events []spool.Event) ([]spool.Event, error) {
-	o.requests++
+	o.extra++
 	allowed, err := send(events)
 	if err == nil {
 		o.accepted += len(allowed)
@@ -85,7 +86,7 @@ func (o *shipped) search(send sendFunc, all []spool.Event, now time.Time) {
 	pending := [][]spool.Event{all[:half], all[half:]}
 	var refused []spool.Event
 	failures := 0
-	for len(pending) > 0 && o.requests <= searchLimit {
+	for len(pending) > 0 && o.extra < searchLimit {
 		part := pending[0]
 		pending = pending[1:]
 		if o.accepted == 0 && failures >= barrenHalving && len(part) > 1 {
@@ -118,7 +119,10 @@ func (o *shipped) search(send sendFunc, all []spool.Event, now time.Time) {
 			refused[i].RefusedAt = now
 		}
 		if refusedContent(o.err) {
-			o.refusal, o.err = o.err, nil
+			if len(o.undone)+len(refused) > 0 {
+				o.refusal = o.err
+			}
+			o.err = nil
 		}
 	}
 	o.undone = append(o.undone, refused...)

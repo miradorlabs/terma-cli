@@ -330,6 +330,7 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], res.Verdict == SendNow)
 					ready[tk] = tr
 				}
+				saved := tr.ok
 				if tr.ok {
 					switch r.bindable(h.p) {
 					case laneStale:
@@ -337,8 +338,15 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					case laneUncertain:
 						retain(h)
 					default:
-						out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
+						v := verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}
+						if res.Verdict == SendNow {
+							out = append(out, verdictPart{v, h.p})
+						} else {
+							saved = r.saveEarly(v, h.p)
+						}
 					}
+				}
+				if saved {
 					continue
 				}
 				if res.Verdict == SendNow {
@@ -382,6 +390,10 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			r.deliver(rel.v, rel.p)
 		}
 	}
+}
+
+func (r *Relay) saveEarly(v verdict, p *part) bool {
+	return !r.dress(v.pol, p, v.q.Project, v.c, v.how) || r.saveProject(*v.q, v.c.Tool, p) == nil
 }
 
 type verdictPart struct {

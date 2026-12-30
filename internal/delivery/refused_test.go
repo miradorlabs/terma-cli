@@ -247,7 +247,6 @@ func TestAFewRefusedEventsAheadDoNotHoldTheRest(t *testing.T) {
 
 func TestEverySplitRequestChecksWhereItMayGo(t *testing.T) {
 	for name, change := range map[string]func(*spoolRun, *fakeSignIn){
-		"the server moves":         func(run *spoolRun, _ *fakeSignIn) { run.cfg.OTLPURL = "http://127.0.0.1:1" },
 		"another account signs in": func(_ *spoolRun, s *fakeSignIn) { s.switchTo(bobLane) },
 		"the project is left": func(run *spoolRun, _ *fakeSignIn) {
 			run.m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error { s.Projects = nil; return nil })
@@ -452,5 +451,32 @@ func TestARefusedEventIsReportedAsAFailure(t *testing.T) {
 	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, true, 0)
 	if res.Err == nil || len(res.Failures) != 1 || !res.Failures[0].RetryAt.IsZero() || !run.m.spool.RetryAt(retryDest(run.enr)).IsZero() {
 		t.Errorf("err %v, failures %+v; want the refusal reported and the project not held back", res.Err, res.Failures)
+	}
+}
+
+func TestAcceptedRetriesShareTheLimitOfTheFlush(t *testing.T) {
+	names := eventNames(204)
+	run := newSpoolRun(t, func(string) int { return http.StatusOK })
+	run.markRefused(t, names...)
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if n := run.ingest.posts; n != searchLimit || run.m.pending() != len(names)-searchLimit {
+		t.Errorf("%d requests and %d pending, want %d and the rest", n, run.m.pending(), searchLimit)
+	}
+}
+
+func TestABatchThatWasOnlyTooLargeIsNoFailure(t *testing.T) {
+	names := eventNames(201)
+	run := newSpoolRun(t, nil)
+	run.queue(names...)
+	run.failOnce(t)
+	run.answer(func(body string) int {
+		if strings.Count(body, `"stringValue":"ev-`) > 50 {
+			return http.StatusRequestEntityTooLarge
+		}
+		return http.StatusOK
+	})
+	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if res.Err != nil || res.Sent != len(names) || run.m.pending() != 0 {
+		t.Errorf("err %v, %d sent, %d pending; want all %d sent", res.Err, res.Sent, run.m.pending(), len(names))
 	}
 }
