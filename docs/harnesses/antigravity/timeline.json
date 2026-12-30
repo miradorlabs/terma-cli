@@ -3,6 +3,60 @@
   "harness": "antigravity",
   "steps": [
     {
+      "version": "1.6.6",
+      "previous": "1.6.5",
+      "changes": [
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+16 −20 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.agy update.options",
+          "category": "cli",
+          "op": "added",
+          "title": "cli.commands.agy update.options added",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.agy update.usage.Usage: agy update [flags]",
+          "category": "cli",
+          "op": "added",
+          "title": "Usage of `agy update` added",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.agy update.usage.Usage of update:",
+          "category": "cli",
+          "op": "removed",
+          "title": "Usage of `agy update` removed",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update --help` changed (+55 −21 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `update -h` removed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.6.5",
       "previous": "1.6.4",
       "changes": [

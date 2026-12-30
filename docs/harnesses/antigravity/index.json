@@ -7,22 +7,60 @@
     "homepage": "https://antigravity.google/product/antigravity-cli",
     "source": null,
     "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
-    "latest": "1.6.5",
+    "latest": "1.6.6",
     "support": "supported",
-    "versions_tracked": 10,
+    "versions_tracked": 11,
     "first_tracked": "2026-12-11",
     "last_change": {
-      "from": "1.6.4",
-      "to": "1.6.5",
-      "at": "2026-12-29T03:27:50.110198339Z",
-      "released_at": "2026-12-29T03:24:10Z",
-      "changes": 7,
+      "from": "1.6.5",
+      "to": "1.6.6",
+      "at": "2026-12-30T05:19:36.522163869Z",
+      "released_at": "2026-12-30T05:03:22Z",
+      "changes": 6,
       "categories": {
-        "config": 7
+        "cli": 5,
+        "prompt": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.6.6",
+      "released_at": "2026-12-30T05:03:22Z",
+      "captured_at": "2026-12-30T05:19:36.522163869Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.5",
+      "changes": 6,
+      "categories": {
+        "cli": 5,
+        "prompt": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 4,
+        "notable": 2
+      },
+      "undocumented": 1,
+      "highlights": [
+        "System prompt changed (+16 −20 chars)",
+        "Usage of `agy update` removed",
+        "cli.commands.agy update.options added"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 314652944,
+          "after": 315706672
+        }
+      },
+      "attempted_at": "2026-12-30T05:19:36.522163869Z",
+      "attempts": 1
+    },
     {
       "version": "1.6.5",
       "released_at": "2026-12-29T03:24:10Z",

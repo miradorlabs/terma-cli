@@ -1,7 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T01:11:52.612773807Z",
+  "generated_at": "2026-12-30T05:19:36.522163869Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.6",
+      "released_at": "2026-12-30T05:03:22Z",
+      "captured_at": "2026-12-30T05:19:36.522163869Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.5",
+      "changes": 6,
+      "categories": {
+        "cli": 5,
+        "prompt": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 4,
+        "notable": 2
+      },
+      "undocumented": 1,
+      "highlights": [
+        "System prompt changed (+16 −20 chars)",
+        "Usage of `agy update` removed",
+        "cli.commands.agy update.options added"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 314652944,
+          "after": 315706672
+        }
+      },
+      "attempted_at": "2026-12-30T05:19:36.522163869Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -7658,31 +7697,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "t3",
-      "name": "T3 Code",
-      "version": "0.1.6",
-      "released_at": "2026-10-31T10:53:56.49Z",
-      "captured_at": "2026-11-13T14:02:26.572801989Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.1.5",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null,
-      "attempted_at": "2026-11-13T14:02:26.572801989Z",
-      "attempts": 1
     }
   ]
 }
