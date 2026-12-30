@@ -44,20 +44,28 @@ func upgradeCommand(exe, version, goos string) string {
 			return "npm install -g @miradorlabs/terma@latest"
 		}
 	}
+	// A release this shell pins would be installed again.
+	pinned := os.Getenv("TERMA_VERSION") != ""
 	if goos == "windows" {
 		slashed := strings.ToLower(strings.ReplaceAll(exe, `\`, "/"))
 		install := "irm https://terma.ai/install.ps1 | iex"
+		if pinned {
+			install = "$env:TERMA_VERSION = $null; " + install
+		}
 		dir, ok := strings.CutSuffix(slashed, "/terma.exe")
 		if !ok || strings.HasSuffix(dir, "/appdata/local/programs/terma") {
 			return install
 		}
 		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(exe)-len("/terma.exe")], goos) + "; " + install
 	}
-	dir, ok := strings.CutSuffix(exe, "/terma")
-	if !ok || strings.HasSuffix(dir, "/.local/bin") {
-		return "curl -fsSL https://terma.ai/install.sh | bash"
+	install := "curl -fsSL https://terma.ai/install.sh | "
+	if pinned {
+		install += "TERMA_VERSION= "
 	}
-	return "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR=" + quoteArg(dir, goos) + " bash"
+	if dir, ok := strings.CutSuffix(exe, "/terma"); ok && !strings.HasSuffix(dir, "/.local/bin") {
+		install += "TERMA_INSTALL_DIR=" + quoteArg(dir, goos) + " "
+	}
+	return install + "bash"
 }
 
 // quoteArg single-quotes s for the shell a command is pasted into: PowerShell on Windows.

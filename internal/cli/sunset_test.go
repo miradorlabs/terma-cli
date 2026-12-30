@@ -746,6 +746,7 @@ func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
 }
 
 func TestUpgradeCommandByInstallMethod(t *testing.T) {
+	t.Setenv("TERMA_VERSION", "")
 	cases := []struct {
 		name, exe, goos, want string
 	}{
@@ -765,6 +766,20 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 				t.Errorf("upgradeCommand(%q, 0.3.4, %q) = %q, want %q", tc.exe, tc.goos, got, tc.want)
 			}
 		})
+	}
+}
+
+// The installers honor TERMA_VERSION, so a shell that pins a retired release must not again.
+func TestUpgradeCommandClearsAPinnedVersion(t *testing.T) {
+	t.Setenv("TERMA_VERSION", "v0.3.3")
+	for _, tc := range []struct{ exe, goos, want string }{
+		{"/home/dev/.local/bin/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_VERSION= bash"},
+		{"/opt/terma/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_VERSION= TERMA_INSTALL_DIR='/opt/terma' bash"},
+		{`D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; $env:TERMA_VERSION = $null; irm https://terma.ai/install.ps1 | iex`},
+	} {
+		if got := upgradeCommand(tc.exe, "0.3.4", tc.goos); got != tc.want {
+			t.Errorf("upgradeCommand(%q) = %q, want %q", tc.exe, got, tc.want)
+		}
 	}
 }
 
