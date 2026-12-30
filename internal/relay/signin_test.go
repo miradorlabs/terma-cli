@@ -570,3 +570,46 @@ func TestASlowTokenRefreshDoesNotShrinkTheBatch(t *testing.T) {
 		}
 	})
 }
+
+type stalledBody struct{ ctx context.Context }
+
+func (b stalledBody) Read([]byte) (int, error) {
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+
+func (stalledBody) Close() error { return nil }
+
+func TestAnAnswerThatStallsAfterItsHeadersShrinksTheBatch(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		for i := range maxMergeFiles {
+			queueAt(t, dir, accountA, time.Now().Add(time.Duration(i)))
+		}
+		var batches []int
+		arrived := 0
+		ingest := roundTripper(func(req *http.Request) (*http.Response, error) {
+			body, _ := io.ReadAll(req.Body)
+			var m logspb.LogsData
+			if err := proto.Unmarshal(body, &m); err != nil {
+				return nil, err
+			}
+			n := len(m.ResourceLogs)
+			batches = append(batches, n)
+			if n > maxMergeFiles/mergeStep {
+				return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: stalledBody{req.Context()}}, nil
+			}
+			arrived += n
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		})
+		pol := Policy{Endpoint: "https://collector.example", IncludePrompts: true, IncludeToolContent: true}
+		runRelay(t, newRelay(Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: ingest}, SignIn: &testSignIn{account: accountA},
+			Resolve: func(claim.Claim) (Policy, error) { return pol, nil }}))
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if arrived != maxMergeFiles {
+			t.Fatalf("%d of %d files arrived in an hour, in batches of %v", arrived, maxMergeFiles, batches)
+		}
+	})
+}
