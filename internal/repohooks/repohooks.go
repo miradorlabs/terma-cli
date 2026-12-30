@@ -2,6 +2,7 @@ package repohooks
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -110,7 +111,11 @@ func Install(stateDir, terma, gitDir string) (changed bool, err error) {
 	if current(gitDir, terma) {
 		return false, nil
 	}
-	err = flock.Locked(lockPath(stateDir), lockWait, func() error {
+	_, common, err := hooksDirFor(gitDir)
+	if err != nil {
+		return false, err
+	}
+	err = flock.Locked(lockPath(stateDir, common), lockWait, func() error {
 		changed, err = install(terma, gitDir)
 		return err
 	})
@@ -139,7 +144,9 @@ func current(gitDir, terma string) bool {
 	return true
 }
 
-func lockPath(stateDir string) string { return filepath.Join(stateDir, "repo-hooks-install") }
+func lockPath(stateDir, common string) string {
+	return filepath.Join(stateDir, "repo-hooks-install", fmt.Sprintf("%x", sha256.Sum256([]byte(common))))
+}
 
 const lockWait = 2 * time.Second
 
