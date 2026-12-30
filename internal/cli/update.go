@@ -21,7 +21,7 @@ published. Upgrade to the latest terma CLI for personal orgs and run ` + "`terma
 	cmd.Flags().BoolVar(&check, "check", false, "check for a newer published release without installing")
 	cmd.Flags().BoolVar(&force, "force", false, "replace a source/development build with the latest published release of its line")
 	cmd.Flags().StringVar(&automatic, "auto", "", "automatic updates: on, off, or status")
-	cmd.Flags().BoolVar(&refresh, "refresh", false, "stop the 0.3.x relay and clear local telemetry state")
+	cmd.Flags().BoolVar(&refresh, "refresh", false, "undo the 0.3.x setup: restore the agents, stop the relay and clear its state")
 	_ = cmd.Flags().MarkHidden("refresh")
 	return cmd
 }

@@ -74,7 +74,7 @@ func (m Machine) syncUserHookTrust(approved, then func(string)) {
 }
 
 // ApplyUserHooks writes terma's entries into each covered agent's machine-wide hooks file,
-// or removes them.
+// or removes them. One that fails keeps no other from being changed.
 func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, error) {
 	terma, err := m.Terma()
 	if err != nil {
@@ -82,13 +82,15 @@ func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, erro
 	}
 	covered := m.userHookAgents(selected)
 	var changed []string
+	var errs []error
 	for _, a := range m.Agents.With[agents.UserHooks]() {
 		// Not where the organization's managed hooks run: both would fire.
 		want := install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name())
 		path, err := a.UserHooksPath()
 		dir, file := filepath.Dir(path), filepath.Base(path)
 		if err != nil {
-			return changed, err
+			errs = append(errs, err)
+			continue
 		}
 		if !want {
 			if _, err := os.Stat(filepath.Join(dir, file)); errors.Is(err, fs.ErrNotExist) {
@@ -97,23 +99,26 @@ func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, erro
 		}
 		plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(terma), want)
 		if err != nil {
-			return changed, err
+			errs = append(errs, err)
+			continue
 		}
 		if plan.Empty() {
 			continue
 		}
 		if want {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return changed, err
+				errs = append(errs, err)
+				continue
 			}
 		}
 		// Often a dotfiles link: written through, as the exporter step does.
 		if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
-			return changed, err
+			errs = append(errs, err)
+			continue
 		}
 		changed = append(changed, filepath.Join(dir, file))
 	}
-	return changed, nil
+	return changed, errors.Join(errs...)
 }
 
 func (m Machine) managedHookFiles(agent string) []string {

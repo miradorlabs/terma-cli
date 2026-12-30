@@ -42,8 +42,8 @@ func (app *App) NewRootCommand() *cobra.Command {
 
   terma doctor     reports deprecation status and how to upgrade to the latest
                    terma CLI for personal orgs.
-  terma teardown   undoes setup on this machine (--sign-out deletes local
-                   credentials).
+  terma teardown   undoes setup on this machine, as the first command of 0.3.4
+                   already did (--sign-out deletes local credentials).
   terma update     prints how to upgrade to the latest terma CLI.
   terma setup      disabled in 0.3.x; upgrade first, then run setup.
   terma switch     disabled in 0.3.x; upgrade first, then run setup.`,

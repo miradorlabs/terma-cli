@@ -20,7 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -96,7 +95,7 @@ func (app *App) upgradeCmd() string {
 }
 
 func (app *App) sunsetFix() string {
-	return fmt.Sprintf("upgrade to the latest terma CLI for personal orgs: `%s`, then run `terma setup`; or run `terma teardown` to only undo this setup", app.upgradeCmd())
+	return fmt.Sprintf("upgrade to the latest terma CLI for personal orgs: `%s`, then run `terma setup`", app.upgradeCmd())
 }
 
 func (app *App) sunsetMessage() string {
@@ -403,37 +402,4 @@ func (app *App) hasLeftovers() bool {
 	relay, _ := app.ownEntries(claim.DirName, relayFiles, relayDirs)
 	events, _ := app.ownEntries(spool.Dir, spoolFiles, noDirs)
 	return len(relay)+len(events) > 0
-}
-
-// sunsetCleanup stops the relay, its service and what waited to be sent. It leaves the
-// agents' settings alone: they send to a relay that is gone, and only an explicit teardown,
-// or the setup of a newer terma, changes another tool's files.
-func (app *App) sunsetCleanup(ctx context.Context) error {
-	if app.stateDir == "" {
-		return nil
-	}
-	if err := app.checkLegacyState(); err != nil {
-		return app.stopLeftoverRelay(err)
-	}
-	if !app.hasSetup() {
-		return nil
-	}
-	return app.withStoppedRelay(app.checkLegacyState, func() error {
-		// An earlier cleanup may have recorded this version: until this one is done, retry it.
-		errs := []error{selfupdate.ForgetRefreshed(app.stateDir)}
-		if app.removeRelayService != nil && service.Supported() {
-			if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
-				errs = append(errs, fmt.Errorf("remove the relay service: %w", err))
-			}
-		}
-		errs = append(errs, app.clearSpool())
-		if claim.Enabled(app.stateDir) {
-			return errors.Join(errs...) // the token could not be set aside: keep it, and retry
-		}
-		_, err := app.clearRelayState()
-		if err := errors.Join(append(errs, err)...); err != nil {
-			return err
-		}
-		return selfupdate.SaveRefreshed(app.stateDir, app.version)
-	})
 }

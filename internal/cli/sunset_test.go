@@ -273,8 +273,8 @@ func TestUpdateRefreshStopsRelayAndClearsLocalTelemetry(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
 		t.Errorf("update --refresh left spool dir: %v", err)
 	}
-	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
-		t.Error("update --refresh did not record refreshed version")
+	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {
+		t.Error("update --refresh recorded itself, so no command in a terminal goes over what it missed")
 	}
 	if kept, err := daemon.RetiredToken(stateDir); err != nil || kept != "0123456789abcdef0123456789abcdef0123456789abcdef" {
 		t.Errorf("update --refresh kept token %q, %v; teardown and terma 0.4 need it", kept, err)
@@ -291,47 +291,118 @@ func releaseVersion(t *testing.T) {
 	t.Cleanup(func() { testApp.version = prev })
 }
 
-// Cleanup runs by itself, so it changes no agent's files, not even a hand-written one at a
-// path terma uses. The explicit teardown after it still finds what setup wrote, also when
-// cleanup ran without the environment that says where.
-func TestCleanupLeavesAgentFilesToTeardown(t *testing.T) {
-	srv, _ := failOnAnyBackendRequest(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
-	t.Setenv("GEMINI_CLI_HOME", home)
-	_, stateDir := seedActiveSetup(t, srv)
-	seedRelayExporters(t, stateDir, "gemini")
+// agentFiles are the files of the agents and the shell under home.
+func agentFiles(t *testing.T, home string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	for path, content := range snapshot(t, home) {
+		if rel, _ := filepath.Rel(home, path); !strings.HasPrefix(rel, ".config"+string(filepath.Separator)+"terma") && !strings.HasPrefix(rel, ".local") {
+			files[rel] = content
+		}
+	}
+	return files
+}
+
+// The first run of this release undoes setup whole, and again after a 0.3.3 is set up once
+// more: refreshed.json names this release by then.
+func TestCleanupTearsDown(t *testing.T) {
+	for _, args := range [][]string{{"update", "--refresh"}, {"doctor"}} {
+		home, configDir, stateDir, _ := setupEnvironment(t)
+		t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
+		releaseVersion(t)
+		claude, codex := filepath.Join(home, ".claude", "settings.json"), filepath.Join(home, ".codex", "config.toml")
+		writeFiles(t, home, ".claude/settings.json", ".codex/config.toml", ".zshrc", ".bashrc", ".profile")
+		for path, content := range map[string]string{claude: "{\n  \"model\": \"opus\"\n}\n", codex: "model = \"o\"\n"} {
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for round := range 2 {
+			before := agentFiles(t, home)
+			recordChosen(t, configDir, "claude", "codex", "copilot")
+			seedRelayExporters(t, stateDir, "claude", "codex")
+			installHooks(t, "claude", "codex", "copilot")
+			out, err := runTerma(t, args...)
+			if _, ok := exitCodeOf(err); err != nil && !ok {
+				t.Fatalf("%v, setup %d: %v\n%s", args, round+1, err, out)
+			}
+			if !strings.Contains(out, "Restart agent sessions that are already open") {
+				t.Errorf("%v, setup %d does not name open sessions:\n%s", args, round+1, out)
+			}
+			for path, content := range agentFiles(t, home) {
+				if was, ok := before[path]; ok && was != content || strings.Contains(content, "terma") || strings.Contains(content, claim.DefaultAddr) {
+					t.Errorf("%v, setup %d left %s as:\n%s", args, round+1, path, content)
+				}
+			}
+			requireOnlyRelayLock(t, stateDir)
+			_, _ = runTerma(t, "doctor") // records it, as anyone's next command does
+			if selfupdate.NeedsRefresh(stateDir, testApp.version) {
+				t.Errorf("%v, setup %d: not recorded as done", args, round+1)
+			}
+		}
+	}
+}
+
+// The relay's service lacks what a shell exports: the first command in a terminal finds what
+// `update --refresh` could not. A hand-written file at a path terma uses stays.
+func TestACommandInATerminalFinishesTheRefresh(t *testing.T) {
+	home, _, stateDir, _ := setupEnvironment(t)
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	releaseVersion(t)
-	mine := filepath.Join(home, "pi", "extensions", "terma.ts")
-	if err := os.MkdirAll(filepath.Dir(mine), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(mine, []byte("// my own\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	settings := filepath.Join(home, ".gemini", "settings.json")
-	before, err := os.ReadFile(settings)
-	if err != nil {
-		t.Fatal(err)
+	seedRelayExporters(t, stateDir, "claude", "codex")
+	writeFiles(t, home, ".pi/agent/extensions/terma.ts")
+	codex := filepath.Join(home, "codex", "config.toml")
+	exports := func(path string) bool {
+		data, err := os.ReadFile(path)
+		return err == nil && strings.Contains(string(data), claim.DefaultAddr)
 	}
 
-	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", "")
 	if out, err := runTerma(t, "update", "--refresh"); err != nil {
 		t.Fatalf("update --refresh: %v\n%s", err, out)
 	}
-	t.Setenv("GEMINI_CLI_HOME", home)
-	if after, _ := os.ReadFile(settings); string(after) != string(before) {
-		t.Errorf("cleanup changed Gemini's settings:\n%s", after)
+	if exports(filepath.Join(home, ".claude", "settings.json")) || !exports(codex) {
+		t.Fatal("want Claude Code restored, and Codex not found")
 	}
-	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
-		t.Fatalf("teardown: %v\n%s", err, out)
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
+	if out, _ := runTerma(t, "doctor"); exports(codex) {
+		t.Errorf("doctor left Codex exporting:\n%s", out)
 	}
-	if after, _ := os.ReadFile(settings); strings.Contains(string(after), "otlpEndpoint") {
-		t.Errorf("teardown after cleanup left Gemini exporting:\n%s", after)
-	}
-	if data, _ := os.ReadFile(mine); string(data) != "// my own\n" {
+	if data, _ := os.ReadFile(filepath.Join(home, ".pi", "agent", "extensions", "terma.ts")); string(data) != "x" {
 		t.Errorf("a hand-written Pi extension did not survive: %q", data)
+	}
+}
+
+// What cannot be read is tried again by every command until it works; what is not this
+// setup's is named once.
+func TestCleanupRetriesFailuresOnly(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("nothing is unreadable there")
+	}
+	home, _, stateDir, _ := setupEnvironment(t)
+	releaseVersion(t)
+	seedRelayExporters(t, stateDir, "claude", "codex")
+	writeFiles(t, home, ".pi/agent/extensions/terma.ts")
+	codex := filepath.Join(home, ".codex", "config.toml")
+	if err := os.Chmod(codex, 0); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "the next command tries again") || !strings.Contains(out, "config.toml") {
+			t.Fatalf("doctor does not say what failed:\n%s", out)
+		}
+	}
+	if err := os.Chmod(codex, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "torn down") || !strings.Contains(out, "Left ") {
+		t.Errorf("the retry said:\n%s", out)
+	}
+	if data, _ := os.ReadFile(codex); strings.Contains(string(data), claim.DefaultAddr) {
+		t.Errorf("Codex still exports:\n%s", data)
+	}
+	if out, _ := runTerma(t, "doctor"); strings.Contains(out, "Left ") || strings.Contains(out, "torn down") {
+		t.Errorf("a finished cleanup ran again:\n%s", out)
 	}
 }
 
@@ -351,7 +422,7 @@ func TestCleanupStopsWhenANewerSetupTakesOver(t *testing.T) {
 	}
 	before := snapshot(t, stateDir)
 	done := make(chan error, 1)
-	go func() { done <- testApp.sunsetCleanup(t.Context()) }()
+	go func() { done <- testApp.undoSetup(t.Context(), io.Discard, true, testApp.saveRefreshed) }()
 	time.Sleep(300 * time.Millisecond) // cleanup waits up to relayLockWait
 	if !maps.Equal(before, snapshot(t, stateDir)) {
 		t.Error("cleanup changed files without the lock")
@@ -374,7 +445,7 @@ func TestCleanupStopsTheRelayWaitingBehindTheFirst(t *testing.T) {
 	releaseVersion(t)
 	first := startRelay(t, stateDir, oldRelay)
 	second := queueRelay(t, stateDir, oldRelay, 1<<30+1)
-	if err := testApp.sunsetCleanup(t.Context()); err != nil {
+	if err := testApp.undoSetup(t.Context(), io.Discard, true, testApp.saveRefreshed); err != nil {
 		t.Fatal(err)
 	}
 	if first() || claim.Enabled(stateDir) {
@@ -567,7 +638,7 @@ func TestCleanupNamesWhatHoldsTheLock(t *testing.T) {
 					_ = os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600)
 				}()
 			}
-			err = testApp.sunsetCleanup(t.Context())
+			err = testApp.undoSetup(t.Context(), io.Discard, true, testApp.saveRefreshed)
 			if err == nil || strings.Contains(err.Error(), "relay is still running") || errors.Is(err, errNewerState) != marks {
 				t.Errorf("cleanup = %v", err)
 			}

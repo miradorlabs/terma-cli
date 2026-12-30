@@ -12,8 +12,12 @@ they produce so agent spend can be traced to shipped code. It supports **Claude 
 
 > **terma 0.3.x is retired.** Since 0.3.4 it collects and sends nothing, and `terma setup`
 > and `terma update` only name the upgrade. Install the current terma, then run `terma setup`
-> with it, or `terma teardown` to undo the 0.3.x setup and stay without it; what follows
-> describes 0.3.3 and earlier.
+> with it; what follows describes 0.3.3 and earlier.
+>
+> The upgrade to 0.3.4 also undoes the 0.3.x setup on the machine, as `terma teardown` does: it
+> restores your agents' settings and removes terma's hooks, relay and background service. Your
+> sign-in stays (`terma teardown --sign-out` deletes it). Restart agent sessions that were open,
+> which keep trying to send to the relay until then.
 >
 > | Installed with | Upgrade |
 > | --- | --- |

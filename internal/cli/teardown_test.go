@@ -359,14 +359,12 @@ func sharedHome(t *testing.T) (home, stateDir string, tokens []string) {
 		if err := os.WriteFile(claim.TokenPath(dirs[i]), []byte(token+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		var exporting []string
 		for _, e := range builtin.Agents(configDir).With[agents.RelayExporter]() {
-			exporting = append(exporting, e.Name())
 			if _, err := e.ConfigureRelay(t.Context(), agents.RelayConfig{Endpoint: "http://" + claim.DefaultAddr, Token: token, HookCommand: []string{"terma", "hook"}}); err != nil {
 				t.Fatalf("configure %s: %v", e.Name(), err)
 			}
 		}
-		installHooks(t, exporting...)
+		installHooks(t, testApp.agents.Names()...)
 	}
 	useDirs(t, filepath.Join(filepath.Dir(dirs[0]), "config"), dirs[0])
 	return home, dirs[0], tokens
@@ -682,5 +680,40 @@ func TestNothingChangesWhereNothingWasSetUp(t *testing.T) {
 	}
 	if _, err := os.Stat(claim.Dir(stateDir)); !os.IsNotExist(err) {
 		t.Errorf("the relay's folder was created: %v", err)
+	}
+}
+
+// The Copilot CLI's hooks and shell function name no setup and no VS Code settings speak for
+// them: another setup's exporter in this home keeps them.
+func TestTeardownKeepsTheCopilotCLIOfAnotherSetup(t *testing.T) {
+	for _, args := range [][]string{{"update", "--refresh"}, {"doctor"}, {"teardown", "--yes"}} {
+		home, configDir, stateDir, _ := setupEnvironment(t)
+		t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
+		releaseVersion(t)
+		recordChosen(t, configDir, "claude", "copilot")
+		seedRelayExporters(t, stateDir, "claude")
+		// The other setup's token, in place of this one's.
+		cfg := agents.RelayConfig{Endpoint: "http://127.0.0.1:4319", Token: strings.Repeat("fedcba9876543210", 3), HookCommand: []string{"terma", "hook"}}
+		for _, e := range builtin.Agents(t.TempDir()).With[agents.RelayExporter]() {
+			if e.Name() == "claude" {
+				if _, err := e.ConfigureRelay(t.Context(), cfg); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		installHooks(t, "claude", "copilot")
+		before := snapshot(t, filepath.Join(home, ".copilot"))
+		claude := filepath.Join(home, ".claude", "settings.json")
+		settings, _ := os.ReadFile(claude)
+		out, err := runTerma(t, args...)
+		if _, ok := exitCodeOf(err); err != nil && !ok {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		if after, _ := os.ReadFile(claude); string(after) != string(settings) {
+			t.Errorf("%v changed Claude Code's settings", args)
+		}
+		if len(before) == 0 || !maps.Equal(before, snapshot(t, filepath.Join(home, ".copilot"))) || !shellrc.LauncherInstalled("copilot") {
+			t.Errorf("%v took out the other setup's Copilot hooks or shell function", args)
+		}
 	}
 }

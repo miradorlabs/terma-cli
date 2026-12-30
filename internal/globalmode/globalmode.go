@@ -34,11 +34,11 @@ func (m Machine) Remove(said func(string)) error {
 
 func (m Machine) apply(selected []string, install bool, said, approved, then func(string)) error {
 	files, err := m.ApplyUserHooks(selected, install)
-	if err != nil {
-		return err
-	}
 	for _, f := range files {
 		said("Machine-wide hooks updated: " + output.TildePath(f))
+	}
+	if err != nil {
+		return err
 	}
 	m.syncUserHookTrust(approved, then)
 	for _, step := range m.TrustSteps(selected) {
