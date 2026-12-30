@@ -178,14 +178,14 @@ func isNetworkError(err error) bool {
 }
 
 type postResult struct {
-	status      int
-	body        []byte
-	retryAfter  string
-	contentType string
+	status     int
+	body       []byte
+	retryAfter string
+	webPage    bool
 }
 
 func (r postResult) captivePortal() bool {
-	return fromNetwork(r.status, sendas.IsWebPage(r.contentType, r.body))
+	return fromNetwork(r.status, r.webPage)
 }
 
 func fromNetwork(status int, webPage bool) bool {
@@ -224,10 +224,10 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 		return postResult{}, fmt.Errorf("read response body: %w", readErr)
 	}
 	return postResult{
-		status:      resp.StatusCode,
-		body:        respBody,
-		retryAfter:  resp.Header.Get("Retry-After"),
-		contentType: resp.Header.Get("Content-Type"),
+		status:     resp.StatusCode,
+		body:       respBody,
+		retryAfter: resp.Header.Get("Retry-After"),
+		webPage:    sendas.IsWebPage(resp.Header.Get("Content-Type"), respBody),
 	}, nil
 }
 

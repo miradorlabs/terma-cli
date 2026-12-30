@@ -694,6 +694,7 @@ func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	fx := newHistoryFixture(t)
 	if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude", "codex", "pi"} }); err != nil {
 		t.Fatal(err)

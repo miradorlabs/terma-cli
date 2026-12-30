@@ -82,6 +82,7 @@ func TestDeclarativeConfigs(t *testing.T) {
 func TestDeclarativeConfigsReadNothing(t *testing.T) {
 	empty := t.TempDir()
 	t.Setenv("HOME", empty)
+	t.Setenv("USERPROFILE", empty)
 	want := render(t, declarativeRequest)
 
 	home := t.TempDir()
@@ -110,6 +111,7 @@ func TestDeclarativeConfigsReadNothing(t *testing.T) {
 		}
 	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "elsewhere", "claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, "elsewhere", "codex"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "elsewhere", "pi"))

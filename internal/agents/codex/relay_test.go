@@ -15,6 +15,7 @@ import (
 func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("CODEX_HOME", home)
 	a := Agent{ConfigDir: t.TempDir()}
 	cfg := agents.RelayConfig{Endpoint: "http://127.0.0.1:43180", Token: "tok"}

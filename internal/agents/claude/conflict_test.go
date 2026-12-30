@@ -895,6 +895,7 @@ func TestJournalIsPerConfigNotPerHarness(t *testing.T) {
 func TestConnectClearsInlineHeaderWhenSwitchingToHelper(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(dir, ".claude"))
 	path := filepath.Join(dir, ".claude", "settings.json")
@@ -955,6 +956,7 @@ func TestConnectClearsInlineHeaderWhenSwitchingToHelper(t *testing.T) {
 func TestConnectClearsBetaSwitchWhenTracesAreOff(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(dir, ".claude"))
 	path := filepath.Join(dir, ".claude", "settings.json")

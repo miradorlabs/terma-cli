@@ -29,7 +29,9 @@ func TestClaudeRouteNativeExport(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	termaDir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())

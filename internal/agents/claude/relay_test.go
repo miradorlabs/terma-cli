@@ -400,6 +400,7 @@ func TestDoctorFromHomeDoesNotReadTheUserSettingsAsAProject(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Chdir(home)
 	a := Agent{ConfigDir: filepath.Join(home, ".config", "terma")}

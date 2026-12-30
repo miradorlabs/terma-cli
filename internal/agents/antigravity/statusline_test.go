@@ -30,6 +30,7 @@ func statusLineHome(t *testing.T) (Agent, string) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	return Agent{ConfigDir: t.TempDir()}, filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")
 }
 
