@@ -73,7 +73,6 @@ type Entry struct {
 	Group   int
 	Handler int
 	Hash    string
-	Terma   string
 }
 
 func (e Entry) Key() string {
@@ -108,8 +107,8 @@ func termaEntriesIn(path string) ([]Entry, error) {
 	for _, h := range codexHooks {
 		for g, group := range doc.Hooks[h.Event] {
 			for i, handler := range group.Hooks {
-				if terma := termaRunBy(handler); terma != "" {
-					entry := Entry{Event: h.Event, Group: g, Handler: i, Terma: terma}
+				if hookmgr.CallsTerma(handler) {
+					entry := Entry{Event: h.Event, Group: g, Handler: i}
 					entry.Hash, err = codexEntryHash(entry, group.Matcher, handler)
 					if err != nil {
 						return nil, err
@@ -120,24 +119,6 @@ func termaEntriesIn(path string) ([]Entry, error) {
 		}
 	}
 	return out, nil
-}
-
-func termaRunBy(handler json.RawMessage) string {
-	var h struct {
-		Command        string `json:"command"`
-		CommandWindows string `json:"commandWindows"`
-	}
-	if json.Unmarshal(handler, &h) != nil {
-		return ""
-	}
-	if onWindows && h.CommandWindows != "" {
-		h.Command = h.CommandWindows
-	}
-	command, _ := json.Marshal(h.Command)
-	if paths := hookmgr.TermaPaths(command); len(paths) == 1 {
-		return paths[0]
-	}
-	return ""
 }
 
 func ownEntries(path string, command func(event string) string) ([]Entry, error) {

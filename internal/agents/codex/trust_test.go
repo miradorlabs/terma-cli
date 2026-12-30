@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -191,32 +190,38 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 			if _, trusted, err := (Agent{}).UserHooksTrusted(); err != nil || trusted != want {
 				t.Errorf("CODEX_HOME=%q approved under %s: trusted %v (%v), want %v", tc.codexHome, approved, trusted, err, want)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval("/opt/terma/bin/terma"); err != nil || waiting == want {
+			if waiting, err := (Agent{}).UserHooksAwaitApproval(hookmgr.UserHookCommand("/opt/terma/bin/terma")); err != nil || waiting == want {
 				t.Errorf("CODEX_HOME=%q approved under %s: awaits approval %v (%v), want %v", tc.codexHome, approved, waiting, err, !want)
 			}
 		}
 	}
 }
 
-func TestOnlyAHookThatRunsTermaAwaitsApproval(t *testing.T) {
+func TestOnlyAHookTermaWroteAwaitsApproval(t *testing.T) {
+	terma := hookmgr.UserHookCommand(`C:\terma\terma.exe`)
+	launchedBy := func(cmd string) string {
+		line, _ := hookmgr.WindowsHookCommand(cmd, terma("codex-user-prompt-submit"))
+		return line
+	}
 	for name, tc := range map[string]struct {
-		edit map[string]any
-		want bool
+		unapproved, windows string
 	}{
-		"unchanged":                       {nil, false},
-		"another command on Windows":      {map[string]any{"commandWindows": "other.exe"}, false},
-		"the same hook, written in full":  {map[string]any{"async": false, "timeout": 5}, true},
-		"the same hook in the background": {map[string]any{"async": true}, true},
+		"Terma's own hook, not approved": {unapproved: "Stop"},
+		"another command":                {windows: "other.exe"},
+		"another launcher":               {windows: launchedBy(`C:\other\cmd.exe`)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runningOnWindows(t, true)
-			codexHome, hooksFile := userHookedWith(t, hookmgr.UserHookCommand(`C:\terma\terma.exe`))
+			codexHome, hooksFile := userHookedWith(t, terma)
 			entries, err := termaEntriesIn(hooksFile)
 			if err != nil || len(entries) != len(codexHooks) {
 				t.Fatalf("%d of %d entries (%v)", len(entries), len(codexHooks), err)
 			}
 			var record strings.Builder
 			for _, e := range entries {
+				if e.Event == tc.unapproved {
+					continue
+				}
 				fmt.Fprintf(&record, "[hooks.state.%s]\ntrusted_hash = %q\n\n", quoteTOMLString(hooksFile+":"+e.Key()), e.Hash)
 			}
 			var doc map[string]map[string][]struct {
@@ -226,7 +231,9 @@ func TestOnlyAHookThatRunsTermaAwaitsApproval(t *testing.T) {
 			if err := json.Unmarshal([]byte(read(t, hooksFile)), &doc); err != nil {
 				t.Fatal(err)
 			}
-			maps.Copy(doc["hooks"]["UserPromptSubmit"][0].Hooks[0], tc.edit)
+			if hook := doc["hooks"]["UserPromptSubmit"][0].Hooks[0]; tc.windows != "" {
+				hook["commandWindows"] = tc.windows
+			}
 			edited, err := json.Marshal(doc)
 			if err != nil {
 				t.Fatal(err)
@@ -234,8 +241,8 @@ func TestOnlyAHookThatRunsTermaAwaitsApproval(t *testing.T) {
 			if err := errors.Join(os.WriteFile(hooksFile, edited, 0o600), os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte(record.String()), 0o600)); err != nil {
 				t.Fatal(err)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval(`C:\terma\terma.exe`); err != nil || waiting != tc.want {
-				t.Errorf("awaits approval %v (%v), want %v", waiting, err, tc.want)
+			if waiting, err := (Agent{}).UserHooksAwaitApproval(terma); err != nil || waiting != (tc.unapproved != "") {
+				t.Errorf("awaits approval %v (%v), want %v", waiting, err, tc.unapproved != "")
 			}
 		})
 	}

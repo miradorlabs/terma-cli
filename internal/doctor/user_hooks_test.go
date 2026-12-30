@@ -12,8 +12,8 @@ type gatedAgent struct {
 	present, trusted bool
 }
 
-func (gatedAgent) UserHooksTrustStep() string                  { return "approve them" }
-func (gatedAgent) UserHooksAwaitApproval(string) (bool, error) { return false, nil }
+func (gatedAgent) UserHooksTrustStep() string                               { return "approve them" }
+func (gatedAgent) UserHooksAwaitApproval(func(string) string) (bool, error) { return false, nil }
 func (g gatedAgent) UserHooksTrusted() (bool, bool, error) {
 	return g.present, g.trusted, nil
 }
