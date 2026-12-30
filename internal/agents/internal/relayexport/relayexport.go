@@ -82,9 +82,9 @@ func Unrecorded(path, byHand string) string {
 	return "Left " + output.TildePath(path) + " as it is: it still sends to this setup's relay, which is gone, and the record of what was there before setup is lost. To undo it, " + byHand + "."
 }
 
-// RemoveOwn deletes the file terma wrote as an agent's relay exporter, which
-// holds the relay's token. One that does not is the developer's, or another setup's sharing
-// this home, and stays with a note.
+// RemoveOwn deletes the file terma wrote as an agent's relay exporter, which holds the relay's
+// token. One that does not is the developer's, or another setup's sharing this home, and stays
+// with a note, as does one that was changed since.
 func RemoveOwn(path, token string) (agents.RelayResult, error) {
 	owned, err := Holds(path, token)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -95,6 +95,9 @@ func RemoveOwn(path, token string) (agents.RelayResult, error) {
 	}
 	if !owned {
 		return Leave(path, "delete it"), nil
+	}
+	if note, err := LeaveChanged(path, "delete it"); note != "" || err != nil {
+		return agents.RelayResult{Notes: []string{note}}, err
 	}
 	if err := os.Remove(path); err != nil {
 		return agents.RelayResult{}, err

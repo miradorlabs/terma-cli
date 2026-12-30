@@ -1,7 +1,6 @@
 package omp
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -96,6 +95,11 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 			return agents.RelayResult{Paths: removed}, err
 		}
 		removed = append(removed, one...)
+		if note, err := relayexport.LeaveChanged(filepath.Join(dir, rel), "delete it"); err != nil {
+			return agents.RelayResult{Paths: removed}, err
+		} else if note != "" {
+			notes = append(notes, note)
+		}
 	}
 	result, err := relayexport.Unnative(a.Harness(), token, byHand)
 	result.Paths, result.Notes = append(result.Paths, removed...), append(result.Notes, notes...)
@@ -172,8 +176,8 @@ func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 	return strings.Trim(u.Path, "/") == token, true
 }
 
-// removeOwn deletes the files under dir among rels that terma wrote, each opening with its
-// "// Terma " header; a file of the developer's own by the same name stays.
+// removeOwn deletes the files under dir among rels that are as terma wrote them; one of the
+// developer's own by the same name stays.
 func removeOwn(dir string, rels []string) ([]string, error) {
 	var removed []string
 	for _, rel := range rels {
@@ -185,7 +189,7 @@ func removeOwn(dir string, rels []string) ([]string, error) {
 		if err != nil {
 			return removed, err
 		}
-		if !bytes.HasPrefix(data, []byte("// Terma ")) {
+		if !relayexport.Generated(data) {
 			continue
 		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

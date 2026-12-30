@@ -467,7 +467,7 @@ func TestConfigureRelayReplacesLegacyFiles(t *testing.T) {
 	dir := filepath.Dir(env)
 	legacy := filepath.Join(dir, "extensions", "terma-relay.ts")
 	hook := filepath.Join(dir, "hooks", "pre", "terma.ts")
-	write(t, legacy, "// Terma extension for Pi (@earendil-works/pi-coding-agent) and omp\nconst CONFIG = {}\n", 0o600)
+	write(t, legacy, read(t, filepath.Join("testdata", "terma-relay-0.3.0.ts")), 0o600)
 	write(t, hook, "// my own pre hook\n", 0o644)
 
 	res, err := a.ConfigureRelay(context.Background(), relayConfig())

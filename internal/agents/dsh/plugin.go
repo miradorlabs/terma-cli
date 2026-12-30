@@ -108,6 +108,9 @@ func removePlugin(token string) (agents.RelayResult, error) {
 		return relayexport.Leave(path, "delete it, and its entry in "+output.TildePath(filepath.Join(home, "cordis.patch.yml"))), nil
 	}
 	patch := filepath.Join(home, "cordis.patch.yml")
+	if note, err := relayexport.LeaveChanged(path, "delete it, and its entry in "+output.TildePath(patch)); note != "" || err != nil {
+		return agents.RelayResult{Notes: []string{note}}, err
+	}
 	var changed []string
 	existing, err := os.ReadFile(patch)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

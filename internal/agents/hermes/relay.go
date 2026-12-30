@@ -45,6 +45,9 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	if !owned {
 		return relayexport.Leave(dir, "run `hermes plugins disable terma` and delete the folder"), nil
 	}
+	if note, err := relayexport.LeaveChanged(filepath.Join(dir, pluginFile), "run `hermes plugins disable terma` and delete the folder"); note != "" || err != nil {
+		return agents.RelayResult{Notes: []string{note}}, err
+	}
 	// Removing the files stops it either way; disabling keeps Hermes from looking for it.
 	disabled := disablePlugin(ctx)
 	// Only what terma wrote, and Python's cache of it, which is named for the file that holds
