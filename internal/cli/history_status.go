@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -129,8 +130,12 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	fmt.Fprintf(w, "Background upload for profile %s: %s\n", st.Profile, st.State)
 	fmt.Fprintf(w, "  Sent: %d session(s), %s\n", st.SessionsDone, formatBytes(st.BytesSent))
 	if !st.Refused.Since.IsZero() {
-		h := doctor.History{Reason: st.Refused.Reason, Stopped: st.DesiredState == backfillmeta.DesiredPaused, NextAttempt: st.NextAttemptAt}
-		fmt.Fprintf(w, "  Server: %s\n", h.Check().Detail)
+		h := doctor.History{Reason: st.Refused.Reason, Profile: st.Profile, Stopped: st.DesiredState == backfillmeta.DesiredPaused, NextAttempt: st.NextAttemptAt}
+		check := h.Check()
+		fmt.Fprintf(w, "  Server: %s\n", check.Detail)
+		if h.Stopped {
+			defer fmt.Fprintf(w, "%s.\n", strings.ToUpper(check.Fix[:1])+check.Fix[1:])
+		}
 	}
 	if st.SessionsRemaining > 0 {
 		fmt.Fprintf(w, "  Remaining: %d session(s)\n", st.SessionsRemaining)
@@ -152,7 +157,9 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	}
 	switch st.State {
 	case backfillmeta.StatePaused:
-		fmt.Fprintln(w, "Resume it with `terma history resume`.")
+		if st.Refused.Since.IsZero() {
+			fmt.Fprintln(w, "Resume it with `terma history resume`.")
+		}
 	case backfillmeta.StatePausedAuth:
 		fmt.Fprintln(w, "Sign in again with `terma setup` to continue.")
 	}

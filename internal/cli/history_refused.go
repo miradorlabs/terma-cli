@@ -15,11 +15,11 @@ const (
 	refusedRetry = time.Hour
 )
 
-func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool, now time.Time) (after backfillmeta.Refusal, refused bool) {
+func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (after backfillmeta.Refusal, refused bool) {
 	for _, issue := range sum.ProjectIssues {
-		if issue.Refused {
+		if !issue.RefusedAt.IsZero() {
 			if before.Since.IsZero() {
-				before.Since = now.UTC()
+				before.Since = issue.RefusedAt
 			}
 			before.Reason = issue.ProjectLabel + ": " + issue.Reason
 			return before, true
@@ -34,7 +34,7 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool, no
 
 func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 	done, issues = uploadStatusOutcome(sum, err, prev)
-	_, refused := refusal(backfillmeta.Refusal{}, sum, true, time.Now())
+	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
 	return done && !refused, issues
 }
 

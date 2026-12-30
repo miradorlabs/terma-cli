@@ -78,9 +78,19 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
 			on := refusing(fx, tc.status, tc.refuses)
+			var finished atomic.Int32
+			captureNotices(t, fx, func(_ string, n uploadNotice) int {
+				if n.Kind == "finished" {
+					finished.Add(1)
+				}
+				return http.StatusNoContent
+			})
 			queueHistory(t)
 			if code := supervisedPass(t, fx); code != ExitRetryDeferred {
 				t.Errorf("refused, the worker exited %d, want %d", code, ExitRetryDeferred)
+			}
+			if n := finished.Load(); n != 0 {
+				t.Errorf("%d projects were told that a refused upload finished", n)
 			}
 			st, err := testApp.historyBackfillStatus(t.Context())
 			if wait := time.Until(st.NextAttemptAt); err != nil || !st.Queued || wait < 50*time.Minute || wait > 70*time.Minute || !strings.Contains(st.LastError, "not now") {
@@ -94,6 +104,9 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			on.Store(false)
 			if code := supervisedPass(t, fx); code != 0 {
 				t.Errorf("accepted again, the worker exited %d", code)
+			}
+			if n := finished.Load(); n != 2 {
+				t.Errorf("%d of 2 projects were told that the upload finished", n)
 			}
 			if n := fx.receivedBy("project-a") + fx.receivedBy("project-b"); n != 2 {
 				t.Errorf("%d of 2 sessions arrived", n)
@@ -274,7 +287,7 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 				t.Fatalf("status = %+v, want a paused upload", st)
 			}
 			for _, command := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
-				if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "paused after a week") || !strings.Contains(out, "terma history resume") || command[0] != "history" && !strings.Contains(out, "resume --profile default`") {
+				if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "paused after a week") || !strings.Contains(out, "resume --profile default`") {
 					t.Errorf("%v does not show the paused upload and how to go on:\n%s", command, out)
 				}
 			}
@@ -310,7 +323,7 @@ func TestARefusalKeepsTheRetriesOfAnUnreadableSession(t *testing.T) {
 	defer func() { _ = store.Close() }()
 	sum := history.Summary{
 		SkippedSessions: map[string]int{history.SkipUnreadable: 1},
-		ProjectIssues:   []history.ProjectIssue{{ProjectLabel: "a", Reason: "not now", Refused: true}},
+		ProjectIssues:   []history.ProjectIssue{{ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}},
 	}
 	pass := func() backfillmeta.Job {
 		s := &supervisedRun{app: testApp, job: job, account: job.Account, profile: job.Profile}
@@ -400,7 +413,7 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := first.Add(time.Hour)
 	before, none := backfillmeta.Refusal{Since: first, Reason: "a: old"}, backfillmeta.Refusal{}
-	refused := history.ProjectIssue{ProjectLabel: "a", Reason: "new", Refused: true}
+	refused := history.ProjectIssue{ProjectLabel: "a", Reason: "new", RefusedAt: now}
 	busy := history.ProjectIssue{ProjectLabel: "b", Reason: "HTTP 503", Retryable: true}
 	for name, tc := range map[string]struct {
 		before   backfillmeta.Refusal
@@ -414,7 +427,7 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 		"stopped early":              {before, nil, false, before},
 		"no answer from the project": {before, []history.ProjectIssue{busy}, true, before},
 	} {
-		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete, now); got != tc.want {
+		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
 		}
 	}

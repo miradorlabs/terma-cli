@@ -355,7 +355,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
 	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
-	refusal, refused := refusal(s.job.Refused, sum, complete, time.Now())
+	refusal, refused := refusal(s.job.Refused, sum, complete)
 	pause := false
 	switch {
 	case !out.idle:

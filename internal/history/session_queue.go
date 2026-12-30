@@ -257,7 +257,9 @@ func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
-	l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].Refused = stop.refused
+	if stop.refused {
+		l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].RefusedAt = time.Now().UTC()
+	}
 }
 
 type sessionQueue struct {
