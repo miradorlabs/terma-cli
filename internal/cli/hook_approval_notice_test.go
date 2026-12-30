@@ -113,7 +113,11 @@ func replaceFile(t *testing.T, path, content string) {
 func approvalNotice(t *testing.T, name string) string {
 	t.Helper()
 	var out bytes.Buffer
+	name, flag, _ := strings.Cut(name, " --")
 	cmd := &cobra.Command{Use: name}
+	if flag != "" {
+		cmd.Flags().Bool(flag, true, "")
+	}
 	cmd.SetErr(&out)
 	cmd.SetContext(t.Context())
 	testApp.tellHookApprovals(cmd, true)
@@ -208,6 +212,7 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
+		"JSON output":           {changed: true, command: "projects --json"},
 		"doctor says it itself": {changed: true, command: "doctor"},
 		"setup says it itself":  {changed: true, command: "setup"},
 		"an agent's hook":       {changed: true, command: "hook"},

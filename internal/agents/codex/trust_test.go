@@ -153,9 +153,15 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 	}
 	t.Setenv("HOME", root)
 	t.Setenv("USERPROFILE", root)
-	t.Chdir(root)
+	repo, linkedRepo := filepath.Join(root, "repo"), filepath.Join(root, "links", "repo")
+	if err := errors.Join(os.Mkdir(repo, 0o700), os.Mkdir(filepath.Dir(linkedRepo), 0o700), os.Symlink(repo, linkedRepo)); err != nil {
+		t.Fatal(err)
+	}
 	linked, resolved := filepath.Join(link, "hooks.json"), filepath.Join(home, "hooks.json")
-	for _, tc := range []struct{ codexHome, key string }{{"", linked}, {link, resolved}, {".codex", resolved}, {home, resolved}} {
+	for _, tc := range []struct{ dir, codexHome, key string }{
+		{root, "", linked}, {root, link, resolved}, {root, ".codex", resolved}, {root, home, resolved}, {linkedRepo, "../.codex", resolved},
+	} {
+		t.Chdir(tc.dir)
 		t.Setenv("CODEX_HOME", tc.codexHome)
 		for _, approved := range []string{linked, resolved, dotfiles} {
 			var record strings.Builder

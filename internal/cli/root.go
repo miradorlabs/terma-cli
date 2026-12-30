@@ -183,7 +183,7 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	if !interactive || (app.flags.output != "" && app.flags.output != "table") {
 		return false
 	}
-	for _, name := range []string{"dry-run", "print-config"} {
+	for _, name := range []string{"dry-run", "print-config", "json", "json-stream"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Value.String() == "true" {
 			return false
 		}

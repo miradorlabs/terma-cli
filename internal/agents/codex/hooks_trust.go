@@ -82,12 +82,19 @@ func approvalPath(hooksPath string) (string, error) {
 	if strings.TrimSpace(os.Getenv("CODEX_HOME")) == "" {
 		return hooksPath, nil
 	}
-	abs, err := filepath.Abs(hooksPath)
-	if err != nil {
-		return "", err
+	home, file := filepath.Split(hooksPath)
+	if !filepath.IsAbs(home) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		if wd, err = filepath.EvalSymlinks(wd); err != nil {
+			return "", err
+		}
+		home = filepath.Join(wd, home)
 	}
-	home, err := filepath.EvalSymlinks(filepath.Dir(abs))
-	return filepath.Join(home, filepath.Base(abs)), err
+	home, err := filepath.EvalSymlinks(home)
+	return filepath.Join(home, file), err
 }
 
 const codexTrustState = "codex-hook-trust.json"
