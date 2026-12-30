@@ -38,8 +38,8 @@ hook="$repo/.git/hooks/prepare-commit-msg"
 
 ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
 
-# bench <checkout> <label>: an agent session with a manifest, so the timed path includes
-# the staged-files intersection (the expensive branch), not the early exit.
+# bench <checkout> <label>: a commit with an agent's edit staged, which must stay fast and
+# carry no trailer.
 bench() {
   cd "$1"
   sid="018f3a2c-bench-$2"

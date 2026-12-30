@@ -15,9 +15,8 @@ func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents
 }
 
 // UnconfigureRelay removes terma's DeepSeek Harness plugin and its insert.
-func (Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
-	paths, err := removePlugin()
-	return agents.RelayResult{Paths: paths}, err
+func (Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
+	return removePlugin(token)
 }
 
 var _ agents.RelayExporter = Agent{}

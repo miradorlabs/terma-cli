@@ -10,6 +10,16 @@ they produce so agent spend can be traced to shipped code. It supports **Claude 
 (CLI and Desktop), **Codex** (CLI and Desktop), **GitHub Copilot** (CLI and VS Code) and
 **[OMP](https://github.com/can1357/oh-my-pi)**.
 
+> **terma 0.3.x is retired.** Since 0.3.4 it collects and sends nothing, and `terma setup`
+> and `terma update` only name the upgrade. Install the current terma, then run `terma setup`
+> with it; what follows describes 0.3.3 and earlier.
+>
+> | Installed with | Upgrade |
+> | --- | --- |
+> | Installer script | `curl -fsSL https://terma.ai/install.sh \| bash`, or on Windows `irm https://terma.ai/install.ps1 \| iex` |
+> | Homebrew | `brew upgrade terma` |
+> | npm | `npm install -g @miradorlabs/terma@latest` |
+
 ## Get started
 
 Install terma one of these ways, then run `terma setup` once.

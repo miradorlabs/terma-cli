@@ -2,17 +2,17 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// runRefresh is `terma update --refresh`: stops any lingering 0.3.x relay, removes its
-// service, unconfigures exporters, retires its token, and clears queued local telemetry.
+// runRefresh is `terma update --refresh`, which a 0.3.3 relay runs once it has installed this
+// release: it stops that relay for good (sunsetCleanup).
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
 	if err := app.sunsetCleanup(ctx); err != nil {
@@ -26,15 +26,14 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, stderr io.Writer) {
 	if !selfupdate.IsRelease(app.version) || app.stateDir == "" {
 		return
 	}
-	if !selfupdate.NeedsRefresh(app.stateDir, app.version) {
-		path := claim.TokenPath(app.stateDir)
-		_, active := os.Lstat(path)
-		_, pending := os.Lstat(path + ".sunset")
-		if os.IsNotExist(active) && os.IsNotExist(pending) {
-			return
-		}
+	if !selfupdate.NeedsRefresh(app.stateDir, app.version) && !claim.Enabled(app.stateDir) {
+		return
 	}
-	if err := app.sunsetCleanup(ctx); err != nil {
+	err := app.sunsetCleanup(ctx)
+	switch {
+	case errors.Is(err, errNewerState):
+		fmt.Fprintf(stderr, "terma: %v\n", err)
+	case err != nil:
 		fmt.Fprintf(stderr, "terma: sunset cleanup incomplete: %v\n", err)
 	}
 }

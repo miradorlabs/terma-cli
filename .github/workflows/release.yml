@@ -89,11 +89,13 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           npm version "$version" --no-git-tag-version
-          npm publish --access public --provenance
+          # Never `latest`, which stays on the current line. `~0.3`, what 0.3.x installs
+          # upgrade to, finds the version whatever its tag.
+          npm publish --access public --provenance --tag legacy-0.3
 
   # A release is done when it installs the way the README says. The published
-  # install.sh (the asset https://terma.ai/install.sh redirects to) on both
-  # platforms, and on macOS the cask GoReleaser just pushed to the tap.
+  # install.sh on both platforms, pinned to this release. A 0.3.x release pushes no
+  # cask, and must leave GitHub's "latest" on the current line.
   smoke:
     needs: goreleaser
     strategy:
@@ -111,21 +113,9 @@ jobs:
           got="$("${RUNNER_TEMP}/bin/terma" version)"
           [ "$got" = "terma ${GITHUB_REF_NAME#v}" ] || { echo "::error::install.sh installed '$got'"; exit 1; }
 
-      - name: brew install
-        if: runner.os == 'macOS'
+      - name: latest is still the current line
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          brew tap miradorlabs/tap
-          brew trust miradorlabs/tap || true # Homebrew >= 6 will not load an untrusted third-party tap
-          # GoReleaser pushed the cask before this job began, so `brew tap` normally
-          # already has it; the retry only covers a slow fetch.
-          cask="$(brew --repository)/Library/Taps/miradorlabs/homebrew-tap/Casks/terma.rb"
-          for attempt in 1 2 3 4 5 6; do
-            grep -qF "version \"${GITHUB_REF_NAME#v}\"" "$cask" && break
-            if [ "$attempt" -eq 6 ]; then
-              echo "::error::tap still has '$(grep -m1 '^  version' "$cask")' for ${GITHUB_REF_NAME}"; exit 1
-            fi
-            sleep 20; brew update --quiet
-          done
-          brew install --cask miradorlabs/tap/terma
-          got="$("$(brew --prefix)/bin/terma" version)"
-          [ "$got" = "terma ${GITHUB_REF_NAME#v}" ] || { echo "::error::brew installed '$got'"; exit 1; }
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          case "$latest" in v0.3.*) echo "::error::GitHub's latest release is $latest"; exit 1 ;; esac

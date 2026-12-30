@@ -14,8 +14,7 @@ func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents
 
 // UnconfigureRelay removes terma's exporter from Gemini CLI.
 func (Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
-	paths, err := disconnectRelay(token)
-	return agents.RelayResult{Paths: paths}, err
+	return disconnectRelay(token)
 }
 
 var _ agents.RelayExporter = Agent{}

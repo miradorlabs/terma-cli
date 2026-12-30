@@ -80,7 +80,9 @@ async function main() {
 
   installArchive(archive, asset);
   console.error(`terma: installed ${version}`);
-  console.error('terma: next, run `terma setup` in a terminal.');
+  console.error(version.startsWith('v0.3.')
+    ? 'terma: terma 0.3.x is retired and collects nothing. Install @miradorlabs/terma@latest, then run `terma setup` in a terminal.'
+    : 'terma: next, run `terma setup` in a terminal.');
 }
 
 // Keep verified bytes in a private, unpredictable directory until extraction

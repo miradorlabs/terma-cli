@@ -20,12 +20,12 @@ func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents
 }
 
 // UnconfigureRelay removes terma's Pi extension.
-func (Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
+func (Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
 	dir, err := agentDir()
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	return relayexport.RemoveOwn(filepath.Join(dir, "extensions", "terma.ts"))
+	return relayexport.RemoveOwn(filepath.Join(dir, "extensions", "terma.ts"), token)
 }
 
 // agentDir is Pi's user configuration directory: PI_CODING_AGENT_DIR, else ~/.pi/agent.

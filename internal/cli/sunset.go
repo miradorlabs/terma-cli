@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,9 +11,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
@@ -22,7 +26,8 @@ import (
 const sunsetSummary = "terma 0.3.x (team orgs) is deprecated and telemetry is disabled"
 
 // upgradeCommand returns the command that upgrades this installation from 0.3.x to the
-// latest terma CLI for personal orgs.
+// latest terma CLI for personal orgs, in place: a second copy elsewhere could leave this one
+// first on PATH.
 func upgradeCommand(exe, version, goos string) string {
 	if m, ok := selfupdate.ManagedBy(exe, version); ok {
 		switch m.Name {
@@ -30,15 +35,33 @@ func upgradeCommand(exe, version, goos string) string {
 			return m.Command
 		case "npm":
 			if m.Project != "" {
-				return "npm install @miradorlabs/terma@latest"
+				return "npm install --prefix " + quoteArg(m.Project, goos) + " @miradorlabs/terma@latest"
 			}
 			return "npm install -g @miradorlabs/terma@latest"
 		}
 	}
 	if goos == "windows" {
-		return "irm https://terma.ai/install.ps1 | iex"
+		slashed := strings.ReplaceAll(exe, `\`, "/")
+		install := "irm https://terma.ai/install.ps1 | iex"
+		dir, ok := strings.CutSuffix(slashed, "/terma.exe")
+		if !ok || strings.HasSuffix(strings.ToLower(dir), "/appdata/local/programs/terma") {
+			return install
+		}
+		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(dir)], goos) + "; " + install
 	}
-	return "curl -fsSL https://terma.ai/install.sh | bash"
+	dir, ok := strings.CutSuffix(exe, "/terma")
+	if !ok || strings.HasSuffix(dir, "/.local/bin") {
+		return "curl -fsSL https://terma.ai/install.sh | bash"
+	}
+	return "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR=" + quoteArg(dir, goos) + " bash"
+}
+
+// quoteArg single-quotes s for the shell a command is pasted into: PowerShell on Windows.
+func quoteArg(s, goos string) string {
+	if goos == "windows" {
+		return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func (app *App) upgradeCmd() string {
@@ -77,86 +100,170 @@ func (app *App) renderSunsetDoctor(out io.Writer) {
 	doctor.RenderSummary(out, doctor.Build([]doctor.Check{check}))
 }
 
+// errNewerState means the machine belongs to a personal-org terma (0.4 and later), which
+// shares 0.3.x's directories.
+var errNewerState = errors.New("this machine is set up with a newer terma, which this 0.3.x binary leaves untouched; use the latest terma CLI")
+
+// checkLegacyState refuses state a personal-org terma owns: one that is set up marks it, and
+// one that was torn down leaves its retired relay token, which names an account.
 func (app *App) checkLegacyState() error {
-	// Personal-org releases share these directories but mark their state at setup.
-	if _, err := os.Lstat(filepath.Join(app.stateDir, "format")); !errors.Is(err, os.ErrNotExist) {
-		if err != nil {
-			return err
-		}
-		return errors.New("leaving newer terma state untouched; use the latest terma CLI")
+	if _, err := os.Lstat(filepath.Join(app.stateDir, "format")); err == nil {
+		return errNewerState
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if newer, err := jsonHas(filepath.Join(app.stateDir, daemon.RetiredTokenFile), "account"); newer || err != nil {
+		return cmp.Or(err, errNewerState)
 	}
 	return nil
 }
 
-func (app *App) exporterToken() (string, error) {
-	path := claim.TokenPath(app.stateDir)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		data, err = os.ReadFile(path + ".sunset")
+// checkLegacyConfig is checkLegacyState for a command that writes config.json, whose newer
+// profile fields a 0.3.x write would drop.
+func (app *App) checkLegacyConfig() error {
+	if err := app.checkLegacyState(); err != nil {
+		return err
 	}
+	data, err := os.ReadFile(config.Path(app.dir))
 	if errors.Is(err, os.ErrNotExist) {
-		return "", nil
+		return nil
 	}
 	if err != nil {
-		return "", err
+		return err
 	}
-	token := strings.TrimSpace(string(data))
-	if token == "" {
-		return "", errors.New("empty relay token: cannot identify exporter settings")
+	var file struct {
+		Profiles map[string]map[string]json.RawMessage `json:"profiles"`
 	}
-	return token, nil
+	if json.Unmarshal(data, &file) != nil {
+		return nil // the write itself reports a file it cannot parse
+	}
+	for _, profile := range file.Profiles {
+		for _, key := range []string{"account", "project", "project_name", "server_key_generation"} {
+			if _, ok := profile[key]; ok {
+				return errNewerState
+			}
+		}
+	}
+	return nil
 }
 
+// jsonHas reports whether the JSON object at path has key; a missing or malformed file has none.
+func jsonHas(path, key string) (bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(data, &doc) != nil {
+		return false, nil
+	}
+	_, ok := doc[key]
+	return ok, nil
+}
+
+// relayLockWait is how long the relay's lock may take to come free once the relay was told
+// to stop; other holders only probe it.
+const relayLockWait = 2 * time.Second
+
+// withStoppedRelay stops a 0.3.x relay and runs fn holding its lock, the one a newer setup
+// takes before it replaces this state, so neither changes it under the other. The token is
+// set aside first: a relay that still finds it sends a heartbeat as it exits, and one
+// without it never starts again.
+func (app *App) withStoppedRelay(fn func() error) error {
+	dir := claim.Dir(app.stateDir)
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		return fn()
+	}
+	lockPath := filepath.Join(dir, daemon.LockFile)
+	unlock, err := flock.TryLock(lockPath)
+	if flock.IsBusy(err) {
+		asideErr := app.setTokenAside()
+		daemon.Stop(dir)
+		ctx, cancel := context.WithTimeout(context.Background(), relayLockWait)
+		defer cancel()
+		if unlock, err = flock.Lock(ctx, lockPath); err != nil {
+			return errors.Join(asideErr, fmt.Errorf("the 0.3.x relay is still running: stop its process, then run `terma doctor` again (%w)", err))
+		}
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	// A newer setup may have replaced this state while the relay stopped.
+	if err := app.checkLegacyState(); err != nil {
+		return err
+	}
+	// Under the lock no relay runs, so the record of the last one names no process to signal.
+	if err := os.Remove(filepath.Join(dir, daemon.RunFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return errors.Join(app.setTokenAside(), fn())
+}
+
+// setTokenAside keeps the relay's token where teardown, and a newer terma's setup, look for
+// it to recognise the agent settings that present it.
+func (app *App) setTokenAside() error {
+	org, authURL := "", ""
+	if cfg, err := app.loadConfig(); err == nil {
+		org, authURL = daemon.Identity(cfg)
+	}
+	if err := daemon.RetireToken(app.stateDir, org, authURL); err != nil {
+		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s writable, then run `terma doctor` again (%w)", claim.Dir(app.stateDir), err)
+	}
+	return nil
+}
+
+// clearRelayState removes what the relay kept, except its lock, which the caller holds.
+func (app *App) clearRelayState() (removed bool, err error) {
+	dir := claim.Dir(app.stateDir)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var errs []error
+	for _, e := range entries {
+		if e.Name() != daemon.LockFile {
+			removed = true
+			errs = append(errs, os.RemoveAll(filepath.Join(dir, e.Name())))
+		}
+	}
+	return removed, errors.Join(errs...)
+}
+
+// sunsetCleanup stops the relay, its service and what waited to be sent. It leaves the
+// agents' settings alone: they send to a relay that is gone, and only an explicit teardown,
+// or the setup of a newer terma, changes another tool's files.
 func (app *App) sunsetCleanup(ctx context.Context) error {
 	if app.stateDir == "" {
+		return nil
+	}
+	if _, err := os.Stat(app.stateDir); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err := app.checkLegacyState(); err != nil {
 		return err
 	}
-	var errs []error
-
-	// A 0.3.3 relay sends an exit heartbeat if its active token still exists at
-	// shutdown. Keep it under a different name until exporter cleanup succeeds.
-	path := claim.TokenPath(app.stateDir)
-	if err := os.Rename(path, path+".sunset"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		errs = append(errs, err)
-	}
-	if app.removeRelayService != nil && service.Supported() {
-		if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	dir := claim.Dir(app.stateDir)
-	if _, err := os.Stat(dir); err == nil {
-		daemon.Stop(dir)
-		if daemon.Running(dir) {
-			return errors.New("the relay is still running; retry once it stops")
-		}
-	}
-
-	token, err := app.exporterToken()
-	if err != nil {
-		errs = append(errs, err)
-	} else if token != "" && app.agents != nil {
-		for _, e := range app.agents.With[agents.RelayExporter]() {
-			if _, err := e.UnconfigureRelay(ctx, token); err != nil {
-				errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
+	return app.withStoppedRelay(func() error {
+		var errs []error
+		if app.removeRelayService != nil && service.Supported() {
+			if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
+				errs = append(errs, fmt.Errorf("remove the relay service: %w", err))
 			}
 		}
-	}
-
-	if err := os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)); err != nil {
-		errs = append(errs, err)
-	}
-	if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
-		errs = append(errs, err)
-	}
-	if len(errs) != 0 {
-		return errors.Join(errs...)
-	}
-	if err := os.RemoveAll(dir); err != nil {
-		return err
-	}
-	return selfupdate.SaveRefreshed(app.stateDir, app.version)
+		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)))
+		if claim.Enabled(app.stateDir) {
+			return errors.Join(errs...) // the token could not be set aside: keep it, and retry
+		}
+		_, err := app.clearRelayState()
+		if err := errors.Join(append(errs, err)...); err != nil {
+			return err
+		}
+		return selfupdate.SaveRefreshed(app.stateDir, app.version)
+	})
 }

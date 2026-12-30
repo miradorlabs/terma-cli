@@ -50,7 +50,7 @@ func TestRemovePluginTakesOutItsInsert(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
 	patch := filepath.Join(home, "cordis.patch.yml")
-	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180"}
+	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180", Headers: map[string]string{"Authorization": "Bearer tok"}}
 	for _, mine := range []string{"- insert:\n    - id: mine\n", ""} {
 		if err := os.Remove(patch); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
@@ -64,7 +64,10 @@ func TestRemovePluginTakesOutItsInsert(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if changed, err := removePlugin(); err != nil || len(changed) != 2 {
+		if left, err := removePlugin("another"); err != nil || len(left.Paths) != 0 || len(left.Notes) != 1 {
+			t.Fatalf("removePlugin of another setup's plugin = %v, %v", left, err)
+		}
+		if changed, err := removePlugin("tok"); err != nil || len(changed.Paths) != 2 {
 			t.Fatalf("removePlugin = %v, %v", changed, err)
 		}
 		got, err := os.ReadFile(patch)

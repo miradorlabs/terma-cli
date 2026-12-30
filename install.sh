@@ -238,4 +238,7 @@ case ":$PATH:" in
       esac
     fi ;;
 esac
-say "Next: run ${next}."
+case "$("$dest/terma" version 2>/dev/null)" in
+  "terma 0.3."*) say "Note: terma 0.3.x is retired and collects nothing. Install the current terma with \`curl -fsSL https://terma.ai/install.sh | bash\`, then run \`terma setup\`." ;;
+  *) say "Next: run ${next}." ;;
+esac

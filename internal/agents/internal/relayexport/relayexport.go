@@ -2,10 +2,12 @@
 package relayexport
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -41,15 +43,58 @@ func Unnative(h harness.Harness) (agents.RelayResult, error) {
 	return out, nil
 }
 
-// RemoveOwn deletes the file or directory terma wrote as an agent's relay exporter.
-func RemoveOwn(path string) (agents.RelayResult, error) {
-	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+// RemoveOwn deletes the file or directory terma wrote as an agent's relay exporter, which
+// holds the relay's token. One that does not is the developer's, or another setup's sharing
+// this home, and stays with a note.
+func RemoveOwn(path, token string) (agents.RelayResult, error) {
+	owned, err := Holds(path, token)
+	if errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, nil
+	}
+	if err != nil {
+		return agents.RelayResult{}, err
+	}
+	if !owned {
+		return agents.RelayResult{Notes: []string{LeftAlone(path)}}, nil
 	}
 	if err := os.RemoveAll(path); err != nil {
 		return agents.RelayResult{}, err
 	}
 	return agents.RelayResult{Paths: []string{path}}, nil
+}
+
+// LeftAlone is the note for a file that cannot be told to be this setup's.
+func LeftAlone(path string) string {
+	return "Left " + output.TildePath(path) + " in place: it does not hold this setup's relay token. Delete it if terma wrote it."
+}
+
+// Holds reports whether the file at path, or one in the directory there, holds token.
+func Holds(path, token string) (bool, error) {
+	if _, err := os.Lstat(path); err != nil {
+		return false, err
+	}
+	if token == "" {
+		return false, nil
+	}
+	found := false
+	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(data, []byte(token)) {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found, err
 }
 
 // NativePointed reports whether h's exporter sends to the relay at addr.

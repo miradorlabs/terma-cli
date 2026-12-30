@@ -80,7 +80,7 @@ func TestDisconnectRelayLeavesSettingsWithoutTheToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, token := range []string{"tok", ""} {
-		if changed, err := disconnectRelay(token); err != nil || len(changed) > 0 {
+		if changed, err := disconnectRelay(token); err != nil || len(changed.Paths) > 0 {
 			t.Fatalf("disconnectRelay(%q) = %v, %v", token, changed, err)
 		}
 	}

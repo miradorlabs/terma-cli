@@ -61,23 +61,28 @@ func (m Manager) installWindows(path string) error {
 	return m.StartSupervisor()
 }
 
-func (m Manager) removeWindows(path string) error {
+// removeWindows removes the Run key's value and the launcher, whichever is there, and reports
+// whether either was.
+func (m Manager) removeWindows(path string) (removed bool, err error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
 	if err == nil {
-		if err := key.DeleteValue(m.Name); err != nil && !errors.Is(err, registry.ErrNotExist) {
-			_ = key.Close()
-			return fmt.Errorf("remove the Run key's value: %w", err)
-		}
+		err = key.DeleteValue(m.Name)
+		removed = err == nil
 		_ = key.Close()
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if err != nil && !errors.Is(err, registry.ErrNotExist) {
+		return false, fmt.Errorf("remove the Run key's value: %w", err)
+	}
+	if err := os.Remove(path); err == nil {
+		removed = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return removed, err
 	}
 	// Without its launcher the supervisor stops the relay and exits.
 	if !waitSupervisorGone(m.RelayDir) && m.StopRelay != nil {
 		m.StopRelay()
 	}
-	return nil
+	return removed, nil
 }
 
 // startWindows starts the supervisor the Run key would start at logon, unless one runs.

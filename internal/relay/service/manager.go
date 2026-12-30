@@ -292,6 +292,9 @@ func (m Manager) Remove(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if runtime.GOOS == "windows" {
+		return m.removeWindows(path) // the Run key may outlive its launcher
+	}
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return false, nil
 	}
@@ -302,8 +305,6 @@ func (m Manager) Remove(ctx context.Context) (bool, error) {
 		}
 	case "linux":
 		_, _ = systemctl(ctx, "disable", "--now", m.Name+".service")
-	case "windows":
-		return true, m.removeWindows(path)
 	}
 	if err := os.Remove(path); err != nil {
 		return false, err

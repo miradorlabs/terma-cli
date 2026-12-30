@@ -251,5 +251,9 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
   } finally {
     $envKey.Dispose()
   }
-  Say "Next: run $next."
+  if ($installed -like 'terma 0.3.*') {
+    Say 'Note: terma 0.3.x is retired and collects nothing. Install the current terma with `irm https://terma.ai/install.ps1 | iex`, then run `terma setup`.'
+  } else {
+    Say "Next: run $next."
+  }
 }

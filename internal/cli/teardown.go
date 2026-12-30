@@ -19,7 +19,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/globalmode"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -97,7 +96,7 @@ func (app *App) globalMode() globalmode.Machine {
 }
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
-	token, err := app.exporterToken()
+	token, err := daemon.RetiredToken(app.stateDir)
 	if err != nil {
 		return err
 	}
@@ -135,9 +134,14 @@ func (app *App) hookStateDirs() []string {
 // relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
 // relay's token aside for a setup under the same sign-in (daemon.RetireToken).
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
-	if err := app.checkLegacyState(); err != nil {
+	if err := app.checkLegacyConfig(); err != nil {
 		return err
 	}
+	return app.withStoppedRelay(func() error { return app.undoStopped(ctx, out, keepToken) })
+}
+
+// undoStopped is undoSetup once no relay runs.
+func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) error {
 	// Before the journals and the relay's token, which recognise what terma wrote, go.
 	if err := app.releaseDeselected(ctx, nil, relayReport{
 		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
@@ -166,22 +170,19 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
 	_ = os.Remove(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
-	// Without its token the relay refuses to run and hooks write no claims, so no hook can
-	// start it again. It goes first, so nothing restarts the relay stopped below.
-	if err := app.retireRelayToken(keepToken); err != nil {
-		return fmt.Errorf("remove the relay's token: %w", err)
+	if !keepToken {
+		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
+			return fmt.Errorf("remove the relay's token: %w", err)
+		}
 	}
-	if removed, err := daemon.RemoveService(ctx, app.stateDir); err != nil {
+	if removed, err := app.removeRelayService(ctx, app.stateDir); err != nil {
 		return fmt.Errorf("remove the relay service: %w", err)
 	} else if removed {
 		fmt.Fprintln(out, "Removed the relay service.")
 	}
-	dir := claim.Dir(app.stateDir)
-	if _, err := os.Stat(dir); err == nil {
-		daemon.Stop(dir)
-		if err := os.RemoveAll(dir); err != nil {
-			return fmt.Errorf("remove the relay's state: %w", err)
-		}
+	if removed, err := app.clearRelayState(); err != nil {
+		return fmt.Errorf("remove the relay's state: %w", err)
+	} else if removed {
 		fmt.Fprintln(out, "Stopped the relay and removed its state.")
 	}
 	// Only a warning: everything that had to happen in order has, and --sign-out still should.
@@ -202,19 +203,6 @@ func (app *App) removeHookState() error {
 		return fmt.Errorf("remove the hooks' state: %w", err)
 	}
 	return nil
-}
-
-// retireRelayToken removes the relay's token, keeping it for this sign-in when keep.
-func (app *App) retireRelayToken(keep bool) error {
-	org, authURL := "", ""
-	if !keep {
-		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
-			return err
-		}
-	} else if cfg, err := app.loadConfig(); err == nil {
-		org, authURL = daemon.Identity(cfg)
-	}
-	return daemon.RetireToken(app.stateDir, org, authURL)
 }
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")

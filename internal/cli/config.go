@@ -139,7 +139,7 @@ func (app *App) newConfigUseCommand() *cobra.Command {
 		Short: "Switch the active profile",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := app.checkLegacyState(); err != nil {
+			if err := app.checkLegacyConfig(); err != nil {
 				return err
 			}
 			name := args[0]
@@ -173,7 +173,7 @@ deployment and switch between them.`,
 			if apiURL == "" && authURL == "" && appURL == "" && otlpURL == "" {
 				return fmt.Errorf("nothing to set — pass --api-url, --auth-url, --app-url, or --otlp-url")
 			}
-			if err := app.checkLegacyState(); err != nil {
+			if err := app.checkLegacyConfig(); err != nil {
 				return err
 			}
 			cfg, err := app.loadConfig()

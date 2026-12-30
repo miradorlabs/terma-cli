@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
@@ -106,35 +107,35 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 // relayTelemetryKeys are the telemetry settings connectRelay writes.
 var relayTelemetryKeys = []string{"enabled", "target", "otlpEndpoint", "otlpProtocol", "logPrompts", "traces"}
 
-// disconnectRelay removes terma's extension and the telemetry settings still sending to the relay with token.
-func disconnectRelay(token string) ([]string, error) {
+// disconnectRelay removes terma's extension and the telemetry settings, when those settings
+// send to the relay with token: the extension itself names no relay.
+func disconnectRelay(token string) (agents.RelayResult, error) {
+	none := agents.RelayResult{}
 	extension, err := extensionDir()
 	if err != nil {
-		return nil, err
-	}
-	removed, err := relayexport.RemoveOwn(extension)
-	if err != nil {
-		return nil, err
+		return none, err
 	}
 	settings, err := settingsPath()
 	if err != nil {
-		return removed.Paths, err
+		return none, err
+	}
+	data, err := os.ReadFile(settings)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return none, err
 	}
 	// Only settings holding the token are terma's to parse: the developer's own may not be JSON.
-	data, err := os.ReadFile(settings)
-	if token != "" && err != nil && !errors.Is(err, os.ErrNotExist) {
-		return removed.Paths, err
-	}
-	if token == "" || !bytes.Contains(data, []byte("/"+token)) {
-		return removed.Paths, nil
-	}
 	doc := map[string]any{}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return removed.Paths, fmt.Errorf("%s does not parse as JSON, so terma leaves it alone: %w", settings, err)
+	if token != "" && bytes.Contains(data, []byte("/"+token)) {
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return none, fmt.Errorf("%s does not parse as JSON, so terma leaves it alone: %w", settings, err)
+		}
 	}
 	tel, _ := doc["telemetry"].(map[string]any)
-	if ep, _ := tel["otlpEndpoint"].(string); !strings.HasSuffix(ep, "/"+token) {
-		return removed.Paths, nil
+	if ep, _ := tel["otlpEndpoint"].(string); token == "" || !strings.HasSuffix(ep, "/"+token) {
+		if _, err := os.Lstat(extension); err == nil {
+			return agents.RelayResult{Notes: []string{relayexport.LeftAlone(extension)}}, nil
+		}
+		return none, nil
 	}
 	// Gemini's earlier values were not kept, so terma's keys go.
 	for _, k := range relayTelemetryKeys {
@@ -145,9 +146,13 @@ func disconnectRelay(token string) ([]string, error) {
 	}
 	out, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
-		return removed.Paths, err
+		return none, err
 	}
-	return append(removed.Paths, settings), config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
+	// The extension first: the settings are what shows it is terma's, should this run again.
+	if err := os.RemoveAll(extension); err != nil {
+		return none, err
+	}
+	return agents.RelayResult{Paths: []string{extension, settings}}, config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
 }
 
 // shellQuoteArgs renders args as one POSIX shell command line, as Gemini runs hooks.

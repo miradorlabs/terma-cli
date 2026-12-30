@@ -11,6 +11,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -87,9 +88,7 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 			t.Fatalf("teardown output unexpected:\n%s", out)
 		}
 	}
-	if _, err := os.Stat(relayDir); !os.IsNotExist(err) {
-		t.Errorf("the relay's state survived teardown: %v", err)
-	}
+	requireOnlyRelayLock(t, stateDir)
 	if claim.Enabled(testApp.stateDir) {
 		t.Error("hooks would still claim sessions for the relay")
 	}
@@ -104,6 +103,21 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	for _, kept := range []string{credentials, binding} {
 		if _, err := os.Stat(kept); err != nil {
 			t.Errorf("teardown removed %s: %v", kept, err)
+		}
+	}
+}
+
+// requireOnlyRelayLock fails unless all that is left of the relay is its lock, which a newer
+// terma's setup may be waiting on.
+func requireOnlyRelayLock(t *testing.T, stateDir string) {
+	t.Helper()
+	entries, err := os.ReadDir(claim.Dir(stateDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != daemon.LockFile {
+			t.Errorf("the relay's %s survived", e.Name())
 		}
 	}
 }
@@ -198,6 +212,48 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	}
 	if !strings.Contains(out, "Gemini CLI no longer sends to the local relay") {
 		t.Errorf("teardown did not say what it removed:\n%s", out)
+	}
+}
+
+// A file that does not hold this setup's relay token is the developer's, or belongs to
+// another setup sharing the home: teardown leaves it and says so.
+func TestTeardownLeavesFilesItCannotProveAreIts(t *testing.T) {
+	home, _, stateDir, _ := nateTestEnvironment(t)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	seedRelayExporters(t, stateDir, "pi", "dsh", "gemini", "opencode", "hermes")
+	opencode, err := harnessOf(t, "opencode").ConfigPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []string{
+		filepath.Join(home, ".pi", "agent", "extensions", "terma.ts"),
+		filepath.Join(home, ".dsh", "plugins", "terma-relay.mjs"),
+		filepath.Join(home, ".dsh", "cordis.patch.yml"),
+		filepath.Join(home, ".gemini", "extensions", "terma", "gemini-extension.json"),
+		filepath.Join(home, ".gemini", "settings.json"),
+		filepath.Join(home, ".hermes", "plugins", "terma", "__init__.py"),
+		opencode,
+	}
+	for _, token := range []string{"another-setups-token\n", ""} {
+		if err := os.MkdirAll(claim.Dir(stateDir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(claim.TokenPath(stateDir), []byte(token), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := runTerma(t, "teardown", "--yes")
+		if err != nil {
+			t.Fatalf("teardown with token %q: %v\n%s", token, err, out)
+		}
+		for _, f := range files {
+			if _, err := os.Stat(f); err != nil {
+				t.Errorf("teardown with token %q removed %s: %v", token, f, err)
+			}
+		}
+		if !strings.Contains(out, "in place: it does not hold this setup's relay token") {
+			t.Errorf("teardown did not name what it left:\n%s", out)
+		}
+		requireOnlyRelayLock(t, stateDir)
 	}
 }
 

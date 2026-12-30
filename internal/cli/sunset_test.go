@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,7 +17,10 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -258,51 +264,191 @@ func TestUpdateRefreshStopsRelayAndClearsLocalTelemetry(t *testing.T) {
 	if claim.Enabled(stateDir) {
 		t.Error("update --refresh left relay token active")
 	}
-	if _, err := os.Stat(claim.Dir(stateDir)); !os.IsNotExist(err) {
-		t.Errorf("update --refresh left relay state dir: %v", err)
-	}
+	requireOnlyRelayLock(t, stateDir)
 	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
 		t.Errorf("update --refresh left spool dir: %v", err)
 	}
 	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
 		t.Error("update --refresh did not record refreshed version")
 	}
+	if kept, err := daemon.RetiredToken(stateDir); err != nil || kept != "tok-0123456789abcdef" {
+		t.Errorf("update --refresh kept token %q, %v; teardown and terma 0.4 need it", kept, err)
+	}
 	if hits.Load() != 0 {
 		t.Fatalf("backend received %d requests, want 0", hits.Load())
 	}
 }
 
-func TestUpdateRefreshUnconfiguresTokenDependentExportersBeforeRetiringToken(t *testing.T) {
-	srv, hits := failOnAnyBackendRequest(t)
+func releaseVersion(t *testing.T) {
+	t.Helper()
+	prev := testApp.version
+	testApp.version = "0.3.4"
+	t.Cleanup(func() { testApp.version = prev })
+}
+
+// Cleanup runs by itself, so it changes no agent's files, not even a hand-written one at a
+// path terma uses. The explicit teardown after it still finds what setup wrote, also when
+// cleanup ran without the environment that says where.
+func TestCleanupLeavesAgentFilesToTeardown(t *testing.T) {
+	srv, _ := failOnAnyBackendRequest(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	t.Setenv("GEMINI_CLI_HOME", home)
 	_, stateDir := seedActiveSetup(t, srv)
 	seedRelayExporters(t, stateDir, "gemini")
-	prevVersion := testApp.version
-	testApp.version = "v0.3.4"
-	t.Cleanup(func() { testApp.version = prevVersion })
-
-	geminiSettings := filepath.Join(home, ".gemini", "settings.json")
-	if data, err := os.ReadFile(geminiSettings); err != nil || !strings.Contains(string(data), "otlpEndpoint") {
-		t.Fatalf("expected seeded Gemini settings with otlpEndpoint: err=%v\n%s", err, data)
+	releaseVersion(t)
+	mine := filepath.Join(home, "pi", "extensions", "terma.ts")
+	if err := os.MkdirAll(filepath.Dir(mine), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mine, []byte("// my own\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(home, ".gemini", "settings.json")
+	before, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
 	}
 
+	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
 	if out, err := runTerma(t, "update", "--refresh"); err != nil {
 		t.Fatalf("update --refresh: %v\n%s", err, out)
 	}
-	if data, _ := os.ReadFile(geminiSettings); strings.Contains(string(data), "otlpEndpoint") {
-		t.Errorf("Gemini settings retained otlpEndpoint after update --refresh:\n%s", data)
-	}
-	if _, err := os.Stat(filepath.Join(home, ".gemini", "extensions", "terma")); !os.IsNotExist(err) {
-		t.Errorf("Gemini extension survived update --refresh: %v", err)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	if after, _ := os.ReadFile(settings); string(after) != string(before) {
+		t.Errorf("cleanup changed Gemini's settings:\n%s", after)
 	}
 	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
-		t.Fatalf("subsequent teardown failed: %v\n%s", err, out)
+		t.Fatalf("teardown: %v\n%s", err, out)
 	}
-	if hits.Load() != 0 {
-		t.Fatalf("backend received %d requests, want 0", hits.Load())
+	if after, _ := os.ReadFile(settings); strings.Contains(string(after), "otlpEndpoint") {
+		t.Errorf("teardown after cleanup left Gemini exporting:\n%s", after)
 	}
+	if data, _ := os.ReadFile(mine); string(data) != "// my own\n" {
+		t.Errorf("a hand-written Pi extension did not survive: %q", data)
+	}
+}
+
+// A newer setup that takes over while cleanup waits for the old relay keeps all of its state.
+func TestCleanupStopsWhenANewerSetupTakesOver(t *testing.T) {
+	srv, _ := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	releaseVersion(t)
+	unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- testApp.sunsetCleanup(t.Context()) }()
+	for deadline := time.Now().Add(time.Second); claim.Enabled(stateDir); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("cleanup did not set the old token aside")
+		}
+	}
+	for path, content := range map[string]string{
+		filepath.Join(stateDir, "format"): "1\n", claim.TokenPath(stateDir): "newer-token\n",
+		filepath.Join(stateDir, spool.Dir, "newer"): "queued",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unlock()
+	if err := <-done; !errors.Is(err, errNewerState) {
+		t.Fatalf("cleanup = %v, want %v", err, errNewerState)
+	}
+	if data, _ := os.ReadFile(claim.TokenPath(stateDir)); string(data) != "newer-token\n" {
+		t.Errorf("the newer setup's token became %q", data)
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir, "newer")); err != nil {
+		t.Errorf("the newer setup's queue went: %v", err)
+	}
+}
+
+// 0.4's teardown removes its marker and leaves a retired token and profile that name an account.
+func TestSunsetLeavesATornDownPersonalOrgSetupAlone(t *testing.T) {
+	configDir, stateDir := t.TempDir(), t.TempDir()
+	useDirs(t, configDir, stateDir)
+	releaseVersion(t)
+	retired := filepath.Join(stateDir, daemon.RetiredTokenFile)
+	files := map[string]string{
+		retired:                `{"token":"newer","account":"user:1","auth_url":"https://auth.terma.ai"}`,
+		config.Path(configDir): `{"active_profile":"default","profiles":{"default":{"account":"user:1"},"other":{}}}`,
+	}
+	for path, content := range files {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(args ...string) {
+		t.Helper()
+		if out, err := runTerma(t, args...); err == nil {
+			t.Errorf("%v succeeded:\n%s", args, out)
+		}
+		for path, content := range files {
+			if data, _ := os.ReadFile(path); string(data) != content {
+				t.Errorf("%v changed %s: %s", args, path, data)
+			}
+		}
+	}
+	for _, args := range [][]string{{"doctor"}, {"update", "--refresh"}, {"config", "use", "other"}, {"teardown", "--yes"}} {
+		check(args...)
+	}
+	// Signed out as well, only the profile says so.
+	if err := os.Remove(retired); err != nil {
+		t.Fatal(err)
+	}
+	delete(files, retired)
+	check("config", "use", "other")
+	check("teardown", "--yes")
+}
+
+func TestAnEmptyTokenBlocksNeitherRefreshNorTeardown(t *testing.T) {
+	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
+		srv, _ := failOnAnyBackendRequest(t)
+		_, stateDir := seedActiveSetup(t, srv)
+		releaseVersion(t)
+		if err := os.WriteFile(claim.TokenPath(stateDir), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := runTerma(t, args...); err != nil {
+			t.Errorf("%v: %v\n%s", args, err, out)
+		}
+		requireOnlyRelayLock(t, stateDir)
+	}
+}
+
+// A token that cannot be set aside leaves the old relay enabled, which cleanup must say.
+func TestCleanupSaysWhenTheRelayIsNotDisabled(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs directory permissions to bind")
+	}
+	srv, _ := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	releaseVersion(t)
+	dir := claim.Dir(stateDir)
+	if err := os.WriteFile(filepath.Join(dir, daemon.LockFile), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	out, err := runTerma(t, "update", "--refresh")
+	if err == nil || !strings.Contains(err.Error(), "not disabled yet: make "+dir+" writable") {
+		t.Fatalf("update --refresh = %v\n%s", err, out)
+	}
+	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {
+		t.Error("cleanup was recorded as done")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "update", "--refresh"); err != nil {
+		t.Fatalf("retry: %v\n%s", err, out)
+	}
+	requireOnlyRelayLock(t, stateDir)
 }
 
 func TestDoctorRunsSunsetCleanupDespiteNonZeroExit(t *testing.T) {
@@ -319,9 +465,7 @@ func TestDoctorRunsSunsetCleanupDespiteNonZeroExit(t *testing.T) {
 	if claim.Enabled(stateDir) {
 		t.Error("terma doctor left relay token active after external upgrade")
 	}
-	if _, err := os.Stat(claim.Dir(stateDir)); !os.IsNotExist(err) {
-		t.Errorf("terma doctor left relay state dir: %v", err)
-	}
+	requireOnlyRelayLock(t, stateDir)
 	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
 		t.Errorf("terma doctor left spool dir: %v", err)
 	}
@@ -355,59 +499,31 @@ func TestSunsetLeavesPersonalOrgSetupAlone(t *testing.T) {
 	}
 }
 
-func TestSunsetCleanupRetriesWhenExporterFails(t *testing.T) {
-	srv, hits := failOnAnyBackendRequest(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("GEMINI_CLI_HOME", home)
+// A service that could not be removed is tried again by the next command.
+func TestCleanupRetriesWhenTheServiceCannotBeRemoved(t *testing.T) {
+	if !service.Supported() {
+		t.Skip("no relay service on this platform")
+	}
+	srv, _ := failOnAnyBackendRequest(t)
 	_, stateDir := seedActiveSetup(t, srv)
-	seedRelayExporters(t, stateDir, "gemini")
-	prevVersion := testApp.version
-	testApp.version = "v0.3.4"
-	t.Cleanup(func() { testApp.version = prevVersion })
-
-	// Corrupt settings while retaining the token substring so UnconfigureRelay fails.
-	geminiSettings := filepath.Join(home, ".gemini", "settings.json")
-	validData, err := os.ReadFile(geminiSettings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(geminiSettings, []byte("{/tok-0123456789abcdef"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	releaseVersion(t)
+	prev := testApp.removeRelayService
+	t.Cleanup(func() { testApp.removeRelayService = prev })
+	testApp.removeRelayService = func(context.Context, string) (bool, error) { return false, errors.New("busy") }
 
 	if out, err := runTerma(t, "update", "--refresh"); err == nil || strings.Contains(out, "Stopped") {
-		t.Fatalf("expected update --refresh to report exporter failure: %v\n%s", err, out)
+		t.Fatalf("update --refresh = %v\n%s", err, out)
+	}
+	if claim.Enabled(stateDir) {
+		t.Error("the old relay is still enabled")
 	}
 	if !selfupdate.NeedsRefresh(stateDir, testApp.version) {
-		t.Error("refreshed marker was saved despite exporter failure; retry would be skipped")
+		t.Fatal("cleanup was recorded as done, so nothing retries it")
 	}
-	if claim.Enabled(stateDir) {
-		t.Error("partial cleanup left the old relay enabled")
-	}
-	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir)); !os.IsNotExist(err) {
-		t.Errorf("spool dir was not cleared during partial cleanup: %v", err)
-	}
-
-	// Once the settings file is readable again, the next command retries and finishes cleanup.
-	if err := os.WriteFile(geminiSettings, validData, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out, err := runTerma(t, "doctor")
-	if code, ok := exitCodeOf(err); !ok || code != 1 {
-		t.Fatalf("terma doctor: err = %v, want exit code 1\n%s", err, out)
-	}
-	if data, _ := os.ReadFile(geminiSettings); strings.Contains(string(data), "otlpEndpoint") {
-		t.Errorf("retry did not remove otlpEndpoint from Gemini settings:\n%s", data)
-	}
-	if claim.Enabled(stateDir) {
-		t.Error("relay token remained active after retry succeeded")
-	}
+	testApp.removeRelayService = prev
+	_, _ = runTerma(t, "doctor")
 	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
-		t.Error("refreshed marker was not saved after retry succeeded")
-	}
-	if hits.Load() != 0 {
-		t.Fatalf("backend received %d requests, want 0", hits.Load())
+		t.Error("the retry did not finish cleanup")
 	}
 }
 
@@ -461,7 +577,9 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 		{"windows install script", `C:\Users\dev\AppData\Local\Programs\terma\terma.exe`, "windows", "irm https://terma.ai/install.ps1 | iex"},
 		{"homebrew cask", "/opt/homebrew/Caskroom/terma/0.3.4/terma", "darwin", "brew upgrade terma"},
 		{"homebrew cellar", "/opt/homebrew/Cellar/terma/0.3.4/bin/terma", "darwin", "brew upgrade terma"},
-		{"npm project", "/work/app/node_modules/@miradorlabs/terma/bin/terma", "darwin", "npm install @miradorlabs/terma@latest"},
+		{"npm project", "/work/app/node_modules/@miradorlabs/terma/bin/terma", "darwin", "npm install --prefix '/work/app' @miradorlabs/terma@latest"},
+		{"custom directory", "/opt/my tools/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/opt/my tools' bash"},
+		{"windows custom directory", `D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; irm https://terma.ai/install.ps1 | iex`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

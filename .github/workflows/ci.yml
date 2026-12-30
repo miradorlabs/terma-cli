@@ -8,9 +8,8 @@ on:
 permissions:
   contents: read
 
-# macOS runners are few and harness-telemetry holds five for ~5 minutes: a pull request's
-# superseded runs are cancelled rather than queued ahead of its latest. Each push to main
-# runs in a group of its own.
+# macOS runners are few: a pull request's superseded runs are cancelled rather than queued
+# ahead of its latest. Each push to main runs in a group of its own.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

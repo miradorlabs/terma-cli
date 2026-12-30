@@ -63,6 +63,10 @@ release:
   # `releases/latest/download/...` resolves to: install.sh, the Homebrew smoke test
   # and `terma update` all follow "latest".
   prerelease: auto
+  # 0.3.x is a retired line: its releases reach machines already on 0.3.x, whose updater
+  # looks within the line. "Latest" stays on the current one, which install.sh and the
+  # upgrade commands 0.3.x prints install.
+  make_latest: false
   extra_files:
     # The installer travels with the release it installs. https://terma.ai/install.sh
     # redirects to releases/latest/download/install.sh, so the script people pipe into
@@ -87,6 +91,8 @@ homebrew_casks:
   - name: terma
     ids: [terma]
     binaries: [terma]
+    # Rendered, so CI still checks it, and never pushed: the tap serves the current line.
+    skip_upload: true
     # The tap repo and the HOMEBREW_TAP_TOKEN secret must exist before a release, or the cask push fails.
     repository:
       owner: miradorlabs

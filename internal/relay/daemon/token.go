@@ -13,13 +13,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// Agents keep presenting the relay token they were launched with until they restart, and
-// a desktop app may run for weeks. So teardown keeps the token aside for the sign-in it
-// served, and setup under that same sign-in restores it instead of minting another: a
-// teardown and setup refuse nothing an agent still running sends. Removing the token
-// still stops collection, since without it no relay runs and no hook claims a session.
+// Agents keep presenting the relay token they were launched with, and their settings hold it.
+// So cleanup and teardown keep the token aside: a teardown recognises by it the settings that
+// are this setup's, and so does the setup of a newer terma, which reads the same file.
+// Removing the token still stops collection, since without it no relay runs.
 
-// RetiredTokenFile is the token teardown removed and the sign-in it served, in the
+// RetiredTokenFile is the token cleanup or teardown set aside and the sign-in it served, in the
 // state directory.
 const RetiredTokenFile = "retired-relay-token.json"
 
@@ -42,51 +41,47 @@ func Identity(cfg *config.Config) (org, authURL string) {
 	return org, cfg.AuthURL
 }
 
-// RetireToken removes the relay's token under the state directory stateDir, keeping it
-// aside for org at authURL; without an organization it is only removed. With no token there
-// is nothing to do.
+// RetireToken stops the relay's token from being used, keeping it in RetiredTokenFile even
+// when its sign-in is unknown: whoever undoes the agents' settings recognises them by it. An
+// empty token, which matches nothing, is only removed.
 func RetireToken(stateDir, org, authURL string) error {
-	token, err := Token(stateDir)
-	if err != nil {
+	path := claim.TokenPath(stateDir)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if org != "" && authURL != "" && token != "" {
-		data, err := json.Marshal(retiredToken{Token: token, OrganizationID: org, AuthURL: authURL, RetiredAt: time.Now().UTC()})
+	if err != nil {
+		return err
+	}
+	if token := strings.TrimSpace(string(data)); token != "" {
+		kept, err := json.Marshal(retiredToken{Token: token, OrganizationID: org, AuthURL: authURL, RetiredAt: time.Now().UTC()})
 		if err != nil {
 			return err
 		}
-		if err := config.WriteFileAtomic(filepath.Join(stateDir, RetiredTokenFile), append(data, '\n'), 0o600); err != nil {
+		if err := config.WriteFileAtomic(filepath.Join(stateDir, RetiredTokenFile), append(kept, '\n'), 0o600); err != nil {
 			return err
 		}
 	}
-	if err := os.Remove(claim.TokenPath(stateDir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
 }
 
-// ReviveToken restores the token RetireToken kept for org at authURL as the relay's, and
-// returns it. A token kept for another sign-in is discarded, never restored.
-func ReviveToken(stateDir, org, authURL string) (string, bool) {
-	retired := filepath.Join(stateDir, RetiredTokenFile)
-	data, err := os.ReadFile(retired)
+// RetiredToken is the token kept in RetiredTokenFile, "" when there is none.
+func RetiredToken(stateDir string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(stateDir, RetiredTokenFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
 	if err != nil {
-		return "", false
+		return "", err
 	}
 	var r retiredToken
-	ok := json.Unmarshal(data, &r) == nil && org != "" && r.OrganizationID == org && r.AuthURL == authURL &&
-		r.Token != "" && !strings.ContainsAny(r.Token, " \t\r\n/")
-	if !ok {
-		_ = os.Remove(retired)
-		return "", false
+	if json.Unmarshal(data, &r) != nil {
+		return "", nil
 	}
-	path := claim.TokenPath(stateDir)
-	if os.MkdirAll(filepath.Dir(path), 0o700) != nil ||
-		config.WriteFileAtomic(path, []byte(r.Token+"\n"), 0o600) != nil {
-		return "", false
-	}
-	_ = os.Remove(retired)
-	return r.Token, true
+	return r.Token, nil
 }
 
 // DiscardRetiredToken forgets a retired token: signing out ends the sign-in it served.

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
@@ -90,18 +91,26 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	return path, config.WriteFileAtomic(patch, []byte(out+insertEntry(path)), 0o600)
 }
 
-// removePlugin takes terma's insert out of dsh's home patch, then deletes the plugin.
-func removePlugin() ([]string, error) {
+// removePlugin takes terma's insert out of dsh's home patch, then deletes the plugin, when
+// the plugin holds token or is gone already.
+func removePlugin(token string) (agents.RelayResult, error) {
 	home, err := home()
 	if err != nil {
-		return nil, err
+		return agents.RelayResult{}, err
 	}
 	path := filepath.Join(home, "plugins", "terma-relay.mjs")
+	owned, err := relayexport.Holds(path, token)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return agents.RelayResult{}, err
+	}
+	if err == nil && !owned {
+		return agents.RelayResult{Notes: []string{relayexport.LeftAlone(path)}}, nil
+	}
 	patch := filepath.Join(home, "cordis.patch.yml")
 	var changed []string
 	existing, err := os.ReadFile(patch)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return agents.RelayResult{}, err
 	}
 	if out := strings.Replace(string(existing), insertEntry(path), "", 1); out != string(existing) {
 		// Only terma's entry was there: an empty patch is not a YAML list.
@@ -111,12 +120,13 @@ func removePlugin() ([]string, error) {
 			err = config.WriteFileAtomic(patch, []byte(out), 0o600)
 		}
 		if err != nil {
-			return nil, err
+			return agents.RelayResult{}, err
 		}
 		changed = append(changed, patch)
 	}
-	removed, err := relayexport.RemoveOwn(path)
-	return append(changed, removed.Paths...), err
+	removed, err := relayexport.RemoveOwn(path, token)
+	removed.Paths = append(changed, removed.Paths...)
+	return removed, err
 }
 
 // insertEntry is the patch operation that loads terma's plugin at path.
