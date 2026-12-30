@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -286,12 +287,22 @@ func repoPolicyRows(reg *agents.Registry, root string) []Row {
 			continue
 		}
 		st, err := local.Status()
-		if err != nil || st.ManagedKeys == 0 {
+		if err != nil || st.ManagedKeys == 0 || isUserConfig(h, st.ConfigPath) {
 			continue
 		}
 		rows = append(rows, Row{"Local", fmt.Sprintf("%s ships %s from this repository (%s)", h.DisplayName(), shipment(st), gitx.Relativize(root, st.ConfigPath))})
 	}
 	return rows
+}
+
+func isUserConfig(h harness.Harness, path string) bool {
+	user, err := h.ConfigPath()
+	if err != nil {
+		return false
+	}
+	a, aerr := os.Stat(user)
+	b, berr := os.Stat(path)
+	return aerr == nil && berr == nil && os.SameFile(a, b)
 }
 
 func keyOf(keys Keys, projectID string) string {
