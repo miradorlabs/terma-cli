@@ -33,7 +33,7 @@ func quoted(profile string) string {
 		return profile
 	}
 	if runtime.GOOS == "windows" {
-		return `"` + profile + `"`
+		return "'" + strings.ReplaceAll(profile, "'", "''") + "'"
 	}
 	return "'" + strings.ReplaceAll(profile, "'", `'\''`) + "'"
 }

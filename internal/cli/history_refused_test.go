@@ -395,6 +395,30 @@ func TestARefusalIsShownBesideAProjectThatFails(t *testing.T) {
 	}
 }
 
+func TestARefusedPartOfTheHistoryDoesNotKeepAFullUploadOpen(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
+	var finished atomic.Int32
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		if n.Kind == "finished" {
+			finished.Add(1)
+		}
+		return http.StatusNoContent
+	})
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "87600h"); err != nil {
+		t.Fatal(err)
+	}
+	supervisedPass(t, fx)
+	if currentJob(t, fx).Refused.Since.IsZero() {
+		t.Fatal("the background upload was not refused")
+	}
+	_, _, _ = termaRun{}.exec(t, "history", "upload")
+	if n := finished.Load(); n != 2 {
+		t.Errorf("%d of 2 projects were told that the full upload ended", n)
+	}
+}
+
 func TestTheStatusLeavesOutAnUploadOfAnotherSetup(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)

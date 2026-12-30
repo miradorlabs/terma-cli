@@ -41,7 +41,7 @@ func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.S
 
 func (app *App) backgroundRefused(cfg *config.Config, lane string) bool {
 	job, found, err := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-	return err == nil && found && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane)
+	return err == nil && found && job.FullWindow && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane)
 }
 
 func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool {
