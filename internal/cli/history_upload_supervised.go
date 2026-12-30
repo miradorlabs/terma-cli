@@ -50,6 +50,7 @@ type supervisedRun struct {
 	fence       func()
 	exit        int
 	exitSet     bool
+	whole       bool
 
 	retryMu    sync.Mutex
 	retryState string
@@ -356,6 +357,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
 	refusal, refused := refusal(s.job.Refused, sum, complete)
+	if refused {
+		refusal.Whole = s.whole
+	}
 	pause := false
 	switch {
 	case !out.idle:

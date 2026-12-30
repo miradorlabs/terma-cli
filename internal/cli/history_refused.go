@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -17,6 +18,9 @@ const (
 )
 
 func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (after backfillmeta.Refusal, refused bool) {
+	if slices.ContainsFunc(sum.ProjectIssues, func(i history.ProjectIssue) bool { return i.Rejected }) {
+		return backfillmeta.Refusal{}, false
+	}
 	for _, issue := range sum.ProjectIssues {
 		if !issue.RefusedAt.IsZero() {
 			if before.Since.IsZero() {
@@ -33,17 +37,22 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 	return before, false
 }
 
-func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
+func statusOutcomeKeptOpen(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 	done, issues = uploadStatusOutcome(sum, err, prev)
 	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
 	return done && !refused, issues
 }
 
+func (s *supervisedRun) statusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
+	s.whole = true
+	return statusOutcomeKeptOpen(sum, err, prev)
+}
+
 func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {
 	return func(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-		if jobErr == nil && found && job.FullWindow && len(job.Harnesses) == 0 && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane) {
-			return supervisedStatusOutcome(sum, err, prev)
+		if jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
+			return statusOutcomeKeptOpen(sum, err, prev)
 		}
 		return uploadStatusOutcome(sum, err, prev)
 	}

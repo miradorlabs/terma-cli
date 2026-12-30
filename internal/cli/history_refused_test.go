@@ -68,11 +68,13 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 	for name, tc := range map[string]struct {
 		status  int
 		refuses func(string) bool
+		flags   []string
 	}{
-		"upload 403":   {http.StatusForbidden, ingest},
-		"upload 404":   {http.StatusNotFound, ingest},
-		"upload 405":   {http.StatusMethodNotAllowed, ingest},
-		"holdings 403": {http.StatusForbidden, holdings},
+		"upload 403":   {http.StatusForbidden, ingest, nil},
+		"upload 404":   {http.StatusNotFound, ingest, nil},
+		"upload 405":   {http.StatusMethodNotAllowed, ingest, nil},
+		"holdings 403": {http.StatusForbidden, holdings, nil},
+		"both agents":  {http.StatusForbidden, ingest, []string{"--harness", "claude,codex"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -85,7 +87,9 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 				}
 				return http.StatusNoContent
 			})
-			queueHistory(t)
+			if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload", "--background"}, tc.flags...)...); err != nil {
+				t.Fatal(err)
+			}
 			if code := supervisedPass(t, fx); code != ExitRetryDeferred {
 				t.Errorf("refused, the worker exited %d, want %d", code, ExitRetryDeferred)
 			}
@@ -420,6 +424,9 @@ func refusedPart(t *testing.T, part []string) {
 	if currentJob(t, fx).Refused.Since.IsZero() {
 		t.Fatal("the background upload was not refused")
 	}
+	if n := finished.Load(); n != 0 {
+		t.Errorf("a part of the history told %d projects that it finished", n)
+	}
 	_, _, _ = termaRun{}.exec(t, "history", "upload")
 	if n := finished.Load(); n != 2 {
 		t.Errorf("%d of 2 projects were told that the full upload ended", n)
@@ -476,6 +483,7 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new"}},
 		"nothing refused":            {before, nil, true, none},
 		"stopped early":              {before, nil, false, before},
+		"another project rejects":    {before, []history.ProjectIssue{refused, {ProjectLabel: "b", Rejected: true}}, true, none},
 		"no answer from the project": {before, []history.ProjectIssue{busy}, true, before},
 	} {
 		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {
