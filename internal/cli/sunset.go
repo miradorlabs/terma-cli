@@ -292,12 +292,28 @@ func named(names ...string) func(string) bool {
 	return func(name string) bool { return slices.Contains(names, name) }
 }
 
-// ownEntries are the paths in dir that are terma's: files that files names, directories that
-// dirs names, and regular files an interrupted write left. A link at any of those names is one
-// itself, never what it points at.
-func ownEntries(dir string, files, dirs func(name string) bool) ([]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+// readState lists the directory at the slash-separated name in the state directory: nothing
+// where it, or one above it, is a link, since what a link points at is not terma's.
+func (app *App) readState(name string) (dir string, entries []os.DirEntry, err error) {
+	dir = app.stateDir
+	for part := range strings.SplitSeq(filepath.ToSlash(name), "/") {
+		dir = filepath.Join(dir, part)
+		if info, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) || err == nil && !info.IsDir() {
+			return dir, nil, nil
+		} else if err != nil {
+			return dir, nil, err
+		}
+	}
+	entries, err = os.ReadDir(dir)
+	return dir, entries, err
+}
+
+// ownEntries are the paths in the state directory's name that are terma's: files that files
+// names, directories that dirs names, and regular files an interrupted write left. A link at
+// any of those names is one itself, never what it points at.
+func (app *App) ownEntries(name string, files, dirs func(name string) bool) ([]string, error) {
+	dir, entries, err := app.readState(name)
+	if err != nil {
 		return nil, err
 	}
 	var own []string
@@ -310,9 +326,10 @@ func ownEntries(dir string, files, dirs func(name string) bool) ([]string, error
 	return own, nil
 }
 
-// removeOwn removes ownEntries: a directory of terma's with all it holds, anything else alone.
-func removeOwn(dir string, files, dirs func(name string) bool) (removed bool, err error) {
-	own, err := ownEntries(dir, files, dirs)
+// removeOwn removes ownEntries, a directory of terma's with all it holds and anything else
+// alone, then the directory they were in once it is empty.
+func (app *App) removeOwn(name string, files, dirs func(name string) bool) (removed bool, err error) {
+	own, err := app.ownEntries(name, files, dirs)
 	errs := []error{err}
 	for _, path := range own {
 		remove := os.Remove
@@ -323,7 +340,15 @@ func removeOwn(dir string, files, dirs func(name string) bool) (removed bool, er
 			errs = append(errs, err)
 		}
 	}
+	app.removeEmpty(name)
 	return len(own) > 0, errors.Join(errs...)
+}
+
+// removeEmpty removes the state directory's name if it is an empty directory.
+func (app *App) removeEmpty(name string) {
+	if dir, entries, err := app.readState(name); err == nil && len(entries) == 0 {
+		removeEmptyDir(dir)
+	}
 }
 
 // removeEmptyDir removes the directory at path unless it holds anything or is a link.
@@ -335,14 +360,12 @@ func removeEmptyDir(path string) {
 
 // clearRelayState removes what the relay kept, except its lock, which the caller holds.
 func (app *App) clearRelayState() (removed bool, err error) {
-	return removeOwn(claim.Dir(app.stateDir), relayFiles, relayDirs)
+	return app.removeOwn(claim.DirName, relayFiles, relayDirs)
 }
 
 // clearSpool removes the events that waited to be sent.
 func (app *App) clearSpool() error {
-	dir := filepath.Join(app.stateDir, spool.Dir)
-	_, err := removeOwn(dir, spoolFiles, noDirs)
-	removeEmptyDir(dir)
+	_, err := app.removeOwn(spool.Dir, spoolFiles, noDirs)
 	return err
 }
 
@@ -369,8 +392,8 @@ func (app *App) hasSetup() bool {
 // hasLeftovers reports whether there is anything cleanup removes: one that failed partway
 // leaves some, and so does a 0.3.3 that ran since.
 func (app *App) hasLeftovers() bool {
-	relay, _ := ownEntries(claim.Dir(app.stateDir), relayFiles, relayDirs)
-	events, _ := ownEntries(filepath.Join(app.stateDir, spool.Dir), spoolFiles, noDirs)
+	relay, _ := app.ownEntries(claim.DirName, relayFiles, relayDirs)
+	events, _ := app.ownEntries(spool.Dir, spoolFiles, noDirs)
 	return len(relay)+len(events) > 0
 }
 

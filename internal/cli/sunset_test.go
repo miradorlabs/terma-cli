@@ -1105,6 +1105,62 @@ func TestConfigCommandsRecheckUnderTheConfigLock(t *testing.T) {
 	}
 }
 
+// A link in place of one of the state directory's folders keeps what it points at, also where
+// that has the very names terma writes.
+func TestCleanupEntersNoLinkedFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege there")
+	}
+	releaseVersion(t)
+	hash := strings.Repeat("0a", 32)
+	for folder, files := range map[string][]string{
+		"relay":                {"addr", "claims/a", "outbox/b", ".tmp-1"},
+		"spool":                {"events.jsonl", ".tmp-1"},
+		"funding":              {hash + ".json"},
+		"pushes":               {strings.Repeat("A", 26) + ".json"},
+		"workspaces":           {hash + "/store.lock"},
+		"policies":             {"team.json.lock", "refreshed/team"},
+		"policies/refreshed":   {"team", "team.lock"},
+		"agents":               {"claude/titles/" + hash + ".json", "claude/prompts/" + hash + ".json"},
+		"agents/claude":        {"titles/" + hash + ".json"},
+		"agents/claude/titles": {hash + ".json"},
+	} {
+		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
+			t.Run(strings.Join(args, " ")+" with "+folder, func(t *testing.T) {
+				_, _, stateDir, _ := nateTestEnvironment(t)
+				target := t.TempDir()
+				writeFiles(t, target, files...)
+				if err := os.MkdirAll(filepath.Join(target, "empty"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				link := filepath.Join(stateDir, filepath.FromSlash(folder))
+				if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, link); err != nil {
+					t.Fatal(err)
+				}
+				policy := config.Policy{Mode: config.ModeGlobal, TeamID: "team", FetchedAt: time.Now()}
+				if err := config.WritePolicy(stateDir, policy); err != nil {
+					t.Fatal(err)
+				}
+				writeFiles(t, stateDir, "update/refreshed.json")
+				before := snapshot(t, target)
+				if out, err := runTerma(t, args...); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				after := snapshot(t, target)
+				if !maps.Equal(before, after) {
+					t.Errorf("what the link points at was %v, is %v", before, after)
+				}
+				if testApp.hasLeftovers() {
+					t.Error("cleanup would run again for what it leaves")
+				}
+			})
+		}
+	}
+}
+
 // A link at a name terma uses is removed itself; what it points at is not terma's.
 func TestCleanupFollowsNoLink(t *testing.T) {
 	if runtime.GOOS == "windows" {

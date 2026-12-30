@@ -48,7 +48,10 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	disabled := disablePlugin(ctx)
 	// Only what terma wrote, and Python's cache of it; the file that shows it is terma's goes
 	// last, for a run that fails halfway to find it again.
-	if err := errors.Join(os.RemoveAll(filepath.Join(dir, "__pycache__")), os.RemoveAll(filepath.Join(dir, manifestFile))); err != nil {
+	if err := os.RemoveAll(filepath.Join(dir, "__pycache__")); err != nil {
+		return agents.RelayResult{}, err
+	}
+	if err := os.Remove(filepath.Join(dir, manifestFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, err
 	}
 	if err := os.Remove(filepath.Join(dir, pluginFile)); err != nil {

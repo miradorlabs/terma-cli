@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -245,18 +244,16 @@ var (
 func (app *App) removeHookState() error {
 	errs := []error{app.clearSpool()}
 	remove := func(name string, files, dirs func(string) bool) {
-		dir := filepath.Join(app.stateDir, name)
-		_, err := removeOwn(dir, files, dirs)
+		_, err := app.removeOwn(name, files, dirs)
 		errs = append(errs, err)
-		removeEmptyDir(dir)
 	}
 	for _, name := range app.hookStateDirs() {
 		remove(name, evidenceFile, noDirs)
 		if agent := filepath.Dir(name); agent != "." {
-			removeEmptyDir(filepath.Join(app.stateDir, agent))
+			app.removeEmpty(agent)
 		}
 	}
-	removeEmptyDir(filepath.Join(app.stateDir, hookrun.AgentsDir))
+	app.removeEmpty(hookrun.AgentsDir)
 	remove(hookrun.PushesDir, pushFile, noDirs)
 	remove(termaproject.WorkspacesDir, noFiles, workspaceDir)
 	errs = append(errs, app.removePolicies())
@@ -269,9 +266,8 @@ func (app *App) removeHookState() error {
 // removePolicies removes each file that is a team's policy, with its lock and the stamp of its
 // last refresh.
 func (app *App) removePolicies() error {
-	dir := filepath.Join(app.stateDir, config.PoliciesDir)
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	_, entries, err := app.readState(config.PoliciesDir)
+	if err != nil {
 		return err
 	}
 	var own, stamps []string
@@ -285,11 +281,8 @@ func (app *App) removePolicies() error {
 			stamps = append(stamps, team, team+".lock")
 		}
 	}
-	refreshed := filepath.Join(dir, hookrun.RefreshedDir)
-	_, stampErr := removeOwn(refreshed, named(stamps...), noDirs)
-	removeEmptyDir(refreshed)
-	_, err = removeOwn(dir, named(own...), noDirs)
-	removeEmptyDir(dir)
+	_, stampErr := app.removeOwn(filepath.Join(config.PoliciesDir, hookrun.RefreshedDir), named(stamps...), noDirs)
+	_, err = app.removeOwn(config.PoliciesDir, named(own...), noDirs)
 	return errors.Join(stampErr, err)
 }
 
