@@ -81,11 +81,11 @@ rotate it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runSetup(cmd, f) },
 	}
-	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
+	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents and those chosen earlier ticked")
 	cmd.Flags().StringVar(&f.org, "org", "", "your personal organization, by name or id (setup refuses any other)")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
 	cmd.Flags().BoolVar(&f.deviceAuth, "device-auth", false, "sign in from a browser on another device: print the sign-in URL and read the 6-character code it shows, typed here")
-	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
+	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine, and keep those chosen earlier")
 	cmd.Flags().StringVar(&f.relayService, "relay-service", "", "run the local relay as a background service: on or off (default: on, or your last choice)")
 	cmd.Flags().StringVar(&f.relayAddr, "relay-addr", "", "move the local relay to this loopback address (default "+claim.DefaultAddr+", or the one recorded)")
 	cmd.Flags().BoolVarP(&f.verbose, "verbose", "v", false, "show each step and what it wrote")
@@ -208,8 +208,8 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			return cfg, err
 		},
-		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
-			names, err := app.chooseHarnesses(cmd, f)
+		ChooseAgents: func(ctx context.Context, cfg *config.Config) ([]string, error) {
+			names, err := app.chooseHarnesses(cmd, f, cfg.Harnesses)
 			if err == nil {
 				err = app.relayRefusal(ctx, names)
 			}

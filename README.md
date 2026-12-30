@@ -103,7 +103,7 @@ Non-interactive / CI setup (project server key with **Ingest only** scope; see t
 TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
 ```
 
-With `terma setup --harness`, Terma configures the listed agents and leaves previous selections in place. To remove an agent, run `terma setup` interactively and clear its checkbox.
+With `terma setup --harness`, Terma configures the listed agents and leaves previous selections in place. `terma setup --yes` on its own configures the agents it detects and keeps the ones you chose earlier, even when their command is not on `PATH`. To remove an agent, run `terma setup` interactively and clear its checkbox.
 
 Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remote machine: open the printed URL in any browser and type the 6-character code it shows), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
 

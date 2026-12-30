@@ -25,7 +25,7 @@ func (a agentChoice) Installed(ctx context.Context) bool {
 	return a.installed(ctx)
 }
 
-func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags) ([]string, error) {
+func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags, saved []string) ([]string, error) {
 	if strings.TrimSpace(f.harnesses) != "" {
 		return app.parseAgentList(f.harnesses)
 	}
@@ -35,11 +35,14 @@ func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags) ([]string, err
 		canAsk = canPrompt
 	}
 	if f.assumeYes || !canAsk() {
+		for _, name := range saved {
+			detected[name] = true
+		}
 		return app.selectedInRegistryOrder(detected), nil
 	}
 
 	fmt.Fprintln(cmd.OutOrStdout())
-	form := app.harnessSelectionForm(detected)
+	form := app.harnessSelectionForm(detected, saved)
 	run := app.runForm
 	if run == nil {
 		run = prompt.Run
@@ -92,14 +95,16 @@ func (app *App) harnessSelectionAgents() []agentChoice {
 	return choices
 }
 
-func (app *App) harnessSelectionForm(detected map[string]bool) *prompt.Form {
+func (app *App) harnessSelectionForm(detected map[string]bool, saved []string) *prompt.Form {
 	form := &prompt.Form{Title: "Which coding agents do you use?"}
 	for _, a := range app.harnessSelectionAgents() {
 		item := prompt.Item{Label: a.DisplayName(), Kind: prompt.Check}
 		if app.agents.IsSelectable(a.Name()) {
-			item.Selected = detected[a.Name()]
-			if item.Selected {
-				item.Detail = "detected"
+			switch {
+			case detected[a.Name()]:
+				item.Selected, item.Detail = true, "detected"
+			case slices.Contains(saved, a.Name()):
+				item.Selected, item.Detail = true, "chosen earlier"
 			}
 		} else {
 			item.Disabled = true

@@ -140,7 +140,7 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 	for _, name := range testApp.agents.Names() {
 		chosen[name] = true
 	}
-	form := testApp.harnessSelectionForm(chosen)
+	form := testApp.harnessSelectionForm(chosen, nil)
 	wantOrder := []string{"claude", "cursor", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "hermes", "dsh"}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
@@ -176,7 +176,7 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 func TestHarnessSelectionFlags(t *testing.T) {
 	for _, name := range []string{"hermes", "dsh"} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "claude," + name}); err == nil || !strings.Contains(err.Error(), "Coming Soon") {
+			if _, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "claude," + name}, nil); err == nil || !strings.Contains(err.Error(), "Coming Soon") {
 				t.Fatalf("setup error = %v", err)
 			}
 		})
@@ -185,11 +185,11 @@ func TestHarnessSelectionFlags(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"claude", "codex"}) {
 		t.Fatalf("available selection = %v, %v", got, err)
 	}
-	if got, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "omp,claude"}); err != nil || !slices.Equal(got, []string{"claude", "omp"}) {
+	if got, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "omp,claude"}, nil); err != nil || !slices.Equal(got, []string{"claude", "omp"}) {
 		t.Fatalf("--harness omp,claude = %v, %v", got, err)
 	}
 	for _, name := range []string{"antigravity", "grok", "opencode", "pi", "muse"} {
-		got, err = testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: name + ",claude"})
+		got, err = testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: name + ",claude"}, nil)
 		if err != nil || !slices.Equal(got, []string{"claude", name}) {
 			t.Fatalf("%s selection = %v, %v", name, got, err)
 		}
@@ -210,7 +210,7 @@ func TestHarnessSelectionTicksOnlyDetectedAgents(t *testing.T) {
 			t.Fatalf("%s detected with an empty PATH: %v", name, detected)
 		}
 	}
-	got, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{assumeYes: true})
+	got, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{assumeYes: true}, nil)
 	if err != nil || !slices.Equal(got, detected) {
 		t.Fatalf("--yes selection = %v, %v; want the detected %v", got, err, detected)
 	}
@@ -223,7 +223,7 @@ func TestHarnessSelectionTicksOnlyDetectedAgents(t *testing.T) {
 		offered = slices.Clone(form.Items)
 		return form.Items, nil
 	}
-	got, err = testApp.chooseHarnesses(&cobra.Command{}, setupFlags{})
+	got, err = testApp.chooseHarnesses(&cobra.Command{}, setupFlags{}, nil)
 	if err != nil || !slices.Equal(got, detected) {
 		t.Fatalf("picker selection = %v, %v; want the detected %v", got, err, detected)
 	}
