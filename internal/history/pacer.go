@@ -1,10 +1,7 @@
 package history
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
-	"io"
 	"sync"
 	"time"
 )
@@ -125,30 +122,4 @@ func (g *pauseGate) waitNow(ctx context.Context, nowFn func() time.Time, sleep f
 		}
 		waited = until
 	}
-}
-
-var gzipWriters = sync.Pool{New: func() any {
-	w, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
-	return w
-}}
-
-func gzipBody(body []byte) ([]byte, bool) {
-	if len(body) < gzipMinBytes {
-		return body, false
-	}
-	var buf bytes.Buffer
-	buf.Grow(len(body) / 4)
-	w := gzipWriters.Get().(*gzip.Writer)
-	defer func() {
-		w.Reset(io.Discard)
-		gzipWriters.Put(w)
-	}()
-	w.Reset(&buf)
-	if _, err := w.Write(body); err != nil {
-		return body, false
-	}
-	if err := w.Close(); err != nil || buf.Len() >= len(body) {
-		return body, false
-	}
-	return buf.Bytes(), true
 }

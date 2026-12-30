@@ -37,7 +37,7 @@ func retryableHoldingsError(err error) bool {
 	case http.StatusTooManyRequests, http.StatusRequestTimeout:
 		return true
 	}
-	return apiErr.StatusCode >= 500
+	return apiErr.StatusCode >= 500 || fromNetwork(apiErr.StatusCode, apiErr.WebPage)
 }
 
 func stopRouteRefused(b *routeBucket, remaining int, skipReason, reason, phase string, report func(ProgressEvent), sum *Summary) bool {

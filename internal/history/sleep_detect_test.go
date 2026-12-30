@@ -231,6 +231,7 @@ func TestCredentialRetryableOnlyForNetworkAndServerErrors(t *testing.T) {
 		{"refresh deadline", fmt.Errorf("redeem: %w", context.DeadlineExceeded), true},
 		{"sign-in lost wrapping a timeout", &SignInLostError{Err: context.DeadlineExceeded}, false},
 		{"server 400", &api.Error{StatusCode: 400}, false},
+		{"block page 451", &api.Error{StatusCode: 451, WebPage: true}, true},
 		{"not logged in", auth.ErrNotLoggedIn, false},
 		{"sign-in retired", auth.ErrSignInRetired, false},
 		{"tokens unreadable", auth.ErrTokensUnreadable, false},

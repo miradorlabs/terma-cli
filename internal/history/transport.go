@@ -16,7 +16,6 @@ import (
 
 const (
 	TargetBytesPerSec     = 8 << 20
-	gzipMinBytes          = 1 << 10
 	defaultRequestTimeout = 60 * time.Second
 	defaultInitialBackoff = time.Second
 	defaultMaxBackoff     = 60 * time.Second
@@ -183,7 +182,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		throttle:      newThrottleTrackerFor(t.Rand, t.InfiniteThrottle),
 	}
 	if t.Compress {
-		s.body, s.gzipped = gzipBody(req.Body)
+		s.body, s.gzipped = sendas.GzipBody(req.Body)
 	}
 	for {
 		done, err := s.attempt(ctx)

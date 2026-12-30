@@ -44,7 +44,7 @@
 (*   CredentialNetErr     [plan-3] transport_post.go t.credential network/ *)
 (*                        5xx retry via waitOfflineOrRetry holding p.gate  *)
 (*   PostNetErr           [plan-3] transport_post.go doErr, 302/511 and    *)
-(*                        2xx text/html captive portal -> waitOffline...   *)
+(*                        2xx/4xx web page -> waitOffline...              *)
 (*   OfflineSleepWake     [plan-3] sleepWallAware wake; continue to top    *)
 (*   FinalCheck           [plan-3] RoutePacer.Send: p.gate check + the     *)
 (*                        unconditional req.BeforeAttempt before postOnce  *)
@@ -535,7 +535,9 @@ PostResp429W(w) ==
             /\ UNCHANGED <<now, nextAllowed, policy, policyChangedDuring429, routeCancelled, cancelUsed, remSlow, slotEnd, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars, netVars>>
 
 \* [plan-3] The POST failed on the network (DNS, dial, reset, timeout), on a
-\* captive portal (302, 511, 2xx text/html), or right after a wake without
+\* captive portal (302, 511, or a web page with a 2xx or a 4xx other than
+\* 408, 413 and 429; a background run stops the project on a 4xx page
+\* instead), or right after a wake without
 \* network: waitOfflineOrRetry holds p.gate with zero strikes.
 PostNetErrW(w) ==
     /\ pc[w] = "inFlight"

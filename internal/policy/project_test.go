@@ -41,6 +41,7 @@ func TestClassifyByStatusAndReason(t *testing.T) {
 		{"bare 403 is transient", refusal(403, ""), routing.Transient},
 		{"401 with ORG_NOT_ACCESSIBLE is sign_in", refusal(401, api.ReasonOrgNotAccessible), routing.SignIn},
 		{"bare 401 is sign_in", refusal(401, ""), routing.SignIn},
+		{"a web page's 401 is transient", &api.Error{StatusCode: 401, WebPage: true}, routing.Transient},
 		{"SIGN_IN_RETIRED error", auth.ErrSignInRetired, routing.SignIn},
 		{"403 SIGN_IN_RETIRED api error", refusal(403, api.ReasonSignInRetired), routing.SignIn},
 		{"no login on file", auth.ErrNotLoggedIn, routing.SignIn},

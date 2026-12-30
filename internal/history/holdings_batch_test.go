@@ -324,6 +324,8 @@ func TestHoldingsRetriesCaptivePortalWithoutStrikes(t *testing.T) {
 			w.WriteHeader(http.StatusNetworkAuthenticationRequired)
 		case 3:
 			http.Redirect(w, r, "http://portal.example/login", http.StatusFound)
+		case 4:
+			blockPage(http.StatusNotFound)(w)
 		default:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"holdings":[{"source_system":"claude","session_id":"s1"}],"project_id":"p1"}`)
@@ -344,8 +346,29 @@ func TestHoldingsRetriesCaptivePortalWithoutStrikes(t *testing.T) {
 	if err != nil || !held.Contains("claude", "s1") {
 		t.Fatalf("err=%v, want the portal pages waited out", err)
 	}
-	if calls.Load() != 4 || len(sleeps) != 3 || sleeps[0] != time.Second || sleeps[2] != 4*time.Second || rechecks.Load() != 3 {
+	if calls.Load() != 5 || len(sleeps) != 4 || sleeps[0] != time.Second || sleeps[2] != 4*time.Second || rechecks.Load() != 4 {
 		t.Fatalf("calls=%d sleeps=%v rechecks=%d", calls.Load(), sleeps, rechecks.Load())
+	}
+}
+
+func TestHoldingsBlockPageLeavesTheProjectRetryable(t *testing.T) {
+	t.Parallel()
+	for code, want := range map[int]bool{
+		http.StatusBadRequest: true, http.StatusUnauthorized: true, http.StatusForbidden: true, http.StatusNotFound: true,
+		http.StatusRequestEntityTooLarge: false, http.StatusUnavailableForLegalReasons: true,
+	} {
+		var gets atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodGet {
+				gets.Add(1)
+			}
+			blockPage(code)(w)
+		}))
+		_, err := batchChecker(srv).Check(t.Context(), routing.Project{ProjectID: "p1"}, []string{"s1"})
+		srv.Close()
+		if err == nil || retryableHoldingsError(err) != want || gets.Load() != 0 {
+			t.Errorf("HTTP %d page: err=%v retryable=%v legacy lookups=%d, want retryable=%v and no legacy lookup", code, err, retryableHoldingsError(err), gets.Load(), want)
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package doctor
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -51,9 +52,15 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		} else if err != nil && cfg.ServerKeySignIn {
 			authOK = false
 			add("Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`")
+		} else if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
+			authOK = false
+			add("Account", "%v", damaged)
 		} else if err != nil {
 			authOK = false
 			add("Account", "not signed in — run `terma setup`")
+		} else if cred.Interrupted {
+			authOK = false
+			add("Account", "%s, but the sign-in was interrupted and what is collected waits here — run `terma setup`", cmp.Or(cred.Email, "signed in"))
 		} else if cred.ServerKey != "" && cred.OtherEnvironment {
 			authOK = false
 			add("Account", "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`")

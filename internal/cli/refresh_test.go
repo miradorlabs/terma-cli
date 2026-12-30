@@ -158,7 +158,7 @@ func TestUpdateRefreshesWithTheReplacedBinary(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no self-update on windows")
 	}
-	archive := tarGzWith(t, "terma", []byte("#!/bin/sh\necho new\n"))
+	archive := tarGzWith(t, "terma", []byte("#!/bin/sh\necho terma 2.0.0\n"))
 	sum := sha256.Sum256(archive)
 	asset := selfupdate.AssetName(runtime.GOOS, runtime.GOARCH)
 	sums := []byte(hex.EncodeToString(sum[:]) + "  " + asset + "\n")

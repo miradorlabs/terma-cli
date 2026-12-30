@@ -13,6 +13,7 @@ type Attempt struct {
 	Retries         int       `json:"retries,omitempty"`
 	Failure         string    `json:"failure,omitempty"`
 	Stopped         bool      `json:"stopped,omitempty"`
+	Unfinished      bool      `json:"unfinished,omitempty"`
 	Interrupted     time.Time `json:"interrupted,omitzero"`
 	InterruptedLast time.Time `json:"interrupted_last,omitzero"`
 }
@@ -23,21 +24,24 @@ func (a *Attempt) begin(release, running string, now time.Time) {
 	retries, first, last := a.Retries, a.Interrupted, a.InterruptedLast
 	if a.Attempted != release {
 		retries, first, last = 0, time.Time{}, time.Time{}
+	} else if a.Unfinished {
+		retries++
 	}
-	*a = Attempt{AttemptAt: now, Attempted: release, AttemptedBy: running, Retries: retries, Interrupted: first, InterruptedLast: last}
+	*a = Attempt{AttemptAt: now, Attempted: release, AttemptedBy: running, Unfinished: true, Retries: retries, Interrupted: first, InterruptedLast: last}
 }
 
 func (a *Attempt) installed() {
-	a.Retries, a.Failure, a.Stopped = 0, "", false
+	a.Retries, a.Failure, a.Stopped, a.Unfinished = 0, "", false, false
 	a.Interrupted, a.InterruptedLast = time.Time{}, time.Time{}
 }
 
 func (a *Attempt) behind(manager, installed string) {
+	a.Unfinished = false
 	a.Retries, a.Failure = a.Retries+1, fmt.Sprintf("%s installed terma %s, not %s yet", manager, installed, a.Attempted)
 }
 
 func (a *Attempt) stopped(leftRunning bool) {
-	a.Stopped = true
+	a.Stopped, a.Unfinished = true, false
 	if !leftRunning {
 		return
 	}
@@ -48,6 +52,7 @@ func (a *Attempt) stopped(leftRunning bool) {
 }
 
 func (a *Attempt) failed(err error) {
+	a.Unfinished = false
 	switch {
 	case errors.Is(err, ErrReplaced):
 		*a = Attempt{}
@@ -67,6 +72,9 @@ func (a Attempt) held(latest, running string, now time.Time) bool {
 }
 
 func (a Attempt) Retry() time.Time {
+	if a.Unfinished {
+		return a.AttemptAt.Add(retryAfter(a.Retries + 1))
+	}
 	if a.Retries > 0 {
 		return a.AttemptAt.Add(retryAfter(a.Retries))
 	}
@@ -79,5 +87,5 @@ func (a Attempt) landed(current string, installedAt time.Time) bool {
 }
 
 func retrySoon(err error) bool {
-	return errors.Is(err, ErrNotOffered) || errors.Is(err, ErrBusy)
+	return errors.Is(err, ErrNotOffered) || errors.Is(err, ErrBusy) || errors.Is(err, errInterrupted)
 }

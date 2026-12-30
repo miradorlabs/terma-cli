@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,12 +164,7 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 		return sb
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sb.relayAddr = ln.Addr().String()
-	_ = ln.Close()
+	sb.relayAddr = reserveRelayAddr(t)
 	t.Cleanup(sb.StopRelay)
 	if sb.beforeSetup {
 		return sb

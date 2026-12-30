@@ -185,7 +185,7 @@ func (s *sendAttempt) waitOffline(ctx context.Context, started instant, final er
 	}
 	s.offline.accountAttempt(started, now, t.Retry)
 	wait, ok := s.offline.next()
-	if !ok {
+	if !ok || t.Retry != nil && status/100 == 4 {
 		return final
 	}
 	resumeAt := now.add(wait)

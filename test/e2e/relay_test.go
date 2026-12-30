@@ -365,6 +365,7 @@ func TestRelayCodex(t *testing.T) {
 func TestRelayNegativeControls(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.only_opted_in")
+		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 		const hold = 3 * time.Second
 		run := func(t *testing.T, sb *Sandbox) string {
 			var calls atomic.Int32
@@ -392,8 +393,8 @@ func TestRelayNegativeControls(t *testing.T) {
 		}
 		for _, where := range []string{"outside-repo", "unlisted-repo"} {
 			t.Run(where, func(t *testing.T) {
+				t.Parallel()
 				track(t)
-				t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 				sb := New(t, Isolated, WithClaude(b))
 				sb.UseRelay(RelayOptions{Start: true, Hold: hold})
 				dir := filepath.Join(sb.Dir, where)
@@ -412,8 +413,8 @@ func TestRelayNegativeControls(t *testing.T) {
 			})
 		}
 		t.Run("hooks-off", func(t *testing.T) {
+			t.Parallel()
 			track(t)
-			t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 			sb := New(t, Isolated, WithClaude(b))
 			sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_HOOKS=0")
 			sb.UseRelay(RelayOptions{Start: true, Hold: hold})
@@ -421,8 +422,8 @@ func TestRelayNegativeControls(t *testing.T) {
 			expectNothing(t, sb, "unclaimed_expired")
 		})
 		t.Run("no-key", func(t *testing.T) {
+			t.Parallel()
 			track(t)
-			t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 			sb := New(t, Isolated, WithClaude(b))
 			sb.UseRelay(RelayOptions{Start: true, Hold: hold, ServerKey: true, NoKey: true})
 			run(t, sb)
