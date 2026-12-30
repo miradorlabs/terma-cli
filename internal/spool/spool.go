@@ -207,6 +207,14 @@ func onNewLine(f *os.File, size int64, lines []byte) ([]byte, error) {
 	return slices.Insert(lines, 0, '\n'), nil
 }
 
+func (s *Spool) Queued() (changed time.Time, ok bool) {
+	info, err := os.Stat(s.path())
+	if err != nil || info.Size() == 0 {
+		return time.Time{}, false
+	}
+	return info.ModTime(), true
+}
+
 func (s *Spool) Pending() (count int, size int64, err error) {
 	data, err := os.ReadFile(s.path())
 	if errors.Is(err, fs.ErrNotExist) {

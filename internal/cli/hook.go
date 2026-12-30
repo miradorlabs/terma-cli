@@ -230,5 +230,5 @@ func spawnDetachedIn(dir string, args ...string) {
 	if err := proc.Start(); err != nil {
 		return
 	}
-	_ = proc.Process.Release()
+	go func() { _ = proc.Wait() }()
 }
