@@ -29,6 +29,7 @@ var hermesPluginManifest string
 const (
 	pluginFile   = "__init__.py"
 	manifestFile = "plugin.yaml"
+	cacheDir     = "__pycache__"
 )
 
 const hermesConfigMarker = "CONFIG_JSON = None  # terma:config"

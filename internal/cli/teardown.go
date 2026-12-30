@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/signal"
 	"path/filepath"
 	"regexp"
@@ -24,6 +25,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
+	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -100,15 +102,11 @@ func (app *App) globalMode(reg *agents.Registry) globalmode.Machine {
 }
 
 // undoExporters takes the relay out of the agents' exporter settings, all that can be, and
-// returns the agents whose other settings of terma's go too. Those name no setup, and another
+// returns those of all whose other settings of terma's go too. Those name no setup, and another
 // one may share this home: they stay with an exporter that was left or could not be undone,
 // where setup's own record has other agents only, and, once any exporter was left, with every
 // agent whose own was not undone.
-func (app *App) undoExporters(ctx context.Context, out io.Writer) (*agents.Registry, error) {
-	token, err := daemon.RetiredToken(app.stateDir)
-	if err != nil {
-		return nil, err
-	}
+func (app *App) undoExporters(ctx context.Context, out io.Writer, all *agents.Registry, token string) (*agents.Registry, error) {
 	var chosen []string
 	if file, err := config.LoadFile(app.dir); err == nil {
 		for _, p := range file.Profiles {
@@ -116,12 +114,12 @@ func (app *App) undoExporters(ctx context.Context, out io.Writer) (*agents.Regis
 		}
 	}
 	keep := map[string]bool{}
-	for _, a := range app.agents.All() {
+	for _, a := range all.All() {
 		keep[a.Name()] = len(chosen) > 0 && !slices.ContainsFunc(agents.Selections(a), func(s string) bool { return slices.Contains(chosen, s) })
 	}
 	var errs []error
 	undone, anyLeft := map[string]bool{}, false
-	for _, e := range app.agents.With[agents.RelayExporter]() {
+	for _, e := range all.With[agents.RelayExporter]() {
 		result, err := e.UnconfigureRelay(ctx, token)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
@@ -147,12 +145,12 @@ func (app *App) undoExporters(ctx context.Context, out io.Writer) (*agents.Regis
 		fmt.Fprintln(out, "Restart agent sessions that are already open: until then they keep trying to send to the relay.")
 	}
 	if anyLeft {
-		for _, a := range app.agents.All() {
+		for _, a := range all.All() {
 			keep[a.Name()] = keep[a.Name()] || !undone[a.Name()]
 		}
 		fmt.Fprintf(out, "What was left can be another terma setup's, so terma's hooks for those agents stay too; this terma sends nothing from them. If it is this setup's, install the latest terma CLI with `%s`, run `terma setup`, then `terma teardown`.\n", app.upgradeCmd())
 	}
-	return app.agents.Without(func(name string) bool { return keep[name] }), errors.Join(errs...)
+	return all.Without(func(name string) bool { return keep[name] }), errors.Join(errs...)
 }
 
 func (app *App) hookStateDirs() []string {
@@ -199,14 +197,10 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool, th
 	})
 }
 
-// undoStopped is undoSetup once no relay runs. What fails keeps nothing else from being undone,
-// and the token stays for the next run to finish with.
-func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) error {
-	// Before the journals, which recognise what terma wrote, go.
-	reg, err := app.undoExporters(ctx, out)
-	if reg == nil {
-		return err
-	}
+// undoAgents takes what setup wrote out of the settings of all, where this environment says
+// they are.
+func (app *App) undoAgents(ctx context.Context, out io.Writer, all *agents.Registry, token string) error {
+	reg, err := app.undoExporters(ctx, out, all, token)
 	errs := []error{err}
 	for _, s := range reg.With[agents.StatusLiner]() {
 		if restored, err := s.RemoveStatusLine(); err != nil {
@@ -236,6 +230,49 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 	if err := app.globalMode(reg).Remove(say); err != nil {
 		errs = append(errs, fmt.Errorf("restore machine-wide hooks: %w", err))
 	}
+	return errors.Join(errs...)
+}
+
+// undoMoved is undoAgents for a in each other folder where setup's records say it was
+// configured, by the variable a itself finds that folder with: this environment lacks it.
+func (app *App) undoMoved(ctx context.Context, out io.Writer, a agents.Movable, token string) error {
+	current, err := a.Harness().ConfigPath()
+	if err != nil {
+		return err
+	}
+	ours, others := a.RelayFiles(token)
+	var errs []error
+	for _, path := range append(ours, others...) {
+		if path == current {
+			continue
+		}
+		name, value := a.HomeVariable(path)
+		before, set := os.LookupEnv(name)
+		if err := os.Setenv(name, value); err != nil {
+			return err
+		}
+		errs = append(errs, app.undoAgents(ctx, out, app.agents.Without(func(n string) bool { return n != a.Name() }), token))
+		if set {
+			_ = os.Setenv(name, before)
+		} else {
+			_ = os.Unsetenv(name)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// undoStopped is undoSetup once no relay runs. What fails keeps nothing else from being undone,
+// and the token stays for the next run to finish with.
+func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) error {
+	token, err := daemon.RetiredToken(app.stateDir)
+	if err != nil {
+		return err
+	}
+	// Before the journals, which recognise what terma wrote, go.
+	errs := []error{app.undoAgents(ctx, out, app.agents, token)}
+	for _, a := range app.agents.With[agents.Movable]() {
+		errs = append(errs, app.undoMoved(ctx, out, a, token))
+	}
 	removeEmptyDir(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
 	if removed, err := app.clearRelayState(); err != nil {
 		errs = append(errs, fmt.Errorf("remove the relay's state: %w", err))
@@ -264,8 +301,15 @@ var (
 	pushFile = regexp.MustCompile(`^[A-Z2-7]{26}\.json$`).MatchString
 	// workspaceDir is a workspace's private session store, named for a hash of its root.
 	workspaceDir = regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString
-	noFiles      = noDirs
 )
+
+// inWorkspace is own for the path in a workspace's session store.
+func inWorkspace(own func(string) bool) func(string) bool {
+	return func(path string) bool {
+		workspace, rest, _ := strings.Cut(path, "/")
+		return workspaceDir(workspace) && own(rest)
+	}
+}
 
 // removeHookState removes what hooks kept per session, which only they would prune, and
 // the policies they ran under.
@@ -283,7 +327,7 @@ func (app *App) removeHookState() error {
 	}
 	app.removeEmpty(hookrun.AgentsDir)
 	remove(hookrun.PushesDir, pushFile, noDirs)
-	remove(termaproject.WorkspacesDir, noFiles, workspaceDir)
+	remove(termaproject.WorkspacesDir, inWorkspace(session.OwnFile), func(path string) bool { return workspaceDir(path) || inWorkspace(session.OwnFolder)(path) })
 	errs = append(errs, app.removePolicies())
 	if err := errors.Join(errs...); err != nil {
 		return fmt.Errorf("remove the hooks' state: %w", err)

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
@@ -48,21 +49,38 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	disabled := disablePlugin(ctx)
 	// Only what terma wrote, and Python's cache of it; the file that shows it is terma's goes
 	// last, for a run that fails halfway to find it again.
-	if err := os.RemoveAll(filepath.Join(dir, "__pycache__")); err != nil {
-		return agents.RelayResult{}, err
+	names := []string{manifestFile}
+	stem := strings.TrimSuffix(pluginFile, filepath.Ext(pluginFile))
+	cached, _ := os.ReadDir(filepath.Join(dir, cacheDir))
+	for _, e := range cached {
+		if strings.HasPrefix(e.Name(), stem+".") {
+			names = append(names, cacheDir+"/"+e.Name())
+		}
 	}
-	if err := os.Remove(filepath.Join(dir, manifestFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	result, err := relayexport.RemoveNamed(dir, names...)
+	if err != nil {
 		return agents.RelayResult{}, err
 	}
 	if err := os.Remove(filepath.Join(dir, pluginFile)); err != nil {
 		return agents.RelayResult{}, err
 	}
-	_ = os.Remove(dir) // stays when it holds anything else
-	result := agents.RelayResult{Paths: []string{dir}}
+	result.Paths = []string{dir}
+	if info, err := os.Lstat(dir); err == nil && info.IsDir() {
+		_ = os.Remove(dir) // stays when it holds anything else
+	}
 	if disabled != nil {
 		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it (%v). To finish, run `hermes plugins disable terma`.", dir, disabled))
 	}
 	return result, nil
+}
+
+// RelayFiles are the files that hold a relay's token.
+func (Agent) RelayFiles(token string) (ours, others []string) {
+	dir, err := pluginDir()
+	if err != nil {
+		return nil, nil
+	}
+	return relayexport.Files(token, filepath.Join(dir, pluginFile))
 }
 
 var _ agents.RelayExporter = Agent{}

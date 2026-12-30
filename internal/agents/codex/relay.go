@@ -83,6 +83,16 @@ func configBytes() []byte {
 	return data
 }
 
+// RelayFiles are the files that hold a relay's token.
+func (a Agent) RelayFiles(token string) (ours, others []string) {
+	return relayexport.NativeFiles(exporter{dir: a.ConfigDir}, a.ConfigDir, token)
+}
+
+// HomeVariable names the folder of the settings at path.
+func (Agent) HomeVariable(path string) (name, value string) {
+	return "CODEX_HOME", filepath.Dir(path)
+}
+
 // RelayPointed reports whether Codex's exporter sends to the relay at addr.
 func (a Agent) RelayPointed(addr string) (bool, bool) {
 	return relayexport.NativePointed(exporter{dir: a.ConfigDir}, addr), true

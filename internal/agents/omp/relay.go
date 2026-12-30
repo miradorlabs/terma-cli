@@ -92,6 +92,22 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	return result, err
 }
 
+// RelayFiles are the files that hold a relay's token: its .env, and before 0.3.2 its extension.
+func (a Agent) RelayFiles(token string) (ours, others []string) {
+	paths := harness.JournaledPaths(a.ConfigDir, name)
+	if dir, err := ompAgentDir(); err == nil {
+		for _, rel := range append([]string{envFileName, extensionPath}, legacyPaths...) {
+			paths = append(paths, filepath.Join(dir, rel))
+		}
+	}
+	return relayexport.Files(token, paths...)
+}
+
+// HomeVariable names the folder of the settings at path.
+func (Agent) HomeVariable(path string) (name, value string) {
+	return envAgentDir, filepath.Dir(path)
+}
+
 // RelayPointed reports whether omp's .env points its exporter at the relay at addr, with no
 // shell export that omp reads ahead of the .env taking the export elsewhere or switching it
 // off, and terma's extension in place to claim the sessions it exports. It is unknown where

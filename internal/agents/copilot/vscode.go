@@ -2,7 +2,6 @@ package copilot
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -85,13 +84,9 @@ func (a Agent) undoPaths() []string {
 	for _, dir := range vscodeUserDirs(true) {
 		paths = append(paths, filepath.Join(dir, "settings.json"))
 	}
-	records, _ := filepath.Glob(filepath.Join(a.ConfigDir, config.SetupDir, name+"-*.json"))
-	for _, record := range records {
-		var j struct {
-			ConfigPath string `json:"config_path"`
-		}
-		if data, err := os.ReadFile(record); err == nil && json.Unmarshal(data, &j) == nil && j.ConfigPath != "" && !slices.Contains(paths, j.ConfigPath) {
-			paths = append(paths, j.ConfigPath)
+	for _, path := range harness.JournaledPaths(a.ConfigDir, name) {
+		if !slices.Contains(paths, path) {
+			paths = append(paths, path)
 		}
 	}
 	return paths

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -135,6 +136,11 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// RelayFiles are the files that hold a relay's token.
+func (a Agent) RelayFiles(token string) (ours, others []string) {
+	return relayexport.Files(token, a.undoPaths()...)
 }
 
 // RelayPointed reports whether the exporter of VS Code's agent host sends to the relay at

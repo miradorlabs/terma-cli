@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -499,6 +500,27 @@ func (s *Store) Retire(before time.Time) {
 	}
 	flock.Remove(filepath.Join(s.dir, lockFile), unlock)
 	_ = os.Remove(s.dir) // fails, harmlessly, once a writer that came in has written
+}
+
+// OwnFolder reports whether a store keeps files in the folder at the slash-separated path in it.
+func OwnFolder(path string) bool {
+	tool, nested := strings.CutPrefix(path, manifestsDir+"/")
+	return path == manifestsDir || nested && ValidID(tool)
+}
+
+// OwnFile reports whether a store gives a file it writes this slash-separated path in it.
+func OwnFile(path string) bool {
+	folder, name := pathpkg.Split(path)
+	folder = strings.TrimSuffix(folder, "/")
+	stem, _, _ := strings.Cut(strings.TrimSuffix(name, filepath.Ext(name)), deltaSep)
+	switch ext := filepath.Ext(name); {
+	case config.TempFile(name):
+		return folder == "" || OwnFolder(folder)
+	case folder == "":
+		return name == activeFile || name == lockFile || ext == parkedExt && ValidID(stem)
+	default:
+		return folder != manifestsDir && OwnFolder(folder) && (ext == manifestExt || ext == deltaExt) && ValidID(stem)
+	}
 }
 
 // Park keeps lines the state directory refused, in the file name.jsonl, until Unpark hands

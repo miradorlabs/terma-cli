@@ -38,6 +38,18 @@ type RelayExporter interface {
 	// RelayPointed reports whether the agent's exporter sends to addr; known is false
 	// when the agent cannot tell.
 	RelayPointed(addr string) (pointed, known bool)
+	// RelayFiles are the files ConfigureRelay writes a relay's token to, where this
+	// environment and setup's records say they are: ours hold token, others another relay's.
+	RelayFiles(token string) (ours, others []string)
+}
+
+// Movable is a RelayExporter whose settings setup records the path of, and which finds them
+// by an environment variable.
+type Movable interface {
+	RelayExporter
+	Exporting
+	// HomeVariable is that variable, and its value for the settings at path.
+	HomeVariable(path string) (name, value string)
 }
 
 // RelayChecker is an agent with a condition that keeps its telemetry from the relay at

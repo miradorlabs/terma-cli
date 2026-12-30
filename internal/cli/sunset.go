@@ -9,19 +9,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 const sunsetSummary = "terma 0.3.x (team orgs) is deprecated and telemetry is disabled"
@@ -151,10 +149,16 @@ func (app *App) stopLeftoverRelay(refused error) error {
 // one that was torn down leaves its retired relay token, which names an account.
 func (app *App) checkLegacyState() error {
 	// What a link points at can be another setup's, which the marks below would not say.
-	for _, name := range []string{claim.DirName, "update"} {
-		path := filepath.Join(app.stateDir, name)
+	for _, path := range []string{claim.Dir(app.stateDir), filepath.Join(app.stateDir, "update"),
+		filepath.Join(app.dir, config.SetupDir), harness.HelpersDir(app.dir)} {
 		if info, err := os.Lstat(path); err == nil && !info.IsDir() && app.hasSetup() {
 			return fmt.Errorf("%s is a link, and 0.3.x terma changes nothing through one: put the folder itself there, then try again", path)
+		}
+	}
+	// A token read through a link would prove another setup's settings to be this one's.
+	for _, path := range []string{claim.TokenPath(app.stateDir), filepath.Join(app.stateDir, daemon.RetiredTokenFile)} {
+		if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a link, so the relay token there can be another setup's: remove the link, then try again", path)
 		}
 	}
 	// A 0.4 server-key setup lets go of the lock with routing written and format not yet.
@@ -278,128 +282,4 @@ func (app *App) setTokenAside() error {
 		return fmt.Errorf("the 0.3.x relay is not disabled yet: make %s and %s writable, then try again (%w)", app.stateDir, claim.Dir(app.stateDir), err)
 	}
 	return nil
-}
-
-// TERMA_STATE_DIR and TERMA_CONFIG_DIR can name a folder that holds more than terma's files,
-// so only the names 0.3.x writes are removed, and only where it was set up.
-var (
-	// relayFiles are the files in the relay's directory, except its lock, which outlives them.
-	relayFiles = named("token", "supervisor.lock", "daemon.log", "activity.log", "activity.log.1",
-		daemon.AddrFile, daemon.StatsFile, daemon.PrevStatsFile, daemon.ErrorFile, daemon.StopFile, daemon.ReplaceFile,
-		daemon.FollowLockFile, daemon.ServiceWaitFile, daemon.NoServiceFile, daemon.EnvFile, daemon.RunFile)
-	relayDirs  = named("claims", "outbox")
-	spoolFiles = named("events.jsonl", "retry.json", "next-attempt", "last-flush", "flush.lock", "delivery.lock")
-	noDirs     = func(string) bool { return false }
-
-	// tempFile is what config's atomic writes name a temporary file (os.CreateTemp).
-	tempFile = regexp.MustCompile("^" + regexp.QuoteMeta(config.TempPrefix) + "[0-9]+$").MatchString
-)
-
-func named(names ...string) func(string) bool {
-	return func(name string) bool { return slices.Contains(names, name) }
-}
-
-// readState lists the directory at the slash-separated name in the state directory: nothing
-// where it, or one above it, is a link, since what a link points at is not terma's.
-func (app *App) readState(name string) (dir string, entries []os.DirEntry, err error) {
-	dir = app.stateDir
-	for part := range strings.SplitSeq(filepath.ToSlash(name), "/") {
-		dir = filepath.Join(dir, part)
-		if info, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) || err == nil && !info.IsDir() {
-			return dir, nil, nil
-		} else if err != nil {
-			return dir, nil, err
-		}
-	}
-	entries, err = os.ReadDir(dir)
-	return dir, entries, err
-}
-
-// ownEntries are the paths in the state directory's name that are terma's: files that files
-// names, directories that dirs names, and regular files an interrupted write left. A link at
-// any of those names is one itself, never what it points at.
-func (app *App) ownEntries(name string, files, dirs func(name string) bool) ([]string, error) {
-	dir, entries, err := app.readState(name)
-	if err != nil {
-		return nil, err
-	}
-	var own []string
-	for _, e := range entries {
-		name := e.Name()
-		if dirs(name) || !e.IsDir() && files(name) || e.Type().IsRegular() && tempFile(name) {
-			own = append(own, filepath.Join(dir, name))
-		}
-	}
-	return own, nil
-}
-
-// removeOwn removes ownEntries, a directory of terma's with all it holds and anything else
-// alone, then the directory they were in once it is empty.
-func (app *App) removeOwn(name string, files, dirs func(name string) bool) (removed bool, err error) {
-	own, err := app.ownEntries(name, files, dirs)
-	errs := []error{err}
-	for _, path := range own {
-		remove := os.Remove
-		if dirs(filepath.Base(path)) {
-			remove = os.RemoveAll
-		}
-		if err := remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			errs = append(errs, err)
-		}
-	}
-	app.removeEmpty(name)
-	return len(own) > 0, errors.Join(errs...)
-}
-
-// removeEmpty removes the state directory's name if it is an empty directory.
-func (app *App) removeEmpty(name string) {
-	if dir, entries, err := app.readState(name); err == nil && len(entries) == 0 {
-		removeEmptyDir(dir)
-	}
-}
-
-// removeEmptyDir removes the directory at path unless it holds anything or is a link.
-func removeEmptyDir(path string) {
-	if info, err := os.Lstat(path); err == nil && info.IsDir() {
-		_ = os.Remove(path)
-	}
-}
-
-// clearRelayState removes what the relay kept, except its lock, which the caller holds.
-func (app *App) clearRelayState() (removed bool, err error) {
-	return app.removeOwn(claim.DirName, relayFiles, relayDirs)
-}
-
-// clearSpool removes the events that waited to be sent.
-func (app *App) clearSpool() error {
-	_, err := app.removeOwn(spool.Dir, spoolFiles, noDirs)
-	return err
-}
-
-// anyExists reports whether the state directory has any of the slash-separated paths; one it
-// may not look at counts, so what fails on it says so.
-func (app *App) anyExists(paths ...string) bool {
-	return slices.ContainsFunc(paths, func(path string) bool {
-		_, err := os.Lstat(filepath.Join(app.stateDir, filepath.FromSlash(path)))
-		return err == nil || errors.Is(err, os.ErrPermission)
-	})
-}
-
-// hasRelay reports whether a relay was set up here: setup writes its token, and every relay
-// leaves its lock.
-func (app *App) hasRelay() bool {
-	return app.anyExists("relay/token", "relay/"+daemon.LockFile)
-}
-
-// hasSetup reports whether 0.3.x, or this cleanup after it, wrote in the state directory.
-func (app *App) hasSetup() bool {
-	return app.hasRelay() || app.anyExists("spool/flush.lock", daemon.RetiredTokenFile, "update/refreshed.json")
-}
-
-// hasLeftovers reports whether there is anything cleanup removes: one that failed partway
-// leaves some, and so does a 0.3.3 that ran since.
-func (app *App) hasLeftovers() bool {
-	relay, _ := app.ownEntries(claim.DirName, relayFiles, relayDirs)
-	events, _ := app.ownEntries(spool.Dir, spoolFiles, noDirs)
-	return len(relay)+len(events) > 0
 }

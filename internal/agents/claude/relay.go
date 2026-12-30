@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
@@ -16,6 +17,16 @@ func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents
 func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
 	return relayexport.Unnative(exporter{dir: a.ConfigDir}, token,
 		"take the CLAUDE_CODE_ENABLE_TELEMETRY and OTEL_* entries out of its env, and otelHeadersHelper if it runs terma")
+}
+
+// RelayFiles are the files that hold a relay's token.
+func (a Agent) RelayFiles(token string) (ours, others []string) {
+	return relayexport.NativeFiles(exporter{dir: a.ConfigDir}, a.ConfigDir, token)
+}
+
+// HomeVariable names the folder of the settings at path.
+func (Agent) HomeVariable(path string) (name, value string) {
+	return "CLAUDE_CONFIG_DIR", filepath.Dir(path)
 }
 
 // RelayPointed reports whether Claude Code's exporter sends to the relay at addr.

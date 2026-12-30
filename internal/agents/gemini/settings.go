@@ -149,15 +149,17 @@ func disconnectRelay(token string) (agents.RelayResult, error) {
 		return none, err
 	}
 	// The extension first: the settings are what shows it is terma's, should this run again.
-	for _, file := range []string{filepath.Join("hooks", "hooks.json"), "gemini-extension.json"} {
-		if err := os.Remove(filepath.Join(extension, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return none, err
-		}
+	result, err := relayexport.RemoveNamed(extension, "hooks/hooks.json", "gemini-extension.json")
+	if err != nil {
+		return none, err
 	}
-	// Each stays when it holds anything else.
-	_ = os.Remove(filepath.Join(extension, "hooks"))
-	_ = os.Remove(extension)
-	return agents.RelayResult{Paths: []string{extension, settings}}, config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
+	// Often a dotfiles link: written through, which keeps it.
+	writePath, _, err := config.ResolveWritePath(settings)
+	if err != nil {
+		return none, err
+	}
+	result.Paths = append(result.Paths, settings)
+	return result, config.WriteFileAtomic(writePath, append(out, '\n'), 0o600)
 }
 
 // shellQuoteArgs renders args as one POSIX shell command line, as Gemini runs hooks.

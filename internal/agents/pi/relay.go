@@ -37,4 +37,13 @@ func agentDir() (string, error) {
 	return filepath.Join(home, ".pi", "agent"), err
 }
 
+// RelayFiles are the files that hold a relay's token.
+func (Agent) RelayFiles(token string) (ours, others []string) {
+	dir, err := agentDir()
+	if err != nil {
+		return nil, nil
+	}
+	return relayexport.Files(token, filepath.Join(dir, "extensions", "terma.ts"))
+}
+
 var _ agents.RelayExporter = Agent{}

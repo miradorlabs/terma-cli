@@ -343,36 +343,6 @@ func TestCleanupTearsDown(t *testing.T) {
 	}
 }
 
-// The relay's service lacks what a shell exports: the first command in a terminal finds what
-// `update --refresh` could not. A hand-written file at a path terma uses stays.
-func TestACommandInATerminalFinishesTheRefresh(t *testing.T) {
-	home, _, stateDir, _ := setupEnvironment(t)
-	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
-	releaseVersion(t)
-	seedRelayExporters(t, stateDir, "claude", "codex")
-	writeFiles(t, home, ".pi/agent/extensions/terma.ts")
-	codex := filepath.Join(home, "codex", "config.toml")
-	exports := func(path string) bool {
-		data, err := os.ReadFile(path)
-		return err == nil && strings.Contains(string(data), claim.DefaultAddr)
-	}
-
-	t.Setenv("CODEX_HOME", "")
-	if out, err := runTerma(t, "update", "--refresh"); err != nil {
-		t.Fatalf("update --refresh: %v\n%s", err, out)
-	}
-	if exports(filepath.Join(home, ".claude", "settings.json")) || !exports(codex) {
-		t.Fatal("want Claude Code restored, and Codex not found")
-	}
-	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
-	if out, _ := runTerma(t, "doctor"); exports(codex) {
-		t.Errorf("doctor left Codex exporting:\n%s", out)
-	}
-	if data, _ := os.ReadFile(filepath.Join(home, ".pi", "agent", "extensions", "terma.ts")); string(data) != "x" {
-		t.Errorf("a hand-written Pi extension did not survive: %q", data)
-	}
-}
-
 // What cannot be read is tried again by every command until it works; what is not this
 // setup's is named once.
 func TestCleanupRetriesFailuresOnly(t *testing.T) {
@@ -845,13 +815,16 @@ func TestSunsetLeavesAFolderWithoutASetupAlone(t *testing.T) {
 func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 	// What the published 0.3.0 to 0.3.3 write, spelled out so that a name dropped from the lists fails.
 	written := []string{
-		"relay/addr", "relay/claims/s.json", "relay/claims/s.json.lock", "relay/outbox/p/claude/r/1.logs.pb", "relay/outbox/.dead/p.pb",
+		"relay/addr", "relay/claims/s.json", "relay/claims/s.json.lock", "relay/outbox/p/claude/_/00000000000000000001-000001-logs-1.pb", "relay/outbox/p/claude/0123456789abcdef/identity.json", "relay/outbox/.dead/p-claude-_-00000000000000000001-000002-metrics-3.pb",
 		"relay/stats.json", "relay/stats-prev.json", "relay/last-error", "relay/stop", "relay/replace", "relay/follow.lock",
 		"relay/service-wait.lock", "relay/no-service", "relay/env.json", "relay/daemon.json", "relay/activity.log", "relay/activity.log.1",
 		"relay/supervisor.lock", "relay/daemon.log", "relay/.tmp-1",
+		"workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/session.json", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/store.lock", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/spool~0011223344556677.jsonl", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/manifests/claude-code/s-1.json", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/manifests/claude-code/s-1~0011223344556677.delta",
 		"spool/events.jsonl", "spool/retry.json", "spool/next-attempt", "spool/last-flush", "spool/flush.lock", "spool/delivery.lock", "spool/.tmp-2",
 	}
 	mine := []string{
+		"relay/outbox/letter.txt", "relay/outbox/photos/a.pb", "relay/outbox/p/claude/_/notes.md", "relay/outbox/.dead/list.pb", "relay/claims/notes.md", "relay/claims/old/s.json",
+		"workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/notes.md", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/manifests/list.json",
 		"relay/src/main.c", "relay/.tmp-project/main.go", "relay/.tmp-9/main.go", "relay/.tmp-manual", "relay/keep", "relay/stop.d/x",
 		"spool/job", "spool/.tmp-backup/notes.md", "spool/.tmp-1.bak",
 		"agents/a.md", "agents/claude/titles/draft.json", "agents/claude/prompts/p.json", "funding/2026.json",
@@ -919,7 +892,7 @@ func TestCleanupThatFailedPartwayIsRetried(t *testing.T) {
 			srv, _ := failOnAnyBackendRequest(t)
 			_, stateDir := seedActiveSetup(t, srv)
 			_, _ = runTerma(t, "doctor")
-			writeFiles(t, stateDir, "relay/token", "relay/outbox/p/claude/r/1.logs.pb", "spool/events.jsonl", "spool/job")
+			writeFiles(t, stateDir, "relay/token", "relay/outbox/p/claude/_/00000000000000000001-000001-logs-1.pb", "spool/events.jsonl", "spool/job")
 			fail(t, claim.Dir(stateDir))
 			// Whoever holds the lock can be a newer setup, whose token this would be.
 			if enabled := claim.Enabled(stateDir); enabled != (name == busy) {
@@ -1160,7 +1133,7 @@ func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
 	releaseVersion(t)
 	prev := testApp.removeRelayService
 	t.Cleanup(func() { testApp.removeRelayService = prev })
-	for _, trace := range []string{daemon.RetiredTokenFile, "spool/flush.lock", "update/refreshed.json", "relay/token"} {
+	for _, trace := range []string{daemon.RetiredTokenFile, "spool/flush.lock", "relay/token"} {
 		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
 			t.Run(strings.Join(args, " ")+" with "+trace, func(t *testing.T) {
 				_, _, stateDir, _ := setupEnvironment(t)
@@ -1336,5 +1309,103 @@ func TestCleanupFollowsNoLink(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(stateDir, link)); (err == nil) != want {
 			t.Errorf("link %s there = %v, want %v", link, err == nil, want)
 		}
+	}
+}
+
+// An update records itself also where 0.3.x was never set up: that proves nothing in the folder
+// to be terma's.
+func TestARefreshRecordAloneIsNoSetup(t *testing.T) {
+	_, _, stateDir, _ := setupEnvironment(t)
+	releaseVersion(t)
+	writeFiles(t, stateDir, "relay/outbox/letter.txt", "relay/claims/notes.md", "relay/claims/s.json", "spool/events.jsonl")
+	if err := selfupdate.SaveRefreshed(stateDir, "0.3.3"); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, stateDir)
+	for _, args := range [][]string{{"doctor"}, {"update", "--refresh"}, {"teardown", "--yes"}} {
+		_, _ = runTerma(t, args...)
+		if after := snapshot(t, stateDir); !maps.Equal(after, before) {
+			t.Fatalf("%v changed the folder:\n%v", args, after)
+		}
+	}
+}
+
+// A command without the variable that says where an agent is can come first, and records the
+// cleanup as done. Setup's own record still says where Claude Code, Codex and OMP are; the
+// others go with the first command that sees them.
+func TestCleanupFindsAnAgentInAFolderOfItsOwn(t *testing.T) {
+	recorded := []string{"claude", "codex", "omp"}
+	for name, variable := range map[string]string{
+		"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME", "omp": "PI_CODING_AGENT_DIR", "gemini": "GEMINI_CLI_HOME",
+		"hermes": "HERMES_HOME", "dsh": "DSH_HOME", "pi": "PI_CODING_AGENT_DIR", "opencode": "XDG_CONFIG_HOME",
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, _, stateDir, _ := setupEnvironment(t)
+			releaseVersion(t)
+			custom := filepath.Join(home, "custom")
+			t.Setenv(variable, custom)
+			seedRelayExporters(t, stateDir, name)
+			if slices.Contains([]string{"claude", "codex"}, name) {
+				installHooks(t, name)
+			}
+			exports := func() (left []string) {
+				for path, content := range snapshot(t, custom) {
+					if strings.Contains(content, claim.DefaultAddr) || strings.Contains(content, "terma") {
+						left = append(left, path)
+					}
+				}
+				return left
+			}
+			if len(exports()) == 0 {
+				t.Fatal("nothing was configured there")
+			}
+			t.Setenv(variable, "")
+			writeFiles(t, home, ".pi/agent/extensions/terma.ts") // hand-written, at a path terma uses
+			for _, args := range [][]string{{"update", "--refresh"}, {"status"}} {
+				_, _ = runTerma(t, args...)
+			}
+			if os.Getenv(variable) != "" {
+				t.Errorf("cleanup left %s set", variable)
+			}
+			if left := exports(); slices.Contains(recorded, name) && len(left) > 0 {
+				t.Errorf("setup's record was not followed to %v", left)
+			}
+			t.Setenv(variable, custom)
+			out, _ := runTerma(t, "doctor")
+			if left := exports(); len(left) > 0 {
+				t.Errorf("doctor left %v:\n%s", left, out)
+			}
+			if out, _ := runTerma(t, "doctor"); strings.Contains(out, "torn down") {
+				t.Errorf("a finished cleanup ran again:\n%s", out)
+			}
+			if data, _ := os.ReadFile(filepath.Join(home, ".pi", "agent", "extensions", "terma.ts")); string(data) != "x" {
+				t.Errorf("a hand-written Pi extension did not survive: %q", data)
+			}
+		})
+	}
+}
+
+// A record of settings that hold no relay's token, as of a repository's policy, is not followed.
+func TestCleanupLeavesRecordedSettingsWithoutItsTokenAlone(t *testing.T) {
+	home, _, stateDir, _ := setupEnvironment(t)
+	releaseVersion(t)
+	custom := filepath.Join(home, "custom")
+	t.Setenv("CLAUDE_CONFIG_DIR", custom)
+	seedRelayExporters(t, stateDir, "claude")
+	path := filepath.Join(custom, "settings.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := strings.ReplaceAll(strings.ReplaceAll(string(data), "0123456789abcdef0123456789abcdef0123456789abcdef", "mine"), claim.DefaultAddr, "example.com")
+	if err := os.WriteFile(path, []byte(mine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if after, _ := os.ReadFile(path); string(after) != mine {
+		t.Errorf("the settings became:\n%s", after)
 	}
 }

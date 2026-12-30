@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 )
 
@@ -70,6 +71,11 @@ func ResolveWritePath(path string) (writePath string, symlinked bool, err error)
 
 // TempPrefix starts the name of an atomic write's temporary file, which a crash can leave behind.
 const TempPrefix = ".tmp-"
+
+var tempName = regexp.MustCompile("^" + regexp.QuoteMeta(TempPrefix) + "[0-9]+$")
+
+// TempFile reports whether name is one an atomic write gives its temporary file (os.CreateTemp).
+func TempFile(name string) bool { return tempName.MatchString(name) }
 
 func writeFileAtomic(path string, data []byte, perm os.FileMode, durable bool) error {
 	dir := filepath.Dir(path)

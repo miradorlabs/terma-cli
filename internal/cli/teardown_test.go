@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -715,5 +716,68 @@ func TestTeardownKeepsTheCopilotCLIOfAnotherSetup(t *testing.T) {
 		if len(before) == 0 || !maps.Equal(before, snapshot(t, filepath.Join(home, ".copilot"))) || !shellrc.LauncherInstalled("copilot") {
 			t.Errorf("%v took out the other setup's Copilot hooks or shell function", args)
 		}
+	}
+}
+
+// A token read through a link is another setup's, or can be, and proves nothing.
+func TestALinkedTokenProvesNothing(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege there")
+	}
+	for _, name := range []string{"relay/token", daemon.RetiredTokenFile} {
+		for _, args := range [][]string{{"doctor"}, {"update", "--refresh"}, {"teardown", "--yes"}} {
+			t.Run(name+" "+args[0], func(t *testing.T) {
+				home, stateDir, tokens := sharedHome(t)
+				releaseVersion(t)
+				theirState := filepath.Join(home, "setup", "fedcba9876543210", "state")
+				link, target := filepath.Join(stateDir, filepath.FromSlash(name)), claim.TokenPath(theirState)
+				if err := os.Remove(claim.TokenPath(stateDir)); err != nil {
+					t.Fatal(err)
+				}
+				if name == daemon.RetiredTokenFile {
+					target = filepath.Join(theirState, "kept.json")
+					if err := os.WriteFile(target, []byte(`{"token":"`+tokens[1]+`"}`), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.Symlink(target, link); err != nil {
+					t.Fatal(err)
+				}
+				before := snapshot(t, home)
+				out, err := runTerma(t, args...)
+				if err == nil || !strings.Contains(out+err.Error(), filepath.Base(link)+" is a link") {
+					t.Errorf("%v = %v, want the link named\n%s", args, err, out)
+				}
+				if strings.Contains(out, tokens[1]) {
+					t.Errorf("%v printed the token", args)
+				}
+				after := snapshot(t, home)
+				for path, content := range before {
+					if after[path] != content {
+						t.Errorf("%v changed %s", args, path)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Setup's records behind a link are another setup's to change.
+func TestTeardownRefusesLinkedRecords(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege there")
+	}
+	home, configDir, stateDir, _ := setupEnvironment(t)
+	seedRelayExporters(t, stateDir, "claude")
+	records, theirs := filepath.Join(configDir, "setup"), filepath.Join(home, "theirs")
+	if err := errors.Join(os.Rename(records, theirs), os.Symlink(theirs, records)); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, theirs)
+	if out, err := runTerma(t, "teardown", "--yes"); err == nil || !strings.Contains(err.Error(), "is a link") {
+		t.Errorf("teardown = %v\n%s", err, out)
+	}
+	if !maps.Equal(before, snapshot(t, theirs)) {
+		t.Error("teardown changed the records behind the link")
 	}
 }

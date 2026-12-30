@@ -136,7 +136,20 @@ func SaveCache(dir string, c Cache) {
 // refreshed names the release that last rewrote this machine's installed files.
 type refreshed struct {
 	Version string `json:"version"`
+	// Settled are the settings files a cleanup left as they are for good.
+	Settled []string `json:"settled,omitempty"`
 }
+
+func loadRefreshed(dir string) refreshed {
+	var last refreshed
+	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
+		_ = json.Unmarshal(data, &last)
+	}
+	return last
+}
+
+// Settled are the settings files the last SaveRefreshed named.
+func Settled(dir string) []string { return loadRefreshed(dir).Settled }
 
 // NeedsRefresh reports whether version is a release newer than the last refresh's; only
 // upward, so two builds on PATH never take turns rewriting files.
@@ -144,19 +157,17 @@ func NeedsRefresh(dir, version string) bool {
 	if !IsRelease(version) {
 		return false
 	}
-	var last refreshed
-	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
-		_ = json.Unmarshal(data, &last)
-	}
+	last := loadRefreshed(dir)
 	return !IsRelease(last.Version) || Newer(last.Version, version)
 }
 
-// SaveRefreshed records version, when it is a release, as the last to refresh this machine.
-func SaveRefreshed(dir, version string) error {
+// SaveRefreshed records version, when it is a release, as the last to refresh this machine,
+// and the settings files it settled.
+func SaveRefreshed(dir, version string, settled ...string) error {
 	if !IsRelease(version) {
 		return nil
 	}
-	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version}, 0600)
+	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version, Settled: settled}, 0600)
 }
 
 // ForgetRefreshed drops SaveRefreshed's record, so the next command refreshes again.

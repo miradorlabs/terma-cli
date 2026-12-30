@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -104,10 +105,62 @@ func Leave(path, byHand string) agents.RelayResult {
 		" as it is: it does not hold this setup's relay token. If terma wrote it, " + byHand + "."}}
 }
 
+// RemoveNamed deletes the files of terma's own that dir, a folder terma made, holds under names,
+// parts of folders below it slash-separated, then the folders that are empty. No name proves
+// whose a file is behind a link in place of a folder, so there they stay, with a note.
+func RemoveNamed(dir string, names ...string) (agents.RelayResult, error) {
+	folders := []string{dir}
+	for _, file := range names {
+		if sub := filepath.Join(dir, filepath.Dir(filepath.FromSlash(file))); !slices.Contains(folders, sub) {
+			folders = append(folders, sub)
+		}
+	}
+	for _, folder := range folders {
+		if info, err := os.Lstat(folder); err == nil && !info.IsDir() {
+			return agents.RelayResult{Notes: []string{"Left the files in " + output.TildePath(folder) + ": it is a link, so they can be another's. Delete them if terma wrote them."}}, nil
+		}
+	}
+	for _, file := range names {
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(file))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return agents.RelayResult{}, err
+		}
+	}
+	for _, folder := range slices.Backward(folders) {
+		_ = os.Remove(folder) // stays when it holds anything else
+	}
+	return agents.RelayResult{Paths: []string{dir}}, nil
+}
+
 // Holds reports whether the file at path holds token (HoldsToken).
 func Holds(path, token string) (bool, error) {
 	data, err := os.ReadFile(path)
 	return err == nil && HoldsToken(data, token), err
+}
+
+// Files sorts the files at paths that authenticate to a terma relay: ours with token, others
+// with another setup's.
+func Files(token string, paths ...string) (ours, others []string) {
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		switch {
+		case err != nil || slices.Contains(ours, path) || slices.Contains(others, path):
+		case HoldsToken(data, token):
+			ours = append(ours, path)
+		case Relayed(data):
+			others = append(others, path)
+		}
+	}
+	return ours, others
+}
+
+// NativeFiles is Files for h's settings, where it finds them now and where its journals under
+// terma's config directory dir say setup wrote them.
+func NativeFiles(h harness.Harness, dir, token string) (ours, others []string) {
+	paths := harness.JournaledPaths(dir, h.Name())
+	if path, err := h.ConfigPath(); err == nil {
+		paths = append(paths, path)
+	}
+	return Files(token, paths...)
 }
 
 // HoldsToken is the one proof that what terma wrote is this setup's: data holds token, whole,

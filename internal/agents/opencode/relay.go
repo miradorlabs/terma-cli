@@ -22,6 +22,15 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	return relayexport.RemoveOwn(path, token)
 }
 
+// RelayFiles are the files that hold a relay's token.
+func (a Agent) RelayFiles(token string) (ours, others []string) {
+	path, err := (exporter{dir: a.ConfigDir}).ConfigPath()
+	if err != nil {
+		return nil, nil
+	}
+	return relayexport.Files(token, path)
+}
+
 // RelayPointed reports whether OpenCode's exporter sends to the relay at addr.
 func (a Agent) RelayPointed(addr string) (bool, bool) {
 	return relayexport.NativePointed(exporter{dir: a.ConfigDir}, addr), true

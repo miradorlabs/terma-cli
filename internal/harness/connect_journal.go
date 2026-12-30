@@ -87,6 +87,23 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 	return &j, nil
 }
 
+// JournaledPaths are the config paths that harness's journals under dir name.
+func JournaledPaths(dir, harness string) []string {
+	var paths []string
+	entries, _ := os.ReadDir(filepath.Join(dir, config.SetupDir))
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, config.SetupDir, entry.Name()))
+		var j struct {
+			Harness    string `json:"harness"`
+			ConfigPath string `json:"config_path"`
+		}
+		if err == nil && json.Unmarshal(data, &j) == nil && j.Harness == harness && j.ConfigPath != "" {
+			paths = append(paths, j.ConfigPath)
+		}
+	}
+	return paths
+}
+
 // Save writes the journal under dir, private to this user: it can hold a previous credential.
 func (j *Journal) Save(dir string) error {
 	return config.WriteJSON(JournalPath(dir, j.Harness, j.ConfigPath), j, SettingsMode)

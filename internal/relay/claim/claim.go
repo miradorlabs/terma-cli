@@ -161,6 +161,17 @@ func path(dir, sessionID string) (string, bool) {
 	return filepath.Join(Dir(dir), claimsDir, sessionID+".json"), true
 }
 
+// OwnFolder reports whether path, slash-separated and in the relay directory, is the claims'.
+func OwnFolder(path string) bool { return path == claimsDir }
+
+// OwnFile reports whether path, as OwnFolder's, is one a claim, its lock or its temporary file
+// is written to.
+func OwnFile(path string) bool {
+	name, ok := strings.CutPrefix(path, claimsDir+"/")
+	id, claim := strings.CutSuffix(strings.TrimSuffix(name, ".lock"), ".json")
+	return ok && (claim && session.ValidID(id) || config.TempFile(name))
+}
+
 // lockWait caps the wait for the claim's lock; a lock that cannot be had costs the write its
 // exclusivity, never the write itself. A variable so a loaded machine cannot decide a test.
 var lockWait = 250 * time.Millisecond

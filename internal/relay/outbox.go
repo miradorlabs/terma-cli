@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -119,6 +120,44 @@ func parseEntry(name string) (entry, bool) {
 		return entry{}, false
 	}
 	return entry{name: name, signal: sig, records: n}, true
+}
+
+// OutboxFolder reports whether the outbox keeps files, or folders of them, in the folder at the
+// slash-separated path in it.
+func OutboxFolder(path string) bool {
+	rt := route{tool: noTool, repo: noRepo}
+	switch f := strings.Split(path, "/"); len(f) {
+	case 1:
+		if path == deadDir {
+			return true
+		}
+		rt.project = f[0]
+	case 2:
+		rt.project, rt.tool = f[0], f[1]
+	case 3:
+		rt.project, rt.tool, rt.repo = f[0], f[1], f[2]
+	}
+	return validRoute(rt)
+}
+
+// OutboxFile reports whether the relay gives a file it writes in the outbox this
+// slash-separated path.
+func OutboxFile(path string) bool {
+	folder, name := pathpkg.Split(path)
+	folder = strings.TrimSuffix(folder, "/")
+	if folder == deadDir {
+		// The route it was refused on leads its name.
+		f := strings.Split(name, "-")
+		at := len(f) - 4
+		if at < 3 || !validRepoKey(f[at-1]) {
+			return false
+		}
+		name = strings.Join(f[at:], "-")
+	} else if strings.Count(folder, "/") != 2 || !OutboxFolder(folder) {
+		return false
+	}
+	_, ok := parseEntry(name)
+	return ok || folder != deadDir && (name == identity || config.TempFile(name))
 }
 
 type outbox struct{ dir string }

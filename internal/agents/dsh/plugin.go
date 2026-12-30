@@ -114,11 +114,18 @@ func removePlugin(token string) (agents.RelayResult, error) {
 		return agents.RelayResult{}, err
 	}
 	if out := strings.Replace(string(existing), insertEntry(path), "", 1); out != string(existing) {
+		writePath, linked, err := config.ResolveWritePath(patch)
+		if err != nil {
+			return agents.RelayResult{}, err
+		}
 		// Only terma's entry was there: an empty patch is not a YAML list.
-		if strings.TrimSpace(out) == "" {
+		switch empty := strings.TrimSpace(out) == ""; {
+		case empty && !linked:
 			err = os.Remove(patch)
-		} else {
-			err = config.WriteFileAtomic(patch, []byte(out), 0o600)
+		case empty:
+			err = config.WriteFileAtomic(writePath, []byte("[]\n"), 0o600)
+		default:
+			err = config.WriteFileAtomic(writePath, []byte(out), 0o600)
 		}
 		if err != nil {
 			return agents.RelayResult{}, err
