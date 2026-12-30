@@ -28,10 +28,6 @@ func confirm(cmd *cobra.Command, question string) (bool, error) {
 }
 
 func confirmDefault(cmd *cobra.Command, question string, def bool) (bool, error) {
-	return confirmExplained(cmd, question, nil, def)
-}
-
-func confirmExplained(cmd *cobra.Command, question string, detail []string, def bool) (bool, error) {
 	in := cmd.InOrStdin()
 	interactive := false
 	// /dev/null (including go test's stdin) is not an explicit piped answer.
@@ -52,7 +48,7 @@ func confirmExplained(cmd *cobra.Command, question string, detail []string, def 
 		interactive = true
 	}
 	errOut := cmd.ErrOrStderr()
-	text := confirmPrompt(style.For(errOut), question, detail, def)
+	text := confirmPrompt(style.For(errOut), question, def)
 	if interactive {
 		text = strings.ReplaceAll(text, "\n", "\r\n")
 	}
@@ -71,21 +67,12 @@ func confirmExplained(cmd *cobra.Command, question string, detail []string, def 
 	return answer, err
 }
 
-func confirmPrompt(p style.Palette, question string, detail []string, def bool) string {
+func confirmPrompt(p style.Palette, question string, def bool) string {
 	hint := "[Y/n]"
 	if !def {
 		hint = "[y/N]"
 	}
-	if len(detail) == 0 {
-		return fmt.Sprintf("%s %s %s ", p.Brand("?"), p.Bold(question), p.Dim(hint))
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n", p.Brand("?"), p.Bold(question))
-	for _, l := range detail {
-		fmt.Fprintf(&b, "  %s\n", l)
-	}
-	fmt.Fprintf(&b, "  %s ", p.Dim(hint))
-	return b.String()
+	return fmt.Sprintf("%s %s %s ", p.Brand("?"), p.Bold(question), p.Dim(hint))
 }
 
 // yesAnswer treats anything but y, yes or nothing as no, so a typo never agrees to something.

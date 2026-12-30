@@ -75,11 +75,7 @@ func (app *App) newTeardownCommand() *cobra.Command {
 			if signOut {
 				then = func() error { return app.signOut(cmd) }
 			}
-			if err := app.undoSetup(cmd.Context(), out, !signOut, then); err != nil {
-				return err
-			}
-			fmt.Fprintln(out, "terma is torn down on this machine.")
-			return nil
+			return app.undoSetup(cmd.Context(), out, !signOut, then)
 		},
 	}
 	cmd.Flags().BoolVar(&signOut, "sign-out", false, "also delete this machine's local sign-in credentials")
@@ -135,7 +131,7 @@ func (app *App) undoExporters(ctx context.Context, out io.Writer) (*agents.Regis
 		}
 	}
 	if anyLeft {
-		fmt.Fprintf(out, "What was left can be another terma setup's, so terma's hooks for those agents stay too; this terma sends nothing from them. If it is this setup's, %s, then `terma teardown`.\n", app.sunsetFix())
+		fmt.Fprintf(out, "What was left can be another terma setup's, so terma's hooks for those agents stay too; this terma sends nothing from them. If it is this setup's, install the latest terma CLI with `%s`, run `terma setup`, then `terma teardown`.\n", app.upgradeCmd())
 	}
 	return app.agents.Without(func(name string) bool { return keep[name] }), errors.Join(errs...)
 }
@@ -151,25 +147,36 @@ func (app *App) hookStateDirs() []string {
 // undoSetup restores everything setup changed outside terma's own state and stops the
 // relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
 // relay's token aside for a setup under the same sign-in (daemon.RetireToken). then, when
-// set, runs last, before a newer setup that waits for the relay's lock can start.
+// set, runs last, before a newer setup that waits for the relay's lock can start. Where
+// nothing was set up, what the agents hold is another setup's, and only then runs.
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool, then func() error) error {
 	if err := app.checkLegacyConfig(); err != nil {
 		return app.stopLeftoverRelay(err)
 	}
-	return app.withStoppedRelay(app.checkLegacyConfig, func(wasSetUp bool) error {
-		if wasSetUp && claim.Enabled(app.stateDir) {
+	if then == nil {
+		then = func() error { return nil }
+	}
+	if !app.hasSetup() {
+		fmt.Fprintf(out, "terma 0.3.x is not set up in %s, so no agent's settings were changed.\n", output.TildePath(app.stateDir))
+		return then()
+	}
+	return app.withStoppedRelay(app.checkLegacyConfig, func() error {
+		if claim.Enabled(app.stateDir) {
 			return nil // the token could not be set aside, which withStoppedRelay reports: keep it, and retry
 		}
-		if err := app.undoStopped(ctx, out, wasSetUp, keepToken); err != nil || then == nil {
+		if err := app.undoStopped(ctx, out, keepToken); err != nil {
 			return err
 		}
-		return then()
+		if err := then(); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "terma is torn down on this machine.")
+		return nil
 	})
 }
 
-// undoStopped is undoSetup once no relay runs. Where nothing was set up, no lock is held, and
-// what is in the state directory is not this terma's to remove.
-func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepToken bool) error {
+// undoStopped is undoSetup once no relay runs.
+func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) error {
 	// Before the journals and the relay's token, which recognise what terma wrote, go.
 	reg, undoErr := app.undoExporters(ctx, out)
 	if reg == nil {
@@ -205,19 +212,15 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepTo
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
 	removeEmptyDir(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
-	if wasSetUp && !keepToken && undoErr == nil {           // the next teardown needs it for what is left
+	if !keepToken && undoErr == nil {                       // the next teardown needs it for what is left
 		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
 			return fmt.Errorf("remove the relay's token: %w", err)
 		}
 	}
-	// A service can outlive the state directory it names.
 	if removed, err := app.removeRelayService(ctx, app.stateDir); err != nil {
 		return fmt.Errorf("remove the relay service: %w", err)
 	} else if removed {
 		fmt.Fprintln(out, "Removed the relay service.")
-	}
-	if !wasSetUp {
-		return undoErr
 	}
 	if removed, err := app.clearRelayState(); err != nil {
 		return fmt.Errorf("remove the relay's state: %w", err)

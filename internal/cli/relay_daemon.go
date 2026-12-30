@@ -24,12 +24,14 @@ func (app *App) newRelayDaemonCommand() *cobra.Command {
 			if err := app.checkLegacyState(); err != nil {
 				return err
 			}
-			var removed bool
-			if err := app.withStoppedRelay(app.checkLegacyState, func(bool) (err error) {
-				removed, err = app.removeRelayService(cmd.Context(), app.stateDir)
-				return err
-			}); err != nil {
-				return err
+			removed := false
+			if app.hasSetup() {
+				if err := app.withStoppedRelay(app.checkLegacyState, func() (err error) {
+					removed, err = app.removeRelayService(cmd.Context(), app.stateDir)
+					return err
+				}); err != nil {
+					return err
+				}
 			}
 			if removed {
 				fmt.Fprintln(cmd.OutOrStdout(), "The relay service is removed.")

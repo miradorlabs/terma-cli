@@ -12,7 +12,8 @@ they produce so agent spend can be traced to shipped code. It supports **Claude 
 
 > **terma 0.3.x is retired.** Since 0.3.4 it collects and sends nothing, and `terma setup`
 > and `terma update` only name the upgrade. Install the current terma, then run `terma setup`
-> with it; what follows describes 0.3.3 and earlier.
+> with it, or `terma teardown` to undo the 0.3.x setup and stay without it; what follows
+> describes 0.3.3 and earlier.
 >
 > | Installed with | Upgrade |
 > | --- | --- |

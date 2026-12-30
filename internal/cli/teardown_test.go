@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"maps"
@@ -142,9 +143,7 @@ func requireOnlyRelayLock(t *testing.T, stateDir string) {
 func TestTeardownStopsWhenAnAgentCannotBeRestored(t *testing.T) {
 	home, _, stateDir, _ := setupEnvironment(t)
 	relayDir := filepath.Join(stateDir, claim.DirName)
-	if err := os.MkdirAll(relayDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, stateDir, "relay/"+daemon.LockFile)
 	claudeSettings := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(claudeSettings), 0o700); err != nil {
 		t.Fatal(err)
@@ -332,7 +331,7 @@ func TestTeardownNamesSettingsItCannotProveAreIts(t *testing.T) {
 			t.Errorf("teardown did not say %q:\n%s", want, out)
 		}
 	}
-	if want := "then run `terma setup`, then `terma teardown`"; !strings.Contains(out, want) {
+	if want := "run `terma setup`, then `terma teardown`"; !strings.Contains(out, want) {
 		t.Errorf("teardown did not say %q:\n%s", want, out)
 	}
 }
@@ -653,5 +652,35 @@ func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
 		if want := "Did not restore " + key + " in " + output.TildePath(path) + ": it was changed after setup. Check it holds what you want."; !strings.Contains(out, want) {
 			t.Errorf("teardown did not name %s:\n%s", key, out)
 		}
+	}
+}
+
+// Where 0.3.x was not set up, the agents and the relay service can be a newer setup's, and no
+// lock keeps the two apart.
+func TestNothingChangesWhereNothingWasSetUp(t *testing.T) {
+	home, _, stateDir, _ := setupEnvironment(t)
+	t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
+	installHooks(t, "claude", "copilot")
+	prev := testApp.removeRelayService
+	t.Cleanup(func() { testApp.removeRelayService = prev })
+	testApp.removeRelayService = func(context.Context, string) (bool, error) {
+		t.Error("the relay service was removed")
+		return true, nil
+	}
+	before := snapshot(t, home)
+	for _, args := range [][]string{{"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
+		out, err := runTerma(t, args...)
+		if err != nil || strings.Contains(out, "torn down") {
+			t.Errorf("%v = %v\n%s", args, err, out)
+		}
+		if args[0] == "teardown" && !strings.Contains(out, "is not set up in "+output.TildePath(stateDir)) {
+			t.Errorf("%v does not say where it looked:\n%s", args, out)
+		}
+		if after := snapshot(t, home); !maps.Equal(before, after) {
+			t.Errorf("%v changed the agents' files", args)
+		}
+	}
+	if _, err := os.Stat(claim.Dir(stateDir)); !os.IsNotExist(err) {
+		t.Errorf("the relay's folder was created: %v", err)
 	}
 }

@@ -61,7 +61,11 @@ func upgradeCommand(exe, version, goos string) string {
 		if !ok || !custom && dir == windowsPath(os.Getenv("LOCALAPPDATA"))+"/programs/terma" {
 			return install
 		}
-		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(exe)-len("/terma.exe")], goos) + "; " + install
+		dir = exe[:len(exe)-len("/terma.exe")]
+		if strings.HasSuffix(dir, ":") {
+			dir += `\` // the drive's root: without it, the drive's current directory
+		}
+		return "$env:TERMA_INSTALL_DIR = " + quoteArg(dir, goos) + "; " + install
 	}
 	install := "curl -fsSL https://terma.ai/install.sh | "
 	if pinned {
@@ -92,7 +96,7 @@ func (app *App) upgradeCmd() string {
 }
 
 func (app *App) sunsetFix() string {
-	return fmt.Sprintf("upgrade to the latest terma CLI for personal orgs: `%s`, then run `terma setup`", app.upgradeCmd())
+	return fmt.Sprintf("upgrade to the latest terma CLI for personal orgs: `%s`, then run `terma setup`; or run `terma teardown` to only undo this setup", app.upgradeCmd())
 }
 
 func (app *App) sunsetMessage() string {
@@ -217,14 +221,11 @@ const relayLockWait = 2 * time.Second
 
 // withStoppedRelay stops a 0.3.x relay and runs fn holding its lock, the one a newer setup
 // takes before it replaces this state, so neither changes it under the other. Any trace of a
-// 0.3.x setup is reason to take it, and to create it where the relay's directory went; where
-// there is none, fn is told so and nothing is written. check, which the caller has just made,
-// is made again once the lock is held. Only then is the token set aside, which keeps a relay
-// from starting again: until then it can be a newer setup's.
-func (app *App) withStoppedRelay(check func() error, fn func(wasSetUp bool) error) error {
-	if !app.hasSetup() {
-		return fn(false)
-	}
+// 0.3.x setup is reason to take it, and to create it where the relay's directory went; a
+// caller that finds none changes nothing. check, which the caller has just made, is made
+// again once the lock is held. Only then is the token set aside, which keeps a relay from
+// starting again: until then it can be a newer setup's.
+func (app *App) withStoppedRelay(check, fn func() error) error {
 	dir := claim.Dir(app.stateDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -261,7 +262,7 @@ func (app *App) withStoppedRelay(check func() error, fn func(wasSetUp bool) erro
 	if err := os.Remove(filepath.Join(dir, daemon.RunFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return errors.Join(asideErr, err)
 	}
-	return errors.Join(asideErr, fn(true))
+	return errors.Join(asideErr, fn())
 }
 
 // setTokenAside keeps the relay's token where teardown, and a newer terma's setup, look for
@@ -414,7 +415,7 @@ func (app *App) sunsetCleanup(ctx context.Context) error {
 	if !app.hasSetup() {
 		return nil
 	}
-	return app.withStoppedRelay(app.checkLegacyState, func(bool) error {
+	return app.withStoppedRelay(app.checkLegacyState, func() error {
 		// An earlier cleanup may have recorded this version: until this one is done, retry it.
 		errs := []error{selfupdate.ForgetRefreshed(app.stateDir)}
 		if app.removeRelayService != nil && service.Supported() {

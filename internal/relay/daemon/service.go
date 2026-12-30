@@ -17,7 +17,7 @@ import (
 )
 
 // The per-user service catches what an agent exports before its first hook, which a
-// hook-started relay cannot. It restarts on a nonzero exit (a crash, or ExitRestart after
+// hook-started relay cannot. It restarts on a nonzero exit (a crash, or 75 after
 // a replaced binary); a relay that exits 0 found its setup gone and stays stopped.
 
 func serviceName(stateDir string) string {

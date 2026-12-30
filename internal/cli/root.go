@@ -14,7 +14,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
@@ -243,14 +242,6 @@ func (app *App) Execute() int {
 		}
 		errOut := style.Highlight(os.Stderr)
 		label := style.For(os.Stderr).Fail("Error:")
-		if errors.Is(err, auth.ErrNotLoggedIn) {
-			fmt.Fprintf(errOut, "%s not signed in. Run `terma setup`.\n", label)
-			return 1
-		}
-		if wrongEnv, ok := errors.AsType[*auth.ErrWrongEnvironment](err); ok {
-			fmt.Fprintf(errOut, "%s %v\n", label, wrongEnv)
-			return 1
-		}
 		fmt.Fprintf(errOut, "%s %v\n", label, err)
 		return 1
 	}

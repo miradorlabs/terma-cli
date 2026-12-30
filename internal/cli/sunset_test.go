@@ -524,7 +524,7 @@ func TestCleanupLeavesANewerSetupThatJustFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, stateDir)
-	if err := testApp.withStoppedRelay(testApp.checkLegacyState, func(bool) error { t.Error("ran without the lock"); return nil }); !errors.Is(err, errNewerState) {
+	if err := testApp.withStoppedRelay(testApp.checkLegacyState, func() error { t.Error("ran without the lock"); return nil }); !errors.Is(err, errNewerState) {
 		t.Errorf("withStoppedRelay = %v, want %v", err, errNewerState)
 	}
 	if !running() || !maps.Equal(before, snapshot(t, stateDir)) {
@@ -993,6 +993,7 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 		{"custom directory", "/opt/my tools/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/opt/my tools' bash"},
 		{"another home's .local/bin", "/data/.local/bin/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/data/.local/bin' bash"},
 		{"another user's windows directory", `D:\old\AppData\Local\Programs\terma\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\old\AppData\Local\Programs\terma'; irm https://terma.ai/install.ps1 | iex`},
+		{"windows drive root", `D:\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\'; irm https://terma.ai/install.ps1 | iex`},
 		{"windows custom directory in capitals", `D:\Tools\TERMA.EXE`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\Tools'; irm https://terma.ai/install.ps1 | iex`},
 		{"windows custom directory", `D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; irm https://terma.ai/install.ps1 | iex`},
 	}
