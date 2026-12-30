@@ -39,8 +39,20 @@ func (r *Relay) enqueueProject(q Queued, tool string, p *part) {
 	}
 }
 
-func (r *Relay) saveEarly(v verdict, p *part) bool {
-	return !r.dress(v.pol, p, v.q.Project, v.c, v.how) || r.saveProject(*v.q, v.c.Tool, p) == nil
+type earlySaves struct {
+	r     *Relay
+	until time.Time
+}
+
+func (s *earlySaves) save(v verdict, p *part) bool {
+	if !time.Now().Before(s.until) {
+		return false
+	}
+	if s.r.dress(v.pol, p, v.q.Project, v.c, v.how) && s.r.saveProject(*v.q, v.c.Tool, p) != nil {
+		s.until = time.Time{}
+		return false
+	}
+	return true
 }
 
 func (r *Relay) saveProject(q Queued, tool string, p *part) error {

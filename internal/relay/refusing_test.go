@@ -280,6 +280,50 @@ func TestARefusalNothingElseConfirmsIsTriedAgainSoon(t *testing.T) {
 	})
 }
 
+func TestNewerRefusalsDoNotPutOffAnOlderRecord(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		recovers := time.Now().Add(time.Minute)
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, "rec-") && time.Now().After(recovers) {
+				return http.StatusOK, nil
+			}
+			return http.StatusServiceUnavailable, nil
+		}
+		queue(records(0, 1)...)
+		work, stop := start()
+		defer stop()
+		for range 64 {
+			work("metric")
+		}
+		time.Sleep(10 * time.Minute)
+		if missing := cloud.missing(records(0, 1)); len(missing) > 0 {
+			t.Error("the log still waits ten minutes after the server would take it, behind refused metrics")
+		}
+	})
+}
+
+func TestAConfirmedRefusalStaysHourlyWhenNothingElseIsSent(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		tries := 0
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, records(0, 1)[0]) {
+				tries++
+				return http.StatusInternalServerError, nil
+			}
+			return http.StatusOK, nil
+		}
+		queue(records(0, 2)...)
+		_, stop := start()
+		defer stop()
+		time.Sleep(30 * time.Minute)
+		before := tries
+		time.Sleep(6 * time.Hour)
+		if n := tries - before; n < 5 || n > 7 {
+			t.Errorf("%d tries in six quiet hours, want one an hour", n)
+		}
+	})
+}
+
 func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), dir string) {
 		cloud.answer = func(body string) (int, error) {

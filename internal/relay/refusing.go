@@ -6,6 +6,7 @@ const (
 	stuckAttempts = 5
 	refusedRetry  = time.Hour
 	probeEvery    = 5 * time.Minute
+	earlySaveTime = 100 * time.Millisecond
 )
 
 type refusedEntry struct {
@@ -72,11 +73,12 @@ func (s *sender) stepAside(e entry) (alone bool) {
 	if p == nil {
 		if s.refused == nil {
 			s.refused = map[string]*refusedEntry{}
+			s.probed = now
 		}
 		p = &refusedEntry{entry: e}
 		s.refused[e.name] = p
 	} else {
-		p.alone = s.accepted[e.signal].After(p.tried)
+		p.alone = p.alone || s.accepted[e.signal].After(p.tried)
 	}
 	p.tried, p.next = now, now.Add(refusedRetry)
 	return p.alone
@@ -100,21 +102,18 @@ func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
+	if now.Sub(s.probed) < quiet {
+		return false
+	}
 	var oldest *refusedEntry
 	for _, p := range s.refused {
-		if p.alone {
-			continue
-		}
-		if now.Sub(p.tried) < quiet {
-			return false
-		}
-		if now.Before(p.next) && (oldest == nil || p.tried.Before(oldest.tried)) {
+		if !p.alone && now.Before(p.next) && (oldest == nil || p.tried.Before(oldest.tried)) {
 			oldest = p
 		}
 	}
 	if oldest == nil {
 		return false
 	}
-	oldest.next = time.Time{}
+	oldest.next, s.probed = time.Time{}, now
 	return true
 }

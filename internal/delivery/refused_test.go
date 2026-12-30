@@ -494,7 +494,7 @@ func TestABatchOverTheServersSizeLimitArrivesInParts(t *testing.T) {
 	}{
 		"200 events of 22 KiB":                 {events: 200, size: 22 << 10},
 		"200 events of 60 KiB":                 {events: 200, size: 60 << 10},
-		"one event of 5 MiB among 40 of 1 KiB": {events: 40, size: 1 << 10, tooLarge: "ev-20"},
+		"one event of 5 MiB among 40 of 1 KiB": {events: 40, size: 1 << 10, tooLarge: "ev-020"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			run := newSpoolRun(t, func(body string) int {
@@ -504,11 +504,13 @@ func TestABatchOverTheServersSizeLimitArrivesInParts(t *testing.T) {
 				return http.StatusOK
 			})
 			names, want := eventNames(tc.events), 0
+			if tc.tooLarge != "" {
+				want = 1
+			}
 			for _, n := range names {
 				size := tc.size
 				if n == tc.tooLarge {
 					size = 5 << 20
-					want = 1
 				}
 				run.queueSized(size, n)
 			}
