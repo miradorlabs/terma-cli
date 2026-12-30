@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 var codexHooks = []struct {
@@ -117,6 +118,26 @@ func termaEntriesIn(path string) ([]Entry, error) {
 				}
 			}
 		}
+	}
+	return out, nil
+}
+
+func entriesOf(path, terma string) ([]Entry, error) {
+	data, err := hookmgr.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var out []Entry
+	for _, recorded := range hookmgr.TermaPaths(data) {
+		onPath := recorded == "terma" || recorded == "terma.exe"
+		if !onPath && recorded != terma && !procinfo.SameBinary(recorded, terma) {
+			continue
+		}
+		entries, err := ownEntries(path, hookmgr.UserHookCommand(recorded))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entries...)
 	}
 	return out, nil
 }

@@ -53,7 +53,27 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
 	printReadOnlyRefresh(out, res.ReadOnly)
+	app.printHookApprovals(out)
 	return err
+}
+
+func (app *App) printHookApprovals(out io.Writer) {
+	if !app.stateReady() {
+		return
+	}
+	file, err := config.LoadFile(app.dir)
+	if err != nil {
+		return
+	}
+	var selected []string
+	for _, p := range file.Profiles {
+		if p != nil {
+			selected = append(selected, p.Harnesses...)
+		}
+	}
+	for _, step := range app.globalMode().TrustSteps(selected) {
+		fmt.Fprintf(style.Highlight(out), "  ! %s\n", step)
+	}
 }
 
 func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {

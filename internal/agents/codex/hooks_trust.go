@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -52,19 +53,9 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	if len(state) == 0 {
 		return trust, nil
 	}
-	prefixes := []string{hooksPath + ":"}
-	if resolved, err := filepath.EvalSymlinks(hooksPath); err == nil && resolved != hooksPath {
-		prefixes = append(prefixes, resolved+":")
-	}
 	for key, raw := range state {
-		matched, name := false, ""
-		for _, prefix := range prefixes {
-			if after, ok := strings.CutPrefix(key, prefix); ok {
-				matched, name = true, after
-				break
-			}
-		}
-		if !matched {
+		name, ok := strings.CutPrefix(key, hooksPath+":")
+		if !ok {
 			continue
 		}
 		trust.Entries++
@@ -86,6 +77,48 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 		}
 	}
 	return trust, nil
+}
+
+func approvalPath(hooksPath string) (string, error) {
+	if strings.TrimSpace(os.Getenv("CODEX_HOME")) == "" {
+		return hooksPath, nil
+	}
+	home, file := filepath.Split(hooksPath)
+	if onWindows {
+		abs, err := filepath.Abs(home)
+		if err != nil {
+			return "", err
+		}
+		home = abs
+	} else if !filepath.IsAbs(home) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		if wd, err = filepath.EvalSymlinks(wd); err != nil {
+			return "", err
+		}
+		home = filepath.Join(wd, home)
+	}
+	home, err := filepath.EvalSymlinks(home)
+	if runtime.GOOS == "darwin" {
+		home = asOnDisk(home)
+	}
+	return filepath.Join(home, file), err
+}
+
+func asOnDisk(path string) string {
+	parent, name := filepath.Dir(path), filepath.Base(path)
+	if parent == path {
+		return path
+	}
+	entries, _ := os.ReadDir(parent)
+	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name }) {
+		if i := slices.IndexFunc(entries, func(e os.DirEntry) bool { return strings.EqualFold(e.Name(), name) }); i >= 0 {
+			name = entries[i].Name()
+		}
+	}
+	return filepath.Join(asOnDisk(parent), name)
 }
 
 const codexTrustState = "codex-hook-trust.json"

@@ -71,8 +71,7 @@ Every command is safe to run again.`,
 			return app.dirErr
 		},
 		PersistentPostRun: func(cmd *cobra.Command, _ []string) {
-			app.tellSignInAfterUpdate(cmd, canPrompt())
-			app.printUpdateNotice(cmd)
+			app.afterCommand(cmd, canPrompt())
 		},
 	}
 
@@ -153,6 +152,18 @@ func (app *App) tellSignInAfterUpdate(cmd *cobra.Command, interactive bool) {
 	}
 }
 
+func (app *App) afterCommand(cmd *cobra.Command, interactive bool) {
+	app.tellSignInAfterUpdate(cmd, interactive)
+	app.printUpdateNotice(cmd)
+	app.tellHookApprovals(cmd, interactive)
+}
+
+func (app *App) tellHookApprovals(cmd *cobra.Command, interactive bool) {
+	if app.humanFacing(cmd, interactive) && cmd.Name() != "teardown" {
+		app.printHookApprovals(cmd.ErrOrStderr())
+	}
+}
+
 func (app *App) printUpdateNotice(cmd *cobra.Command) {
 	if !app.automaticUpdatesAllowed(cmd, canPrompt()) {
 		return
@@ -176,7 +187,7 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	if !interactive || (app.flags.output != "" && app.flags.output != "table") {
 		return false
 	}
-	for _, name := range []string{"dry-run", "print-config"} {
+	for _, name := range []string{"dry-run", "print-config", "json", "json-stream"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Value.String() == "true" {
 			return false
 		}
