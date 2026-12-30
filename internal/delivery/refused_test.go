@@ -536,17 +536,46 @@ func TestAPartlyAcceptedFlushKeepsTheGrowingWait(t *testing.T) {
 	run.queue("ev-000", "ev-001")
 	run.failOnce(t)
 	run.answer(func(body string) int {
-		if strings.Contains(body, "ev-000") && strings.Contains(body, "ev-001") {
+		switch {
+		case !strings.Contains(body, "ev-001"):
+			return http.StatusOK
+		case strings.Contains(body, "ev-000"):
 			return http.StatusInternalServerError
 		}
-		if strings.Contains(body, "ev-000") {
-			return http.StatusOK
-		}
-		return http.StatusServiceUnavailable
+		return http.StatusTooManyRequests
 	})
-	run.ingest.delay = "60"
 	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if run.ingest.posts != 3 || res.Sent != 1 || run.m.pending() != 1 {
+		t.Fatalf("%d requests, %d sent, %d pending; want 3, 1 and 1", run.ingest.posts, res.Sent, run.m.pending())
+	}
 	if len(res.Failures) != 1 || res.Failures[0].RetryAt.Sub(run.now) < 55*time.Second {
 		t.Errorf("failures %+v, want the next try about 60 s later", res.Failures)
+	}
+}
+
+func TestAnEventRefusedInAnOutageArrivesBesideOneAlwaysRefused(t *testing.T) {
+	names := eventNames(201)
+	big := names[200]
+	run := newSpoolRun(t, nil)
+	run.queue(names[:200]...)
+	run.queueSized(5<<20, big)
+	requests := 0
+	run.answer(func(body string) int {
+		if requests++; requests <= 5 {
+			return http.StatusServiceUnavailable
+		}
+		if len(body) > 4<<20 {
+			return http.StatusBadRequest
+		}
+		return http.StatusOK
+	})
+	run.hooks(t, 5*time.Hour, nil)
+	for _, n := range names[:200] {
+		if got := run.delivered(n); got != 1 {
+			t.Errorf("%s arrived %d times", n, got)
+		}
+	}
+	if got := run.m.pending(); got != 1 {
+		t.Errorf("%d events wait, want the big one alone", got)
 	}
 }

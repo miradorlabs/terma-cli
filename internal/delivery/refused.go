@@ -49,9 +49,10 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now ti
 			out.undone, out.err = allowed, err
 		}
 	}
+	goOn := out.err == nil || failedBefore && refusedContent(out.err)
 	var again []spool.Event
 	for i, e := range refusedBefore {
-		if out.err != nil || len(again) >= barrenLimit || out.extra >= searchLimit {
+		if !goOn || len(again) >= barrenLimit || out.extra >= searchLimit {
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
@@ -62,11 +63,15 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now ti
 		case refusedContent(err):
 			e.RefusedAt, out.refusal = now, err
 		default:
-			out.err = err
+			out.err, goOn = err, false
 		}
 		if len(allowed) > 0 {
 			again = append(again, e)
 		}
+	}
+	if goOn && out.err != nil && len(fresh) == 1 && out.accepted > 0 {
+		out.undone[0].RefusedAt = now
+		out.refusal, out.err = out.err, nil
 	}
 	out.undone = append(out.undone, again...)
 	return out
