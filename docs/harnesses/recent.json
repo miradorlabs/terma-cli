@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T19:54:19.380319426Z",
+  "generated_at": "2026-12-30T01:11:52.612773807Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "20.10192.1",
+      "released_at": "2026-12-29T21:19:27.427Z",
+      "captured_at": "2026-12-30T01:11:52.612773807Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "20.10192.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-30T01:11:52.612773807Z",
+      "attempts": 1
+    },
     {
       "harness": "dsh",
       "name": "DeepSeek Harness",
@@ -7657,37 +7683,6 @@
       "signing": null,
       "attempted_at": "2026-11-13T14:02:26.572801989Z",
       "attempts": 1
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.316",
-      "released_at": "2026-10-31T00:42:05.743Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.315",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 310114176,
-          "after": 310114176
-        }
-      }
     }
   ]
 }
