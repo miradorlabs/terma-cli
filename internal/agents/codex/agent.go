@@ -10,6 +10,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 const (
@@ -115,13 +116,14 @@ func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
 	return true, true, nil
 }
 
-func (Agent) UserHooksAwaitApproval() (bool, error) {
+func (Agent) UserHooksAwaitApproval(terma string) (bool, error) {
 	entries, trust, err := userHookApprovals()
 	if err != nil {
 		return false, err
 	}
 	return slices.ContainsFunc(entries, func(e Entry) bool {
-		return !trust.DisabledKeys[e.Key()] && trust.TrustedHashes[e.Key()] != e.Hash
+		return (e.Terma == terma || procinfo.SameBinary(e.Terma, terma)) &&
+			!trust.DisabledKeys[e.Key()] && trust.TrustedHashes[e.Key()] != e.Hash
 	}), nil
 }
 

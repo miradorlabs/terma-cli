@@ -273,7 +273,7 @@ type fakeTrustedHookAgent struct {
 
 func (f fakeTrustedHookAgent) UserHooksTrustStep() string { return "approve hooks" }
 
-func (fakeTrustedHookAgent) UserHooksAwaitApproval() (bool, error) {
+func (fakeTrustedHookAgent) UserHooksAwaitApproval(string) (bool, error) {
 	return false, nil
 }
 
@@ -289,7 +289,7 @@ type fakeManagedTrustedAgent struct {
 
 func (f fakeManagedTrustedAgent) UserHooksTrustStep() string { return "approve hooks" }
 
-func (fakeManagedTrustedAgent) UserHooksAwaitApproval() (bool, error) {
+func (fakeManagedTrustedAgent) UserHooksAwaitApproval(string) (bool, error) {
 	return false, nil
 }
 

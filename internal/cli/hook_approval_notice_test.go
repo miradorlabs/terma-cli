@@ -112,6 +112,29 @@ func replaceFile(t *testing.T, path, content string) {
 	}
 }
 
+func replacePromptCommand(t *testing.T, hooksPath, command string) {
+	t.Helper()
+	data, err := os.ReadFile(hooksPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Hooks map[string][]map[string]any `json:"hooks"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	prompt := file.Hooks["UserPromptSubmit"][0]["hooks"].([]any)[0].(map[string]any)
+	prompt["command"] = command
+	if _, ok := prompt["commandWindows"]; ok {
+		prompt["commandWindows"] = command
+	}
+	if data, err = json.Marshal(file); err != nil {
+		t.Fatal(err)
+	}
+	replaceFile(t, hooksPath, string(data))
+}
+
 func approvalNotice(t *testing.T, name string) string {
 	t.Helper()
 	var out bytes.Buffer
@@ -218,21 +241,10 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 		"doctor, whose report came before the refresh":        {changed: true, command: "doctor", want: 1},
 		"setup, which may have asked about other agents only": {changed: true, command: "setup", want: 1},
 		"another program behind Terma's own check": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
-			data, _ := os.ReadFile(hooksPath)
-			other := regexp.MustCompile(`&& \S+( hook --user codex-user-prompt-submit)`).ReplaceAll(data, []byte("&& './other'$1"))
-			other = regexp.MustCompile(`\\u0026\\u0026 \S+( hook --user codex-user-prompt-submit)`).ReplaceAll(other, []byte("&& './other'$1"))
-			if bytes.Equal(data, other) {
-				t.Fatal("no hook was replaced")
-			}
-			replaceFile(t, hooksPath, string(other))
+			replacePromptCommand(t, hooksPath, hookmgr.UserHookCommand("/opt/other")("codex-user-prompt-submit"))
 		}},
 		"another command in the changed hook's place": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
-			data, _ := os.ReadFile(hooksPath)
-			other := regexp.MustCompile(`codex-user-prompt-submit`).ReplaceAll(data, []byte("codex-user-prompt-submit; other"))
-			if bytes.Equal(data, other) {
-				t.Fatal("no hook was replaced")
-			}
-			replaceFile(t, hooksPath, string(other))
+			replacePromptCommand(t, hooksPath, "other hook")
 		}},
 		"teardown":        {changed: true, command: "teardown"},
 		"an agent's hook": {changed: true, command: "hook"},

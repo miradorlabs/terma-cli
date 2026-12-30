@@ -186,7 +186,7 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 			if _, trusted, err := (Agent{}).UserHooksTrusted(); err != nil || trusted != want {
 				t.Errorf("CODEX_HOME=%q approved under %s: trusted %v (%v), want %v", tc.codexHome, approved, trusted, err, want)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval(); err != nil || waiting == want {
+			if waiting, err := (Agent{}).UserHooksAwaitApproval("/opt/terma/bin/terma"); err != nil || waiting == want {
 				t.Errorf("CODEX_HOME=%q approved under %s: awaits approval %v (%v), want %v", tc.codexHome, approved, waiting, err, !want)
 			}
 		}
@@ -229,7 +229,7 @@ func TestOnlyAHookThatRunsTermaAwaitsApproval(t *testing.T) {
 			if err := errors.Join(os.WriteFile(hooksFile, edited, 0o600), os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte(record.String()), 0o600)); err != nil {
 				t.Fatal(err)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval(); err != nil || waiting != tc.want {
+			if waiting, err := (Agent{}).UserHooksAwaitApproval(`C:\terma\terma.exe`); err != nil || waiting != tc.want {
 				t.Errorf("awaits approval %v (%v), want %v", waiting, err, tc.want)
 			}
 		})

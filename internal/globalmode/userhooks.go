@@ -14,13 +14,17 @@ import (
 )
 
 func (m Machine) TrustSteps(selected []string) []string {
+	terma, err := m.Terma()
+	if err != nil {
+		return nil
+	}
 	var steps []string
 	for _, name := range m.userHookAgents(selected) {
 		a, ok := m.Agents.Find[agents.UserHooksTrust](name)
 		if !ok || m.ManagedDeployed(name) {
 			continue
 		}
-		if waiting, err := a.UserHooksAwaitApproval(); err == nil && waiting {
+		if waiting, err := a.UserHooksAwaitApproval(terma); err == nil && waiting {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
 	}
