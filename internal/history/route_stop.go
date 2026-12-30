@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -40,10 +41,13 @@ func retryableHoldingsError(err error) bool {
 	return apiErr.StatusCode >= 500 || fromNetwork(apiErr.StatusCode, apiErr.WebPage)
 }
 
-func stopRouteRefused(b *routeBucket, remaining int, skipReason, reason, phase string, report func(ProgressEvent), sum *Summary) bool {
+func refusedStatus(code int) bool {
+	return code == http.StatusForbidden || code == http.StatusNotFound || code == http.StatusMethodNotAllowed
+}
+
+func stopRouteRefused(b *routeBucket, remaining int, skipReason, reason, phase string, at time.Time, report func(ProgressEvent), sum *Summary) {
 	stopRouteRetryable(b, remaining, skipReason, reason, phase, false, report, sum)
-	sum.ProjectIssues[len(sum.ProjectIssues)-1].Refused = true
-	return true
+	sum.ProjectIssues[len(sum.ProjectIssues)-1].RefusedAt = at
 }
 
 func stopRouteRetryable(b *routeBucket, remaining int, skipReason, reason, phase string, retryable bool, report func(ProgressEvent), sum *Summary) bool {

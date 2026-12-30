@@ -142,7 +142,8 @@ type ProjectIssue struct {
 	Skipped      int    `json:"skipped"`
 	Reason       string `json:"reason"`
 	Retryable    bool   `json:"-"`
-	Refused      bool   `json:"-"`
+
+	RefusedAt time.Time `json:"-"`
 }
 
 type Summary struct {
@@ -162,6 +163,7 @@ type Summary struct {
 	FinishPendingSince        time.Time      `json:"-"`
 	UnreadableRoots           int            `json:"-"`
 	RetryableDiscoveryBlocked int            `json:"-"`
+	Accepted                  []string       `json:"-"`
 	DeferredItems             []DeferredItem `json:"-"`
 }
 

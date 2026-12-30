@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -27,7 +28,10 @@ func supervisedPass(t *testing.T, fx *historyFixture) int {
 	if err == nil {
 		return 0
 	}
-	code, _ := exitCodeOf(err)
+	code, ok := exitCodeOf(err)
+	if !ok {
+		t.Fatal(err)
+	}
 	return code
 }
 
@@ -155,7 +159,7 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
 	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
-	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "30d", "--active-window", "2h"); err != nil {
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--since", "30d", "--active-window", "2h", "--max-rate", "2 MB/s"); err != nil {
 		t.Fatal(err)
 	}
 	supervisedPass(t, fx)
@@ -169,14 +173,14 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues {
 		t.Fatalf("status = %+v, want a stopped upload", st)
 	}
-	again := "terma history upload --background --since " + currentJob(t, fx).DesiredSince + " --active-window 2h"
+	again := "terma history upload --background --profile default --since " + currentJob(t, fx).DesiredSince + ` --active-window 2h --max-rate "2 MB/s"`
 	for _, command := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
 		if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "stopped after a week") || !strings.Contains(out, again) {
 			t.Errorf("%v does not show the stopped upload and `%s`:\n%s", command, again, out)
 		}
 	}
 	projectAnswers(fx, nil)
-	if _, _, err := (termaRun{}).exec(t, strings.Fields(again)[1:]...); err != nil {
+	if _, _, err := (termaRun{}).exec(t, strings.Fields(strings.ReplaceAll(again, `"2 MB/s"`, "2MB/s"))[1:]...); err != nil {
 		t.Fatal(err)
 	}
 	if h := testApp.refusedHistory(); h != nil {
@@ -187,21 +191,78 @@ func TestARefusedHistoryUploadStopsAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 func TestEachRefusedProjectHasItsOwnWeek(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
-	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
 	modified(t, fx.cxPath, time.Now())
 	queueHistory(t)
 	supervisedPass(t, fx)
 	ageRefusals(t, fx, refusedFor+time.Minute)
-	projectAnswers(fx, map[string]int{"project-b": http.StatusForbidden})
 	modified(t, fx.cxPath, time.Now().Add(-3*time.Hour))
+	asked := projectsAsked(fx)
 	if code := supervisedPass(t, fx); code != ExitRetryDeferred {
 		t.Errorf("the second project's first refusal made the worker exit %d, want %d", code, ExitRetryDeferred)
 	}
-	if n := fx.receivedBy("project-a"); n != 1 {
-		t.Errorf("%d of 1 sessions of the project that accepts again arrived", n)
+	if got := asked(); !slices.Equal(got, []string{"project-b"}) {
+		t.Errorf("asked %v, want only the project whose week has begun", got)
 	}
-	if st, h := backgroundStatus(t), testApp.refusedHistory(); !st.Queued || h == nil || h.Stopped || h.Others != 0 {
-		t.Errorf("status = %+v, refusal = %+v; want only the second project, tried for its own week", st, h)
+	if st, h := backgroundStatus(t), testApp.refusedHistory(); !st.Queued || h == nil || h.Stopped != 1 || h.Waiting != 1 {
+		t.Errorf("status = %+v, refusal = %+v; want one project tried again and one stopped", st, h)
+	}
+	for _, command := range []string{"status", "doctor"} {
+		if out, _ := runTerma(t, command); !strings.Contains(out, "will retry") || !strings.Contains(out, "1 more project(s) stopped after a week") {
+			t.Errorf("%s does not tell the two projects apart:\n%s", command, out)
+		}
+	}
+}
+
+func projectsAsked(fx *historyFixture) func() []string {
+	var asked []string
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	fx.onHoldings = func(project string) { asked = append(asked, project) }
+	return func() []string { return slices.Compact(slices.Sorted(slices.Values(asked))) }
+}
+
+func TestAProjectThatWasNotAskedKeepsItsRefusal(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	since := currentJob(t, fx).Refused
+	modified(t, fx.ccPath, time.Now())
+	asked := projectsAsked(fx)
+	supervisedPass(t, fx)
+	if got := asked(); len(got) != 0 {
+		t.Fatalf("asked %v, want nothing while the session is active", got)
+	}
+	if got := currentJob(t, fx).Refused; len(got) != 1 || !maps.Equal(got, since) {
+		t.Errorf("refusals = %+v, want %+v", got, since)
+	}
+}
+
+func TestARequestTheServerCallsInvalidIsNotRetriedForAWeek(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusBadRequest, "project-b": http.StatusBadRequest})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues || len(currentJob(t, fx).Refused) != 0 {
+		t.Errorf("status = %+v, want it ended with issues as before", st)
+	}
+}
+
+func TestAnUploadFromAnotherHomeEndsWhateverWasRefused(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	supervisedPass(t, fx)
+	if st, h := backgroundStatus(t), testApp.refusedHistory(); st.Queued || h != nil {
+		t.Errorf("status = %+v, refusal = %+v; want the job ended until a new upload is asked for", st, h)
 	}
 }
 
@@ -214,7 +275,7 @@ func TestARefusedProjectDoesNotStopTheUploadOfAnother(t *testing.T) {
 	supervisedPass(t, fx)
 	ageRefusals(t, fx, refusedFor+time.Minute)
 	supervisedPass(t, fx)
-	if st, h := backgroundStatus(t), testApp.refusedHistory(); !st.Queued || h == nil || !h.Stopped {
+	if st, h := backgroundStatus(t), testApp.refusedHistory(); !st.Queued || h == nil || h.Stopped != 1 || h.Waiting != 0 {
 		t.Fatalf("status = %+v, refusal = %+v; want the job kept for the active session, and the refusal named", st, h)
 	}
 	modified(t, fx.cxPath, time.Now().Add(-3*time.Hour))
@@ -300,11 +361,11 @@ func TestAPauseStartsANewWeekOfRetries(t *testing.T) {
 func TestRefusalsOutliveAPassThatDidNotFinish(t *testing.T) {
 	week := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	before := map[string]backfillmeta.Refusal{"a": {Since: week, Reason: "a: old"}}
+	now := week.Add(time.Hour)
 	refused := func(id string) history.ProjectIssue {
-		return history.ProjectIssue{EnrollmentID: id, ProjectLabel: id, Reason: "new", Refused: true}
+		return history.ProjectIssue{EnrollmentID: id, ProjectLabel: id, Reason: "new", RefusedAt: now}
 	}
 	busy := history.ProjectIssue{EnrollmentID: "a", ProjectLabel: "a", Reason: "HTTP 503", Retryable: true}
-	now := week.Add(time.Hour)
 	for name, tc := range map[string]struct {
 		issues   []history.ProjectIssue
 		complete bool
@@ -316,7 +377,7 @@ func TestRefusalsOutliveAPassThatDidNotFinish(t *testing.T) {
 		"stopped after another one":  {[]history.ProjectIssue{refused("b")}, false, map[string]backfillmeta.Refusal{"a": before["a"], "b": {Since: now, Reason: "b: new"}}},
 		"no answer from the project": {[]history.ProjectIssue{busy}, true, before},
 	} {
-		if got := refusals(before, tc.issues, tc.complete, now); !maps.Equal(got, tc.want) {
+		if got := refusals(before, history.Summary{ProjectIssues: tc.issues}, tc.complete, now); !maps.Equal(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -22,7 +23,8 @@ type routeStop struct {
 	skipReason string
 	reason     string
 	settled    bool
-	refused    bool
+	terminal   bool
+	refusedAt  time.Time
 }
 
 type routeLedger struct {
@@ -243,6 +245,9 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	}
 	l.b.rejected = 0
 	l.b.struck = false
+	if id := l.b.project.EnrollmentID; !slices.Contains(l.sum.Accepted, id) {
+		l.sum.Accepted = append(l.sum.Accepted, id)
+	}
 	l.sum.SentSessions++
 	l.sum.SentRecords += records
 	l.sum.SentBytes += bytes
@@ -255,10 +260,10 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if stop.refused {
-		stopRouteRefused(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, l.report, l.sum)
+	if !stop.refusedAt.IsZero() {
+		stopRouteRefused(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, stop.refusedAt, l.report, l.sum)
 	} else {
-		stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && retryableStop(stop.skipReason), l.report, l.sum)
+		stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
 	}
 }
 

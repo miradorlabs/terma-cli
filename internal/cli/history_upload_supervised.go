@@ -213,6 +213,7 @@ func (s *supervisedRun) apply(opts *history.Options) {
 	opts.BeforeDiscover = func(sources []agents.HistorySource) error {
 		return applyDiscoveryJob(s.job, agents.HistoryEnvKeys(s.app.agents.All()), sources)
 	}
+	opts.GivenUp = givenUp(s.job.Refused, time.Now())
 	opts.OnFinish = s.finish
 }
 
@@ -355,9 +356,13 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
 	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
-	refused := refusals(s.job.Refused, sum.ProjectIssues, complete, time.Now())
-	if reason, waiting := firstRefusal(refused, time.Now()); reason != "" {
-		out.lastError = cmp.Or(out.lastError, reason)
+	now := time.Now()
+	refused := refusals(s.job.Refused, sum, complete, now)
+	switch waiting := len(refused) > len(givenUp(refused, now)); {
+	case uploadErr != nil && out.idle:
+		refused = nil
+	case uploadErr == nil && len(refused) > 0:
+		out.lastError = cmp.Or(out.lastError, lastRefusal(refused))
 		if waiting && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
 			out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 			wait = min(wait, refusedRetry)

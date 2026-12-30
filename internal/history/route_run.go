@@ -33,6 +33,10 @@ func runRouteLegacy(
 		sum.ProjectIssues[c.stopIssueIdx].Skipped += n
 		return nil
 	}
+	if reason, stopped := opts.GivenUp[b.project.EnrollmentID]; stopped {
+		stopRouteRetryable(b, len(w.resume)+len(candidateQueue), SkipSendFailed, reason, BlockPhaseUpload, false, report, sum)
+		return nil
+	}
 	if reason, blocked := orgBlocked[b.project.OrganizationID]; blocked {
 		totalSkip := len(w.resume) + len(candidateQueue)
 		sum.addSkippedSession(SkipOrgAccessLost, totalSkip)
