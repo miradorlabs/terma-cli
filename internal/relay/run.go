@@ -37,6 +37,7 @@ func (r *Relay) Run(ctx context.Context) {
 				<-done
 			}
 			r.cancelSend()
+			r.flushLosses()
 			r.countQueuedAtExit()
 			return
 		case <-tick.C:

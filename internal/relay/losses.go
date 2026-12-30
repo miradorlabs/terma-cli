@@ -41,39 +41,52 @@ func ReadOutboxLosses(dir string) (OutboxLosses, error) {
 	return l, json.Unmarshal(data, &l)
 }
 
-func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
-	if r.outbox.dir == "" {
-		return
-	}
+func (r *Relay) noteLosses(lost map[string]int, at time.Time) {
 	r.lossMu.Lock()
 	defer r.lossMu.Unlock()
-	if r.unrecorded == nil {
-		r.unrecorded = map[string]int{}
-	}
-	for reason, n := range lost {
-		r.unrecorded[reason] += n
-	}
-	if recordLossesDir(r.outbox.dir, r.unrecorded, now) == nil {
-		clear(r.unrecorded)
-	}
-}
-
-func recordLossesDir(dir string, lost map[string]int, now time.Time) error {
-	var l OutboxLosses
 	for reason, n := range lost {
 		if n == 0 {
 			continue
 		}
-		if l.Counts == nil {
-			if l, _ = ReadOutboxLosses(dir); now.Sub(l.Last) > lossWindow || l.Counts == nil {
-				l = OutboxLosses{Counts: map[string]int{}}
-			}
+		if r.unrecorded.Counts == nil {
+			r.unrecorded.Counts = map[string]int{}
 		}
-		l.Counts[reason] += n
+		r.unrecorded.Counts[reason] += n
+		if at.After(r.unrecorded.Last) {
+			r.unrecorded.Last = at
+		}
 	}
-	if l.Counts == nil {
+}
+
+func (r *Relay) flushLosses() {
+	r.lossMu.Lock()
+	defer r.lossMu.Unlock()
+	if r.outbox.dir != "" && recordLossesDir(r.outbox.dir, r.unrecorded.Counts, r.unrecorded.Last) == nil {
+		r.unrecorded = OutboxLosses{}
+	}
+}
+
+func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
+	r.noteLosses(lost, now)
+	r.flushLosses()
+}
+
+func recordLossesDir(dir string, lost map[string]int, at time.Time) error {
+	if len(lost) == 0 {
 		return nil
 	}
-	l.Last = now.UTC()
+	l, err := ReadOutboxLosses(dir)
+	if _, unread := errors.AsType[*fs.PathError](err); unread {
+		return err
+	}
+	if err != nil || l.Counts == nil || at.Sub(l.Last) > lossWindow {
+		l = OutboxLosses{Counts: map[string]int{}}
+	}
+	for reason, n := range lost {
+		l.Counts[reason] += n
+	}
+	if at.After(l.Last) {
+		l.Last = at.UTC()
+	}
 	return config.WriteJSON(filepath.Join(dir, lossesFile), l, 0o600)
 }

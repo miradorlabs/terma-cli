@@ -142,13 +142,14 @@ func (r *Relay) sweep() {
 	r.cache.expire(now)
 	r.dropDeselected()
 
+	defer r.flushLosses()
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
 	r.mu.Lock()
 	lost := r.policyLost
 	r.policyLost = 0
 	r.mu.Unlock()
-	defer func() { r.recordLosses(map[string]int{lostPolicyTimeout: lost}, now) }()
+	defer func() { r.noteLosses(map[string]int{lostPolicyTimeout: lost}, now) }()
 	for _, key := range keys {
 		hold := r.opts.Hold
 		if strings.HasPrefix(key, tracePrefix) || strings.HasPrefix(key, procPrefix) {

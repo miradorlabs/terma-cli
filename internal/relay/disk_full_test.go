@@ -1,9 +1,12 @@
 package relay
 
 import (
+	"context"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,7 +36,11 @@ func TestRecordsTheDiskHadNoRoomForAreCountedOnceItHas(t *testing.T) {
 			if err := os.WriteFile(dir, nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
+			lostAt := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+			var now atomic.Pointer[time.Time]
+			now.Store(&lostAt)
 			r, srv := startProjectRelay(t, Options{
+				Now: func() time.Time { return *now.Load() },
 				Dir: dir, SignIn: &testSignIn{account: accountA}, Router: router,
 				Resolve: func(claim.Claim) (Policy, error) {
 					return Policy{Endpoint: "http://127.0.0.1:1", Account: accountA}, nil
@@ -59,13 +66,94 @@ func TestRecordsTheDiskHadNoRoomForAreCountedOnceItHas(t *testing.T) {
 			if err := os.Remove(dir); err != nil {
 				t.Fatal(err)
 			}
+			recovered := lostAt.Add(13 * 24 * time.Hour)
+			now.Store(&recovered)
 			for range 2 {
 				r.sweep()
 			}
 			losses, err := ReadOutboxLosses(dir)
-			if err != nil || losses.Counts["outbox_write_failed"] != 6 || losses.Last.IsZero() {
+			if err != nil || losses.Counts["outbox_write_failed"] != 6 {
 				t.Fatalf("losses %+v (%v), want the 6 records counted once", losses, err)
 			}
+			if !losses.Last.Equal(lostAt) {
+				t.Fatalf("last loss at %v, want %v, when the records were lost", losses.Last, lostAt)
+			}
 		})
+	}
+}
+
+func TestLossesAddToWhatTheFileAlreadyHolds(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		file string
+		want map[string]int
+	}{
+		"earlier losses are kept":     {`{"counts":{"outbox_full":3},"last":"2026-12-01T08:00:00Z"}`, map[string]int{"outbox_full": 3, lostUnwritten: 2}},
+		"a later loss keeps its time": {`{"counts":{"outbox_full":3},"last":"2026-12-01T10:00:00Z"}`, map[string]int{"outbox_full": 3, lostUnwritten: 2}},
+		"a torn file starts over":     {`{"counts":{"outbox_full":3`, map[string]int{lostUnwritten: 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			path := filepath.Join(dir, lossesFile)
+			if err := os.WriteFile(path, []byte(tc.file), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			before, _ := ReadOutboxLosses(dir)
+			r := newRelay(Options{Dir: dir, Token: token})
+			r.noteLosses(map[string]int{lostUnwritten: 1}, start.Add(-time.Minute))
+			r.noteLosses(map[string]int{lostUnwritten: 1}, start)
+			if data, err := os.ReadFile(path); err != nil || string(data) != tc.file {
+				t.Fatalf("the file became %q (%v) before a flush", data, err)
+			}
+			r.flushLosses()
+			r.flushLosses()
+			last := start
+			if before.Last.After(last) {
+				last = before.Last
+			}
+			got, err := ReadOutboxLosses(dir)
+			if err != nil || !maps.Equal(got.Counts, tc.want) || !got.Last.Equal(last) {
+				t.Fatalf("losses %+v (%v), want %v, last at %v", got, err, tc.want, last)
+			}
+		})
+	}
+}
+
+func TestALossesFileThatCannotBeReadIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, lossesFile)
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := newRelay(Options{Dir: dir, Token: token})
+	r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		t.Fatalf("the unreadable losses were replaced (%v)", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	r.flushLosses()
+	if got, err := ReadOutboxLosses(dir); err != nil || got.Counts[lostUnwritten] != 2 {
+		t.Fatalf("losses %+v (%v), want the 2 records once the file can be read", got, err)
+	}
+}
+
+func TestLossesNotedDuringShutdownAreSaved(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	r := newRelay(Options{Dir: dir, Token: token})
+	r.wg.Go(func() {
+		<-r.stopping
+		r.noteLosses(map[string]int{lostUnwritten: 2}, time.Now())
+	})
+	cancel()
+	r.Run(ctx)
+	if got, err := ReadOutboxLosses(dir); err != nil || got.Counts[lostUnwritten] != 2 {
+		t.Fatalf("losses %+v (%v), want the 2 records lost while stopping", got, err)
 	}
 }

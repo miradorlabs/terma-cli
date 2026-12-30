@@ -43,7 +43,7 @@ func (r *Relay) enqueueProject(q Queued, tool string, p *part) {
 	e.q = q
 	if err := r.outbox.putProject(rt, q, e, body); err != nil {
 		r.stats.dropped(p.signal, lostUnwritten, p.records)
-		r.recordLosses(map[string]int{lostUnwritten: p.records}, r.opts.Now())
+		r.noteLosses(map[string]int{lostUnwritten: p.records}, r.opts.Now())
 		r.warnf("outbox %s: %v; dropped %d %s", rt, err, p.records, p.signal)
 		return
 	}
