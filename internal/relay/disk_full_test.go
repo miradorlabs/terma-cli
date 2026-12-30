@@ -154,13 +154,11 @@ func TestAnExportIsAnsweredWhileTheLossesFileIsBusy(t *testing.T) {
 			r.lossFileMu.Lock()
 			unlock := sync.OnceFunc(r.lossFileMu.Unlock)
 			defer unlock()
-			answered := make(chan int)
-			body := mustMarshal(t, logsOf("A", 2))
-			go func() { answered <- post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false) }()
+			answered := exportAsync(srv, logsOf("A", 2))
 			select {
-			case code := <-answered:
-				if code != http.StatusOK {
-					t.Fatalf("answered %d, want 200", code)
+			case err := <-answered:
+				if err != nil {
+					t.Fatal(err)
 				}
 			case <-time.After(10 * time.Second):
 				unlock()
@@ -176,26 +174,37 @@ func TestAnExportIsAnsweredWhileTheLossesFileIsBusy(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableLossesFileIsKept(t *testing.T) {
+func TestSavedLossesSurviveAFileThatCannotBeUpdated(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("file permissions do not stop a read here")
+		t.Skip("file permissions stop nothing here")
 	}
-	dir := t.TempDir()
-	path := filepath.Join(dir, lossesFile)
-	r := newRelay(Options{Dir: dir, Token: token})
-	r.recordLosses(map[string]int{"outbox_full": 3}, time.Now())
-	if err := os.Chmod(path, 0); err != nil {
-		t.Fatal(err)
-	}
-	r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
-	if err := os.Chmod(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r.flushLosses()
-	want := map[string]int{"outbox_full": 3, lostUnwritten: 2}
-	if got, err := ReadOutboxLosses(dir); err != nil || !maps.Equal(got.Counts, want) {
-		t.Fatalf("losses %+v (%v), want %v", got, err, want)
+	for name, block := range map[string]func(dir string) (path string, blocked, restored os.FileMode){
+		"unreadable":    func(dir string) (string, os.FileMode, os.FileMode) { return filepath.Join(dir, lossesFile), 0, 0o600 },
+		"not writeable": func(dir string) (string, os.FileMode, os.FileMode) { return dir, 0o500, 0o700 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			r := newRelay(Options{Dir: dir, Token: token})
+			r.recordLosses(map[string]int{"outbox_full": 3}, time.Now())
+			path, blocked, restored := block(dir)
+			if err := os.Chmod(path, blocked); err != nil {
+				t.Fatal(err)
+			}
+			r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
+			if err := os.Chmod(path, restored); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := ReadOutboxLosses(dir); err != nil || !maps.Equal(got.Counts, map[string]int{"outbox_full": 3}) {
+				t.Fatalf("losses became %+v (%v) while blocked", got, err)
+			}
+			r.flushLosses()
+			want := map[string]int{"outbox_full": 3, lostUnwritten: 2}
+			if got, err := ReadOutboxLosses(dir); err != nil || !maps.Equal(got.Counts, want) {
+				t.Fatalf("losses %+v (%v), want %v", got, err, want)
+			}
+		})
 	}
 }
 
@@ -208,6 +217,7 @@ func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
 	}{
 		"the first is within the window of the saved ones": {[]time.Duration{lossWindow - time.Minute, lossWindow + time.Minute}, 5},
 		"the first is past the window":                     {[]time.Duration{lossWindow + time.Minute, lossWindow + 2*time.Minute}, 2},
+		"the later one is reported first":                  {[]time.Duration{lossWindow + time.Minute, lossWindow - time.Minute}, 5},
 		"a quiet window between them":                      {[]time.Duration{time.Minute, lossWindow + 2*time.Minute}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {

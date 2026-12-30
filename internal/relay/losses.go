@@ -61,6 +61,9 @@ func (g lossGroup) followedBy(next lossGroup) lossGroup {
 	if next.Last.After(g.Last) {
 		g.Last = next.Last
 	}
+	if next.first.Before(g.first) {
+		g.first = next.first
+	}
 	g.Counts = counts
 	return g
 }
@@ -87,6 +90,9 @@ func (r *Relay) flushLosses() {
 	group := r.unwritten
 	r.unwritten = lossGroup{}
 	r.lossMu.Unlock()
+	if len(group.Counts) == 0 {
+		return
+	}
 	saved, err := ReadOutboxLosses(r.outbox.dir)
 	if _, unread := errors.AsType[*fs.PathError](err); !unread {
 		err = writeLosses(r.outbox.dir, saved, group)
@@ -104,8 +110,5 @@ func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
 }
 
 func writeLosses(dir string, saved OutboxLosses, group lossGroup) error {
-	if len(group.Counts) == 0 {
-		return nil
-	}
 	return config.WriteJSON(filepath.Join(dir, lossesFile), lossGroup{OutboxLosses: saved}.followedBy(group).OutboxLosses, 0o600)
 }
