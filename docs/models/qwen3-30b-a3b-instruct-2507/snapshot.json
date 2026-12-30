@@ -12,7 +12,7 @@
       "text"
     ],
     "knowledge_cutoff": "2025-06-30",
-    "max_output": 235929,
+    "max_output": 65536,
     "name": "Qwen3 30B A3B Instruct 2507",
     "output_modalities": [
       "text"
@@ -32,7 +32,7 @@
       "openrouter": "2025-06-30"
     },
     "max_output": {
-      "openrouter": 235929
+      "openrouter": 65536
     },
     "name": {
       "openrouter": "Qwen3 30B A3B Instruct 2507"

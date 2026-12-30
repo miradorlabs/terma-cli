@@ -3,6 +3,29 @@
   "id": "qwen3-30b-a3b-instruct-2507",
   "steps": [
     {
+      "at": "2026-12-30T13:12:13.816791222Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 235,929 → 65,536",
+          "impact": "breaking",
+          "before": 235929,
+          "after": 65536,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T17:10:49.826994687Z",
       "event": "listed",
       "changes": []
