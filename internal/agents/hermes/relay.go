@@ -60,7 +60,7 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	_ = os.Remove(dir) // stays when it holds anything else
 	result := agents.RelayResult{Paths: []string{dir}}
 	if disabled != nil {
-		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it: %v.", dir, disabled))
+		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it (%v). To finish, run `hermes plugins disable terma`.", dir, disabled))
 	}
 	return result, nil
 }

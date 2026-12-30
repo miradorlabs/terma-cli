@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,8 +125,9 @@ func disablePlugin(ctx context.Context) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "plugins", "disable", "terma")
 	cmd.Stdin = nil
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return errors.New("hermes plugins disable terma: " + err.Error() + ": " + strings.TrimSpace(string(out)))
+	// Not what it prints: a traceback can quote the plugin, or a key of the developer's.
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("`hermes plugins disable terma`: %w", err)
 	}
 	return nil
 }

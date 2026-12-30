@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -343,54 +344,98 @@ func TestCleanupStopsWhenANewerSetupTakesOver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The newer setup holds the lock and has written its token, but not its marker yet.
+	writeFiles(t, stateDir, "spool/newer")
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("newer-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, stateDir)
 	done := make(chan error, 1)
 	go func() { done <- testApp.sunsetCleanup(t.Context()) }()
-	for deadline := time.Now().Add(time.Second); claim.Enabled(stateDir); time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("cleanup did not set the old token aside")
-		}
+	time.Sleep(300 * time.Millisecond) // cleanup waits up to relayLockWait
+	if !maps.Equal(before, snapshot(t, stateDir)) {
+		t.Error("cleanup changed files without the lock")
 	}
-	for path, content := range map[string]string{
-		filepath.Join(stateDir, "format"): "1\n", claim.TokenPath(stateDir): "newer-token\n",
-		filepath.Join(stateDir, spool.Dir, "newer"): "queued",
-	} {
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFiles(t, stateDir, "format")
+	before = snapshot(t, stateDir)
 	unlock()
 	if err := <-done; !errors.Is(err, errNewerState) {
 		t.Fatalf("cleanup = %v, want %v", err, errNewerState)
 	}
-	if data, _ := os.ReadFile(claim.TokenPath(stateDir)); string(data) != "newer-token\n" {
-		t.Errorf("the newer setup's token became %q", data)
-	}
-	if _, err := os.Stat(filepath.Join(stateDir, spool.Dir, "newer")); err != nil {
-		t.Errorf("the newer setup's queue went: %v", err)
+	if after := snapshot(t, stateDir); !maps.Equal(before, after) {
+		t.Errorf("the newer setup's files became %v", after)
 	}
 }
 
-// startRelay runs a process that stands for a relay: it is recorded with version and the lock
-// is held until it exits. It returns whether the process still runs.
+// The service's relay waits behind the one a hook started, and takes over once that stops.
+func TestCleanupStopsTheRelayWaitingBehindTheFirst(t *testing.T) {
+	srv, _ := failOnAnyBackendRequest(t)
+	_, stateDir := seedActiveSetup(t, srv)
+	releaseVersion(t)
+	first := startRelay(t, stateDir, oldRelay)
+	second := queueRelay(t, stateDir, oldRelay, 1<<30+1)
+	if err := testApp.sunsetCleanup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if first() || claim.Enabled(stateDir) {
+		t.Error("the first relay runs, or the token is still there")
+	}
+	// Whichever got the lock first, no relay of 0.3.x starts without the token.
+	if _, err := os.Stat(filepath.Join(claim.Dir(stateDir), daemon.RunFile)); err == nil && !second() {
+		t.Error("the stopped relay's record stayed")
+	}
+}
+
+// startRelay stands for a relay: it is recorded with version and holds the lock until the stop
+// file names it. It returns whether it still runs.
 func startRelay(t *testing.T, stateDir, record string) (running func() bool) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("a process there is asked to stop through a file only a relay reads")
+	running = queueRelay(t, stateDir, record, 1<<30) // no process's pid
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(claim.Dir(stateDir), daemon.RunFile)); err == nil {
+			return running
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the relay did not start")
+		}
 	}
-	unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	proc := exec.Command("sleep", "60")
-	if err := proc.Start(); err != nil {
-		t.Fatal(err)
-	}
-	exited := make(chan struct{})
-	go func() { _ = proc.Wait(); unlock(); close(exited) }()
-	t.Cleanup(func() { _ = proc.Process.Kill(); <-exited })
-	if err := os.WriteFile(filepath.Join(claim.Dir(stateDir), daemon.RunFile), fmt.Appendf(nil, record, proc.Process.Pid), 0o600); err != nil {
-		t.Fatal(err)
-	}
+}
+
+// queueRelay is startRelay for one that waits, as the service's does, while another runs.
+func queueRelay(t *testing.T, stateDir, record string, pid int) (running func() bool) {
+	t.Helper()
+	dir := claim.Dir(stateDir)
+	quit, exited := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(exited)
+		var unlock func()
+		for err := error(nil); unlock == nil; unlock, err = flock.TryLock(filepath.Join(dir, daemon.LockFile)) {
+			if err != nil && !flock.IsBusy(err) {
+				return
+			}
+			select {
+			case <-quit:
+				return
+			case <-time.After(time.Millisecond):
+			}
+		}
+		defer unlock()
+		if os.WriteFile(filepath.Join(dir, daemon.RunFile), fmt.Appendf(nil, record, pid), 0o600) != nil {
+			return
+		}
+		for {
+			select {
+			case <-quit:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+			if data, _ := os.ReadFile(filepath.Join(dir, daemon.StopFile)); strings.TrimSpace(string(data)) == strconv.Itoa(pid) {
+				_ = os.Remove(filepath.Join(dir, daemon.StopFile))
+				return
+			}
+		}
+	}()
+	t.Cleanup(func() { close(quit); <-exited })
 	return func() bool {
 		select {
 		case <-exited:
@@ -500,9 +545,7 @@ func TestCleanupNamesWhatHoldsTheLock(t *testing.T) {
 			defer unlock()
 			if marks {
 				go func() {
-					for claim.Enabled(stateDir) {
-						time.Sleep(time.Millisecond)
-					}
+					time.Sleep(100 * time.Millisecond)
 					_ = os.WriteFile(filepath.Join(stateDir, "format"), []byte("1\n"), 0o600)
 				}()
 			}
@@ -692,7 +735,7 @@ func writeFiles(t *testing.T, dir string, paths ...string) {
 // TERMA_STATE_DIR and TERMA_CONFIG_DIR can name any folder. Where 0.3.x was never set up,
 // nothing in it is terma's, whatever its name.
 func TestSunsetLeavesAFolderWithoutASetupAlone(t *testing.T) {
-	nateTestEnvironment(t)
+	setupEnvironment(t)
 	releaseVersion(t)
 	dir := t.TempDir()
 	useDirs(t, dir, dir)
@@ -728,7 +771,7 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
 		for _, token := range []string{"0123456789abcdef0123456789abcdef0123456789abcdef\n", "", "missing"} {
 			t.Run(args[0]+" with token "+strings.TrimSpace(token), func(t *testing.T) {
-				_, _, stateDir, _ := nateTestEnvironment(t)
+				_, _, stateDir, _ := setupEnvironment(t)
 				releaseVersion(t)
 				writeFiles(t, stateDir, append(append([]string{"relay/" + daemon.LockFile}, written...), mine...)...)
 				if token != "missing" {
@@ -764,8 +807,9 @@ func TestCleanupThatFailedPartwayIsRetried(t *testing.T) {
 	t.Cleanup(func() { testApp.removeRelayService = prev })
 	cleanups := 0
 	works := func(context.Context, string) (bool, error) { cleanups++; return false, nil }
+	const busy = "the relay does not stop"
 	for name, fail := range map[string]func(t *testing.T, dir string){
-		"the relay does not stop": func(t *testing.T, dir string) {
+		busy: func(t *testing.T, dir string) {
 			unlock, err := flock.TryLock(filepath.Join(dir, daemon.LockFile))
 			if err != nil {
 				t.Fatal(err)
@@ -788,8 +832,9 @@ func TestCleanupThatFailedPartwayIsRetried(t *testing.T) {
 			_, _ = runTerma(t, "doctor")
 			writeFiles(t, stateDir, "relay/token", "relay/outbox/p/claude/r/1.logs.pb", "spool/events.jsonl", "spool/job")
 			fail(t, claim.Dir(stateDir))
-			if claim.Enabled(stateDir) {
-				t.Fatal("the failed cleanup left the relay enabled")
+			// Whoever holds the lock can be a newer setup, whose token this would be.
+			if enabled := claim.Enabled(stateDir); enabled != (name == busy) {
+				t.Fatalf("after the failed cleanup the relay's token is there = %v", enabled)
 			}
 			testApp.removeRelayService = works
 			cleanups = 0
@@ -814,7 +859,7 @@ func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 func seedServerKeySignIn(t *testing.T) (configDir, stateDir string) {
 	t.Helper()
-	_, configDir, stateDir, _ = nateTestEnvironment(t)
+	_, configDir, stateDir, _ = setupEnvironment(t)
 	if err := config.UpdateProfile(configDir, config.DefaultProfile, func(p *config.Profile) { p.Team, p.ServerKeySignIn = "team-1", true }); err != nil {
 		t.Fatal(err)
 	}
@@ -863,7 +908,7 @@ func TestTeardownDoesNotSignOutANewerSetup(t *testing.T) {
 
 func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	srv, hits := failOnAnyBackendRequest(t)
-	_, configDir, stateDir, _ := nateTestEnvironment(t)
+	_, configDir, stateDir, _ := setupEnvironment(t)
 	if err := config.UpdateProfile(configDir, config.DefaultProfile, func(p *config.Profile) {
 		p.APIURL = srv.URL
 		p.AuthURL = srv.URL
@@ -1028,7 +1073,7 @@ func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
 	for _, trace := range []string{daemon.RetiredTokenFile, "spool/flush.lock", "update/refreshed.json", "relay/token"} {
 		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
 			t.Run(strings.Join(args, " ")+" with "+trace, func(t *testing.T) {
-				_, _, stateDir, _ := nateTestEnvironment(t)
+				_, _, stateDir, _ := setupEnvironment(t)
 				writeFiles(t, stateDir, trace)
 				held := false
 				testApp.removeRelayService = func(context.Context, string) (bool, error) {
@@ -1049,7 +1094,7 @@ func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
 // A newer setup that finishes while teardown waits for the lock keeps everything, also where
 // only a retired token said 0.3.x was set up.
 func TestTeardownRechecksUnderTheLock(t *testing.T) {
-	_, configDir, stateDir, _ := nateTestEnvironment(t)
+	_, configDir, stateDir, _ := setupEnvironment(t)
 	writeFiles(t, stateDir, daemon.RetiredTokenFile, "relay/"+daemon.LockFile)
 	unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
 	if err != nil {
@@ -1079,7 +1124,7 @@ func TestTeardownRechecksUnderTheLock(t *testing.T) {
 func TestConfigCommandsRecheckUnderTheConfigLock(t *testing.T) {
 	for _, args := range [][]string{{"config", "use", "other"}, {"config", "set", "--api-url", "https://example.com"}} {
 		t.Run(args[1], func(t *testing.T) {
-			_, configDir, _, _ := nateTestEnvironment(t)
+			_, configDir, _, _ := setupEnvironment(t)
 			if err := os.MkdirAll(configDir, 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -1113,8 +1158,21 @@ func TestCleanupEntersNoLinkedFolder(t *testing.T) {
 	}
 	releaseVersion(t)
 	hash := strings.Repeat("0a", 32)
+	// Not snapshot, which looks past the relay's lock and record.
+	all := func(dir string) map[string]string {
+		files := map[string]string{}
+		_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				data, _ := os.ReadFile(path)
+				files[path] = string(data)
+			}
+			return err
+		})
+		return files
+	}
 	for folder, files := range map[string][]string{
-		"relay":                {"addr", "claims/a", "outbox/b", ".tmp-1"},
+		"relay":                {"token", "daemon.json", "addr", "claims/a", "outbox/b", ".tmp-1"},
+		"update":               {"refreshed.json"},
 		"spool":                {"events.jsonl", ".tmp-1"},
 		"funding":              {hash + ".json"},
 		"pushes":               {strings.Repeat("A", 26) + ".json"},
@@ -1127,7 +1185,7 @@ func TestCleanupEntersNoLinkedFolder(t *testing.T) {
 	} {
 		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
 			t.Run(strings.Join(args, " ")+" with "+folder, func(t *testing.T) {
-				_, _, stateDir, _ := nateTestEnvironment(t)
+				_, _, stateDir, _ := setupEnvironment(t)
 				target := t.TempDir()
 				writeFiles(t, target, files...)
 				if err := os.MkdirAll(filepath.Join(target, "empty"), 0o700); err != nil {
@@ -1144,12 +1202,13 @@ func TestCleanupEntersNoLinkedFolder(t *testing.T) {
 				if err := config.WritePolicy(stateDir, policy); err != nil {
 					t.Fatal(err)
 				}
-				writeFiles(t, stateDir, "update/refreshed.json")
-				before := snapshot(t, target)
-				if out, err := runTerma(t, args...); err != nil {
+				writeFiles(t, stateDir, daemon.RetiredTokenFile)
+				before := all(target)
+				refuses := folder == "relay" || folder == "update"
+				if out, err := runTerma(t, args...); (err != nil) != refuses || refuses && !strings.Contains(err.Error(), "is a link") {
 					t.Fatalf("%v\n%s", err, out)
 				}
-				after := snapshot(t, target)
+				after := all(target)
 				if !maps.Equal(before, after) {
 					t.Errorf("what the link points at was %v, is %v", before, after)
 				}
@@ -1167,7 +1226,7 @@ func TestCleanupFollowsNoLink(t *testing.T) {
 		t.Skip("links need a privilege there")
 	}
 	releaseVersion(t)
-	_, _, stateDir, _ := nateTestEnvironment(t)
+	_, _, stateDir, _ := setupEnvironment(t)
 	target := t.TempDir()
 	writeFiles(t, target, "claims/a", "outbox/b", "log", "tmp")
 	writeFiles(t, stateDir, "relay/"+daemon.LockFile, "update/refreshed.json")

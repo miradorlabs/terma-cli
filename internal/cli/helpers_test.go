@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"testing"
 )
 
@@ -19,4 +20,24 @@ func useDirs(t *testing.T, configDir, stateDir string) {
 	prevConfig, prevState := testApp.dir, testApp.stateDir
 	testApp.configure(configDir, stateDir)
 	t.Cleanup(func() { testApp.configure(prevConfig, prevState) })
+}
+
+// setupEnvironment is an empty home of its own, with every agent's directory in it.
+func setupEnvironment(t *testing.T) (home, configDir, stateDir, workspace string) {
+	t.Helper()
+	home = t.TempDir()
+	configDir = filepath.Join(home, ".config", "terma")
+	stateDir = filepath.Join(home, ".local", "state", "terma")
+	workspace = t.TempDir()
+	t.Chdir(workspace)
+	t.Setenv("HOME", home)
+	t.Setenv("SHELL", "/bin/zsh")
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	useDirs(t, configDir, stateDir)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent"))
+	t.Setenv("HERMES_HOME", filepath.Join(home, ".hermes"))
+	t.Setenv("DSH_HOME", filepath.Join(home, ".dsh"))
+	return home, configDir, stateDir, workspace
 }

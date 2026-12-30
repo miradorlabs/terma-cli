@@ -2,7 +2,6 @@
 package relayexport
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,10 +22,10 @@ func Native(h harness.Harness, cfg agents.RelayConfig) (agents.RelayResult, erro
 	return agents.RelayResult{}, h.Connect(harness.Exporter{Endpoint: cfg.Endpoint, APIKey: cfg.Token, Signals: harness.AllSignals}, true)
 }
 
-// Unnative undoes Native, restoring the agent's own exporter settings from its journal,
-// and names any it did not restore because they changed since. Settings that do not hold token
-// may be those of another setup sharing this home, which writes some of the same values, so
-// the journal cannot tell them apart: they stay, with a note that says how to undo them by hand.
+// Unnative undoes Native, restoring the agent's own exporter settings from its journal, and
+// names any it did not restore because they changed since. Settings that are another terma
+// setup's, or this one's with its token damaged, stay: setups write some of the same values, so
+// the journal cannot tell them apart. byHand says how to undo what stays.
 func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, error) {
 	path, err := h.ConfigPath()
 	if err != nil {
@@ -39,22 +38,21 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	if !HoldsToken(data, token) {
-		st, err := h.Status()
-		managed := err == nil && st.ManagedKeys > 0
-		if Relayed(st.Endpoint) || err != nil && bytes.Contains(data, []byte(relayURL)) || managed && !config.ValidRelayToken(token) {
-			return Leave(path, byHand), nil
-		}
-		if !managed {
-			return agents.RelayResult{}, nil
-		}
-		// They send to no relay, so no other setup's either: the developer pointed them elsewhere.
+	owned := HoldsToken(data, token)
+	if !owned && Relayed(data) {
+		return Leave(path, byHand), nil
 	}
 	result, err := h.Disconnect()
-	if err != nil || result.Removed+result.Restored+len(result.Skipped) == 0 {
+	if err != nil {
 		return agents.RelayResult{}, err
 	}
 	var out agents.RelayResult
+	if result.Removed+result.Restored+len(result.Skipped) == 0 {
+		if owned {
+			out.Notes = []string{Unrecorded(path, byHand)}
+		}
+		return out, nil
+	}
 	if result.Removed+result.Restored > 0 {
 		out.Paths = []string{path}
 	}
@@ -65,11 +63,19 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 	return out, nil
 }
 
-// relayURL starts the address of every terma relay.
-const relayURL = "http://127.0.0.1:"
+// relayAuth is how terma's exporters authenticate to a relay: a token setup generates, in a
+// header or leading the endpoint's path, or the command 0.4 has Claude Code run for one.
+var relayAuth = regexp.MustCompile(`(?:Bearer |://[^/\s"']+/)[0-9a-f]{48}\b| relay auth-header `)
 
-// Relayed reports whether endpoint can be a terma relay's, this setup's or another's.
-func Relayed(endpoint string) bool { return strings.HasPrefix(endpoint, relayURL) }
+// Relayed reports whether data authenticates to a terma relay, this setup's or another's; a
+// collector of the developer's own on this machine is not one.
+func Relayed(data []byte) bool { return relayAuth.Match(data) }
+
+// Unrecorded is the note for settings that are this setup's while what they were before it is
+// not known any more.
+func Unrecorded(path, byHand string) string {
+	return "Left " + output.TildePath(path) + " as it is: it still sends to this setup's relay, which is gone, and the record of what was there before setup is lost. To undo it, " + byHand + "."
+}
 
 // RemoveOwn deletes the file terma wrote as an agent's relay exporter, which
 // holds the relay's token. One that does not is the developer's, or another setup's sharing

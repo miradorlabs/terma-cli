@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"syscall"
 	"testing"
 	"time"
 
@@ -24,21 +23,16 @@ const RetryAfter = time.Minute
 
 // Stop asks a running 0.3.x relay to stop and waits for its lock; it also returns once
 // another relay, such as the service's waiting behind it, has taken over. A newer terma's
-// relay is never asked (LegacyPID).
+// relay is never asked (LegacyPID). It asks through the stop file, which every relay reads
+// once a second and only the one it names obeys, and not with a signal: the pid of a record
+// a dead relay left can be any program's by now.
 func Stop(dir string) {
 	pid := LegacyPID(dir)
 	if pid == 0 {
 		return
 	}
-	proc, err := os.FindProcess(pid)
-	if err != nil {
+	if config.WriteFileAtomicNoSync(filepath.Join(dir, StopFile), []byte(strconv.Itoa(pid)+"\n"), 0o600) != nil {
 		return
-	}
-	if proc.Signal(syscall.SIGTERM) != nil {
-		// Windows signals nothing but a kill, which would skip delivery: ask through the stop file.
-		if config.WriteFileAtomicNoSync(filepath.Join(dir, StopFile), []byte(strconv.Itoa(pid)+"\n"), 0o600) != nil {
-			return
-		}
 	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		unlock, err := flock.TryLock(filepath.Join(dir, LockFile))

@@ -147,6 +147,13 @@ func (app *App) stopLeftoverRelay(refused error) error {
 // checkLegacyState refuses state a personal-org terma owns: one that is set up marks it, and
 // one that was torn down leaves its retired relay token, which names an account.
 func (app *App) checkLegacyState() error {
+	// What a link points at can be another setup's, which the marks below would not say.
+	for _, name := range []string{claim.DirName, "update"} {
+		path := filepath.Join(app.stateDir, name)
+		if info, err := os.Lstat(path); err == nil && !info.IsDir() && app.hasSetup() {
+			return fmt.Errorf("%s is a link, and 0.3.x terma changes nothing through one: put the folder itself there, then try again", path)
+		}
+	}
 	if _, err := os.Lstat(filepath.Join(app.stateDir, "format")); err == nil {
 		return errNewerState
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -212,8 +219,8 @@ const relayLockWait = 2 * time.Second
 // takes before it replaces this state, so neither changes it under the other. Any trace of a
 // 0.3.x setup is reason to take it, and to create it where the relay's directory went; where
 // there is none, fn is told so and nothing is written. check, which the caller has just made,
-// is made again once the lock is held. The token is set aside first: a relay that still finds
-// it sends a heartbeat as it exits, and one without it never starts again.
+// is made again once the lock is held. Only then is the token set aside, which keeps a relay
+// from starting again: until then it can be a newer setup's.
 func (app *App) withStoppedRelay(check func() error, fn func(wasSetUp bool) error) error {
 	if !app.hasSetup() {
 		return fn(false)
@@ -224,25 +231,22 @@ func (app *App) withStoppedRelay(check func() error, fn func(wasSetUp bool) erro
 	}
 	lockPath := filepath.Join(dir, daemon.LockFile)
 	unlock, err := flock.TryLock(lockPath)
-	if flock.IsBusy(err) {
-		// The caller's check may be old by now, and the holder a newer setup or its relay.
-		if err := check(); err != nil {
-			return err
-		}
-		asideErr := app.setTokenAside()
-		daemon.Stop(dir)
-		ctx, cancel := context.WithTimeout(context.Background(), relayLockWait)
-		defer cancel()
-		if unlock, err = flock.Lock(ctx, lockPath); err != nil {
+	// Another 0.3.x relay, such as the service's, can wait behind the one that stops.
+	for asked, pid := -1, 0; flock.IsBusy(err) || errors.Is(err, context.DeadlineExceeded); asked = pid {
+		if pid = daemon.LegacyPID(dir); pid == asked {
 			if err := check(); err != nil {
 				return err
 			}
 			holder := "another terma is using the relay's files: try again once it is done"
-			if pid := daemon.LegacyPID(dir); pid != 0 {
+			if pid != 0 {
 				holder = fmt.Sprintf("the 0.3.x relay is still running: stop its process (pid %d), then try again", pid)
 			}
-			return errors.Join(asideErr, fmt.Errorf("%s (%w)", holder, err))
+			return fmt.Errorf("%s (%w)", holder, err)
 		}
+		daemon.Stop(dir)
+		ctx, cancel := context.WithTimeout(context.Background(), relayLockWait)
+		unlock, err = flock.Lock(ctx, lockPath)
+		cancel()
 	}
 	if err != nil {
 		return err

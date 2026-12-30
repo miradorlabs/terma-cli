@@ -17,7 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -89,9 +88,8 @@ func (app *App) NewRootCommand() *cobra.Command {
 		app.newRelayCommand(),
 		app.newSpoolCommand(),
 		app.newVersionCommand(),
-		// Hidden, for Terma's engineers: config switches deployments, nate wipes a machine.
+		// Hidden, for Terma's engineers: config switches deployments.
 		app.newConfigCommand(),
-		app.newNateCommand(),
 		// Hidden until the e2e suites stop calling it (MIR-80); setup and doctor do its job.
 		app.newStatusCommand(),
 	)
@@ -128,7 +126,7 @@ func (app *App) cleanupBeforeCommand(cmd *cobra.Command) {
 func (app *App) cleanupAllowed(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "auth", "hook", "launch", "spool", "relay", "version", "help", "completion", "__complete", "__completeNoDesc", "nate", "teardown":
+		case "auth", "hook", "launch", "spool", "relay", "version", "help", "completion", "__complete", "__completeNoDesc", "teardown":
 			return false
 		case "update":
 			if f := c.Flags().Lookup("refresh"); f != nil && f.Value.String() == "true" {
@@ -160,13 +158,10 @@ type App struct {
 	agents        *agents.Registry
 	version       string
 	flags         globalFlags
-	binDirs       func() []string
 	// hookExecutable is the terma machine-wide and global git hooks call, by its start path.
-	hookExecutable       func() (string, error)
-	managedRoot          string
-	nateBinaryCandidates func() []string
-	nateRemoveBinary     func(cmd *cobra.Command, path string) error
-	removeRelayService   func(ctx context.Context, stateDir string) (bool, error)
+	hookExecutable     func() (string, error)
+	managedRoot        string
+	removeRelayService func(ctx context.Context, stateDir string) (bool, error)
 }
 
 // New is the command line for the agents agentsFor registers under a config directory, at
@@ -175,13 +170,10 @@ func New(agentsFor func(configDir string) *agents.Registry, version string) *App
 	app := &App{
 		agentsFor:          agentsFor,
 		version:            version,
-		binDirs:            doctor.WellKnownBinDirs,
 		hookExecutable:     procinfo.AbsExecutable,
 		managedRoot:        "/",
-		nateRemoveBinary:   removeNateBinary,
 		removeRelayService: daemon.RemoveService,
 	}
-	app.nateBinaryCandidates = app.installedTermaBinaries
 	return app
 }
 

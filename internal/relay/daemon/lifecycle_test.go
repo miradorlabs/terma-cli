@@ -5,7 +5,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,22 +46,19 @@ func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 	}
 	stopped := make(chan struct{})
 	go func() { Stop(dir); close(stopped) }()
-	if runtime.GOOS == "windows" {
-		// No SIGTERM there: the relay is asked through the stop file.
-		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-			if data, err := os.ReadFile(filepath.Join(dir, StopFile)); err == nil && strings.TrimSpace(string(data)) == strconv.Itoa(pid) {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("Stop did not ask the relay holding the lock to stop")
-			}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if data, err := os.ReadFile(filepath.Join(dir, StopFile)); err == nil && strings.TrimSpace(string(data)) == strconv.Itoa(pid) {
+			break
 		}
-	} else {
-		select {
-		case <-exited:
-		case <-time.After(10 * time.Second):
-			t.Fatal("Stop did not signal the relay holding the lock")
+		if time.Now().After(deadline) {
+			t.Fatal("Stop did not ask the relay holding the lock to stop")
 		}
+	}
+	// The pid can be another program's while someone else holds the lock.
+	select {
+	case <-exited:
+		t.Fatal("Stop signalled the recorded process")
+	case <-time.After(300 * time.Millisecond):
 	}
 	unlock()
 	<-stopped

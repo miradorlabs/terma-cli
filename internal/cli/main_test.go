@@ -16,7 +16,6 @@ import (
 // testApp is the command line every test runs, with this build's agents and no other termas.
 var testApp = func() *App {
 	app := New(builtin.Agents, "dev")
-	app.binDirs = func() []string { return nil }
 	app.removeRelayService = func(context.Context, string) (bool, error) { return false, nil }
 	return app
 }()

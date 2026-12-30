@@ -15,18 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// WellKnownBinDirs are where a terma binary gets installed besides wherever PATH points.
-func WellKnownBinDirs() []string {
-	dirs := []string{"/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin"}
-	if home, err := os.UserHomeDir(); err == nil {
-		dirs = append(dirs, filepath.Join(home, ".local", "bin"), filepath.Join(home, "bin"), filepath.Join(home, "go", "bin"))
-	}
-	if gopath := os.Getenv("GOPATH"); gopath != "" {
-		dirs = append(dirs, filepath.Join(filepath.SplitList(gopath)[0], "bin"))
-	}
-	return dirs
-}
-
 // otherTermas lists the terma binaries along PATH and in binDirs that are a different
 // build from primary, comparing contents and never running what it finds.
 func otherTermas(primary string, binDirs []string) []string {

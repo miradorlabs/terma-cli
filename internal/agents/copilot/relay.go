@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -121,7 +120,7 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	var out agents.RelayResult
 	var errs []error
 	for _, path := range a.undoPaths() {
-		changed, left, skipped, err := a.disconnectVSCode(path, token)
+		changed, stay, skipped, err := a.disconnectVSCode(path, token)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -129,10 +128,8 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 		if changed {
 			out.Paths = append(out.Paths, path)
 		}
-		if left {
-			out.Left = true
-			out.Notes = append(out.Notes, relayexport.Leave(path, "take its chat.agentHost.otel.* settings out").Notes...)
-		}
+		out.Left = out.Left || stay.Left
+		out.Notes = append(out.Notes, stay.Notes...)
 		for _, key := range skipped {
 			out.Notes = append(out.Notes, fmt.Sprintf("Did not restore %s in %s: it was changed after setup. Check it holds what you want.", key, output.TildePath(path)))
 		}

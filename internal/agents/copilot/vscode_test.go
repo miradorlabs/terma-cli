@@ -262,9 +262,9 @@ func TestSettingsTermaLeavesAlone(t *testing.T) {
 }
 
 // A VS Code with no settings file yet gets one holding only terma's members, a write that
-// fails leaves no record behind, and a lost record still lets the undo take the members
-// out by the relay's token.
-func TestConnectCreatesSettingsAndUndoesWithoutItsRecord(t *testing.T) {
+// fails leaves no record behind, and with a lost one the undo, which cannot tell the
+// developer's members from terma's, says so and leaves all of them.
+func TestConnectCreatesSettingsAndLeavesThemWithoutItsRecord(t *testing.T) {
 	a, settings := sandbox(t)
 	// The settings directory cannot be written: nothing is recorded as installed.
 	if err := os.Chmod(filepath.Dir(settings), 0o500); err != nil {
@@ -290,11 +290,12 @@ func TestConnectCreatesSettingsAndUndoesWithoutItsRecord(t *testing.T) {
 	if undone := unconfigure(t, a, "another-token"); len(undone.Paths) > 0 {
 		t.Fatalf("unconfigure with another relay's token: %+v", undone)
 	}
-	if undone := unconfigure(t, a, relay.Token); len(undone.Paths) != 1 {
+	before, _ := os.ReadFile(settings)
+	if undone := unconfigure(t, a, relay.Token); len(undone.Paths) > 0 || undone.Left || !noted(undone, "is lost. To undo it, ") {
 		t.Fatalf("unconfigure without the record: %+v", undone)
 	}
-	if data, _ := os.ReadFile(settings); string(data) != "{}\n" {
-		t.Fatalf("settings after undo:\n%q", data)
+	if after, _ := os.ReadFile(settings); string(after) != string(before) {
+		t.Fatalf("settings after undo:\n%s", after)
 	}
 }
 

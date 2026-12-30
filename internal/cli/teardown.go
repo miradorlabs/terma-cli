@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -92,20 +91,33 @@ func (app *App) globalMode(reg *agents.Registry) globalmode.Machine {
 	return globalmode.Machine{ConfigDir: app.dir, Agents: reg, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
 }
 
-// undoExporters takes the relay out of the agents' exporter settings. leave reports an agent
-// whose other settings of terma's stay too. They name no setup, so its exporter speaks for
-// them: they stay with one that was left, and an agent whose exporter says nothing keeps its
-// own where any was left, since another setup may share this home.
-func (app *App) undoExporters(ctx context.Context, out io.Writer) (leave func(name string) bool, err error) {
+// undoExporters takes the relay out of the agents' exporter settings, all that can be, and
+// returns the agents whose other settings of terma's go too. Those name no setup, so they stay
+// with an exporter that was left or could not be undone, and where setup's own record has other
+// agents only: another setup may share this home.
+func (app *App) undoExporters(ctx context.Context, out io.Writer) (*agents.Registry, error) {
 	token, err := daemon.RetiredToken(app.stateDir)
 	if err != nil {
 		return nil, err
 	}
-	left, undone := map[string]bool{}, map[string]bool{}
+	var chosen []string
+	if file, err := config.LoadFile(app.dir); err == nil {
+		for _, p := range file.Profiles {
+			chosen = append(chosen, p.Harnesses...)
+		}
+	}
+	keep := map[string]bool{}
+	for _, a := range app.agents.All() {
+		keep[a.Name()] = len(chosen) > 0 && !slices.ContainsFunc(agents.Selections(a), func(s string) bool { return slices.Contains(chosen, s) })
+	}
+	var errs []error
+	anyLeft := false
 	for _, e := range app.agents.With[agents.RelayExporter]() {
 		result, err := e.UnconfigureRelay(ctx, token)
 		if err != nil {
-			return nil, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), redactedError{err})
+			errs = append(errs, fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err))
+			keep[e.Name()] = true
+			continue
 		}
 		if len(result.Paths) > 0 {
 			paths := make([]string, 0, len(result.Paths))
@@ -113,26 +125,20 @@ func (app *App) undoExporters(ctx context.Context, out io.Writer) (leave func(na
 				paths = append(paths, output.TildePath(path))
 			}
 			fmt.Fprintf(out, "%s no longer sends to the local relay (%s).\n", e.DisplayName(), strings.Join(paths, ", "))
+			keep[e.Name()] = false
 		}
 		for _, note := range result.Notes {
-			fmt.Fprintln(out, redact(note))
+			fmt.Fprintln(out, note)
 		}
-		left[e.Name()], undone[e.Name()] = result.Left, len(result.Paths) > 0
+		if result.Left {
+			anyLeft, keep[e.Name()] = true, true
+		}
 	}
-	anyLeft := slices.Contains(slices.Collect(maps.Values(left)), true)
-	return func(name string) bool { return left[name] || anyLeft && !undone[name] }, nil
+	if anyLeft {
+		fmt.Fprintf(out, "What was left can be another terma setup's, so terma's hooks for those agents stay too; this terma sends nothing from them. If it is this setup's, %s, then `terma teardown`.\n", app.sunsetFix())
+	}
+	return app.agents.Without(func(name string) bool { return keep[name] }), errors.Join(errs...)
 }
-
-// relayTokens matches relay tokens, this setup's or another's.
-var relayTokens = regexp.MustCompile(`\b[0-9a-f]{48}\b`)
-
-// redact masks any relay token in s: what an agent's own command or file says can hold one.
-func redact(s string) string { return relayTokens.ReplaceAllString(s, "***") }
-
-type redactedError struct{ err error }
-
-func (e redactedError) Error() string { return redact(e.err.Error()) }
-func (e redactedError) Unwrap() error { return e.err }
 
 func (app *App) hookStateDirs() []string {
 	dirs := slices.Clone(hookrun.StateDirs)
@@ -165,11 +171,10 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool, th
 // what is in the state directory is not this terma's to remove.
 func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepToken bool) error {
 	// Before the journals and the relay's token, which recognise what terma wrote, go.
-	leave, err := app.undoExporters(ctx, out)
-	if err != nil {
-		return err
+	reg, undoErr := app.undoExporters(ctx, out)
+	if reg == nil {
+		return undoErr
 	}
-	reg := app.agents.Without(leave)
 	for _, s := range reg.With[agents.StatusLiner]() {
 		if restored, err := s.RemoveStatusLine(); err != nil {
 			return fmt.Errorf("restore %s status line: %w", s.DisplayName(), err)
@@ -199,11 +204,8 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepTo
 	if err := app.globalMode(reg).Remove(say); err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
-	if len(reg.All()) < len(app.agents.All()) {
-		fmt.Fprintf(out, "What was left can be another terma setup's, so terma's hooks for those agents stay too; this terma sends nothing from them. If it is this setup's, %s, then `terma teardown`.\n", app.sunsetFix())
-	}
 	removeEmptyDir(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
-	if wasSetUp && !keepToken {
+	if wasSetUp && !keepToken && undoErr == nil {           // the next teardown needs it for what is left
 		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
 			return fmt.Errorf("remove the relay's token: %w", err)
 		}
@@ -215,7 +217,7 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepTo
 		fmt.Fprintln(out, "Removed the relay service.")
 	}
 	if !wasSetUp {
-		return nil
+		return undoErr
 	}
 	if removed, err := app.clearRelayState(); err != nil {
 		return fmt.Errorf("remove the relay's state: %w", err)
@@ -226,7 +228,7 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, wasSetUp, keepTo
 	if err := app.removeHookState(); err != nil {
 		fmt.Fprintf(out, "Warning: %v; run `terma teardown` again to finish.\n", err)
 	}
-	return nil
+	return undoErr
 }
 
 var (

@@ -511,7 +511,7 @@ func TestUnconfigureRelayLeavesAnotherSetupsExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := relayConfig()
-	other.Token = "another-setups-token"
+	other.Token = strings.Repeat("fedcba9876543210", 3)
 	if _, err := (Agent{ConfigDir: t.TempDir()}).ConfigureRelay(context.Background(), other); err != nil {
 		t.Fatal(err)
 	}

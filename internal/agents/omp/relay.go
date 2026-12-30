@@ -61,12 +61,13 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
+	const byHand = "take its OTEL_* lines out"
 	owned, err := relayexport.Holds(filepath.Join(dir, envFileName), token)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, err
 	}
 	if !owned {
-		result, err := relayexport.Unnative(a.Harness(), token, "take its OTEL_* lines out")
+		result, err := relayexport.Unnative(a.Harness(), token, byHand)
 		if err != nil {
 			return result, err
 		}
@@ -86,7 +87,7 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	if err != nil {
 		return agents.RelayResult{Paths: removed}, err
 	}
-	result, err := relayexport.Unnative(a.Harness(), token, "")
+	result, err := relayexport.Unnative(a.Harness(), token, byHand)
 	result.Paths = append(result.Paths, removed...)
 	return result, err
 }
