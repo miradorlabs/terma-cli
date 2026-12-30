@@ -136,11 +136,13 @@ func (p *pass) skipSend(dest, id string) bool {
 
 func (p *pass) recordOutcome(ctx context.Context, dest, id, key, endpoint string, count int, err error) error {
 	if count > 0 {
-		p.s.DestinationDelivered(dest, p.r.currentTime())
 		p.accepted[endpoint] = true
 		p.res.Sent += count
 	}
 	if err == nil {
+		if count > 0 {
+			p.s.DestinationDelivered(dest, p.r.currentTime())
+		}
 		return nil
 	}
 	p.r.refused(ctx, p.serverKey, key, err)

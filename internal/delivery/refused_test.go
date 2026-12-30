@@ -530,3 +530,23 @@ func TestABatchOverTheServersSizeLimitArrivesInParts(t *testing.T) {
 		})
 	}
 }
+
+func TestAPartlyAcceptedFlushKeepsTheGrowingWait(t *testing.T) {
+	run := newSpoolRun(t, nil)
+	run.queue("ev-000", "ev-001")
+	run.failOnce(t)
+	run.answer(func(body string) int {
+		if strings.Contains(body, "ev-000") && strings.Contains(body, "ev-001") {
+			return http.StatusInternalServerError
+		}
+		if strings.Contains(body, "ev-000") {
+			return http.StatusOK
+		}
+		return http.StatusServiceUnavailable
+	})
+	run.ingest.delay = "60"
+	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if len(res.Failures) != 1 || res.Failures[0].RetryAt.Sub(run.now) < 55*time.Second {
+		t.Errorf("failures %+v, want the next try about 60 s later", res.Failures)
+	}
+}

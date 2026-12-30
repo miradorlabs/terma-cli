@@ -44,10 +44,9 @@ type earlySaves struct {
 	until time.Time
 }
 
+func (s *earlySaves) open() bool { return time.Now().Before(s.until) }
+
 func (s *earlySaves) save(v verdict, p *part) bool {
-	if !time.Now().Before(s.until) {
-		return false
-	}
 	if s.r.dress(v.pol, p, v.q.Project, v.c, v.how) && s.r.saveProject(*v.q, v.c.Tool, p) != nil {
 		s.until = time.Time{}
 		return false

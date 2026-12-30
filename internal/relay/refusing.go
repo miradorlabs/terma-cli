@@ -44,10 +44,6 @@ func (s *sender) deferred() (waiting []entry) {
 	return waiting
 }
 
-func (s *sender) settledLocked(e entry, now time.Time) bool {
-	return s.waitsLocked(e, now) && s.refused[e.name].alone
-}
-
 func (s *sender) wasRefused(e entry) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

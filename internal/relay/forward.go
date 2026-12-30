@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -92,9 +91,8 @@ func (s *sender) poke() {
 func (s *sender) busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now()
 	for _, q := range s.queue {
-		if slices.ContainsFunc(q, func(e entry) bool { return !s.settledLocked(e, now) }) {
+		if len(q) > 0 {
 			return !s.keyless
 		}
 	}

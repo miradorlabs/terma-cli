@@ -76,8 +76,8 @@ func (app *App) newSpoolFlushCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "flush",
 		Short: "Deliver queued events to Terma now",
-		Long: `Deliver everything queued, one request per project. When a project refused the
-last request, its events are split over a few more, to find the ones it refuses.
+		Long: `Deliver everything queued, in batches per project. When a project refused the
+last batch, it is split over a few more requests, to find the events it refuses.
 
 The exit status distinguishes the outcomes a script needs apart:
 
