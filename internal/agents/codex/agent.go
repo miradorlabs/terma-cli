@@ -115,8 +115,8 @@ func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
 	return true, true, nil
 }
 
-func (Agent) UserHooksAwaitApproval(command func(event string) string) (bool, error) {
-	entries, trust, err := userHookApprovals(func(path string) ([]Entry, error) { return ownEntries(path, command) })
+func (Agent) UserHooksAwaitApproval(terma string) (bool, error) {
+	entries, trust, err := userHookApprovals(func(path string) ([]Entry, error) { return entriesOf(path, terma) })
 	if err != nil {
 		return false, err
 	}

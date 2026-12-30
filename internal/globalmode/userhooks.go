@@ -24,7 +24,7 @@ func (m Machine) TrustSteps(selected []string) []string {
 		if !ok || m.ManagedDeployed(name) {
 			continue
 		}
-		if waiting, err := a.UserHooksAwaitApproval(hookmgr.UserHookCommand(terma)); err == nil && waiting {
+		if waiting, err := a.UserHooksAwaitApproval(terma); err == nil && waiting {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
 	}

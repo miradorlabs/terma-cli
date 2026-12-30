@@ -80,7 +80,7 @@ type TimeoutProvider interface {
 type UserHooksTrust interface {
 	UserHooksTrustStep() string
 	UserHooksTrusted() (present, trusted bool, err error)
-	UserHooksAwaitApproval(command func(event string) string) (bool, error)
+	UserHooksAwaitApproval(terma string) (bool, error)
 }
 
 type HookTrustMode int
