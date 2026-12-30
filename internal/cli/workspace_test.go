@@ -91,17 +91,16 @@ func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
 
 func TestRoutingNotice(t *testing.T) {
 	personal := "\nThis version of Terma CLI sends session data to your personal project only."
-	tail := personal + "\nTo keep recording for your other organizations, use the latest Terma CLI 0.3 release."
 	for _, tc := range []struct {
 		name string
 		ws   workspace
 		want string
 	}{
 		{"single personal workspace", workspace{}, ""},
-		{"one other organization", workspace{otherOrgs: 1}, "you also belong to 1 other organization." + tail},
-		{"other organizations", workspace{otherOrgs: 4}, "you also belong to 4 other organizations." + tail},
+		{"one other organization", workspace{otherOrgs: 1}, "you also belong to 1 other organization." + personal},
+		{"other organizations", workspace{otherOrgs: 4}, "you also belong to 4 other organizations." + personal},
 		{"other personal projects", workspace{otherProjects: 2}, "you also have 2 other projects in your personal workspace." + personal},
-		{"both", workspace{otherOrgs: 2, otherProjects: 1}, "you also belong to 2 other organizations and have 1 other project in your personal workspace." + tail},
+		{"both", workspace{otherOrgs: 2, otherProjects: 1}, "you also belong to 2 other organizations and have 1 other project in your personal workspace." + personal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.ws.routingNotice(); got != tc.want {
@@ -115,8 +114,7 @@ func TestRoutingWarningIsABannerWithOneSentencePerLine(t *testing.T) {
 	var b strings.Builder
 	writeRoutingWarning(&b, workspace{otherOrgs: 4}.routingNotice())
 	want := "\n! Warning: you also belong to 4 other organizations.\n" +
-		"  This version of Terma CLI sends session data to your personal project only.\n" +
-		"  To keep recording for your other organizations, use the latest Terma CLI 0.3 release.\n"
+		"  This version of Terma CLI sends session data to your personal project only.\n"
 	if b.String() != want {
 		t.Fatalf("banner = %q\nwant %q", b.String(), want)
 	}

@@ -161,6 +161,13 @@ func TestDesktopGrantIsAHiddenSetupFlag(t *testing.T) {
 	}
 }
 
+func TestSetupHelpDoesNotRecommendTheRetiredRelease(t *testing.T) {
+	help, err := runTerma(t, "setup", "--help")
+	if err != nil || !strings.Contains(help, "session data goes to your personal\n     project only.\n") || strings.Contains(help, "0.3") {
+		t.Fatalf("`terma setup --help` does not say where session data goes, or names terma 0.3 (%v):\n%s", err, help)
+	}
+}
+
 var hiddenEnvHelpPattern = regexp.MustCompile(`(?i)\b(?:TERMA_ENV|dev)\b|--env\b|local\s+env|env\S*[^\n]*\blocal\b|dev\.terma\.ai`)
 
 func TestHelpHidesInternalEnvironments(t *testing.T) {
