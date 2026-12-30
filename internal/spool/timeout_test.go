@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
@@ -46,37 +47,39 @@ func TestAppendBudgetsOnlyTheLockWait(t *testing.T) {
 }
 
 func TestFlushDeadlineSpansBatches(t *testing.T) {
-	s, _ := openBound(t.TempDir())
-	for _, name := range []string{"sent", "timed-out", "not-attempted"} {
-		if err := s.Append(Event{Name: name}); err != nil {
-			t.Fatal(err)
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := openBound(t.TempDir())
+		for _, name := range []string{"sent", "timed-out", "not-attempted"} {
+			if err := s.Append(Event{Name: name}); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	calls := 0
-	var deadline time.Time
-	res := s.Flush(context.Background(), SenderFunc(func(ctx context.Context, events []Event) ([]Event, error) {
-		calls++
-		got, ok := ctx.Deadline()
-		if !ok {
-			t.Fatal("send has no deadline")
+		calls := 0
+		var deadline time.Time
+		res := s.Flush(context.Background(), SenderFunc(func(ctx context.Context, events []Event) ([]Event, error) {
+			calls++
+			got, ok := ctx.Deadline()
+			if !ok {
+				t.Fatal("send has no deadline")
+			}
+			if calls == 1 {
+				deadline = got
+				return nil, nil
+			}
+			if got != deadline {
+				t.Fatal("deadline restarted for second batch")
+			}
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}), FlushOptions{Batch: 1, Timeout: 50 * time.Millisecond})
+		if !errors.Is(res.Err, context.DeadlineExceeded) || calls != 2 || res.Sent != 1 {
+			t.Fatalf("result=%+v calls=%d", res, calls)
 		}
-		if calls == 1 {
-			deadline = got
-			return nil, nil
+		left, err := s.Peek(10)
+		if err != nil || len(left) != 2 || left[0].Name != "timed-out" || left[1].Name != "not-attempted" {
+			t.Fatalf("remaining events=%+v err=%v", left, err)
 		}
-		if got != deadline {
-			t.Fatal("deadline restarted for second batch")
-		}
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}), FlushOptions{Batch: 1, Timeout: 50 * time.Millisecond})
-	if !errors.Is(res.Err, context.DeadlineExceeded) || calls != 2 || res.Sent != 1 {
-		t.Fatalf("result=%+v calls=%d", res, calls)
-	}
-	left, err := s.Peek(10)
-	if err != nil || len(left) != 2 || left[0].Name != "timed-out" || left[1].Name != "not-attempted" {
-		t.Fatalf("remaining events=%+v err=%v", left, err)
-	}
+	})
 }
 
 func TestFlushCancellationBeforeAcknowledgementPreservesBatch(t *testing.T) {

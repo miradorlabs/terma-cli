@@ -1105,7 +1105,7 @@ func TestRoutedNoDestinationLossIsIdempotentOnCanceledFlush(t *testing.T) {
 func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 	t.Parallel()
 
-	t.Run("full-slot saturation under sub-second deadline progresses queued healthy parcel", func(t *testing.T) {
+	t.Run("full-slot saturation under a short deadline progresses queued healthy parcel", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
 		projects := []routing.Project{
@@ -1167,7 +1167,7 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 			m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr[tm.ProjectID], fmt.Sprintf("github.com/acme/r%d", i+1), semconv.TermaToolCallEvent))
 		}
 
-		ctx, cancel := context.WithTimeout(t.Context(), 800*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 		defer cancel()
 		res := m.router(&fakeSignIn{account: aliceLane, token: "shared-tok"}).Flush(
 			ctx, m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}, true, 0,

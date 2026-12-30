@@ -103,7 +103,7 @@ func (s *Store) claim(k Key) (string, error) {
 		switch err := s.link(k, account); {
 		case err == nil:
 			return account, nil
-		case !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrNotExist):
+		case !errors.Is(err, fs.ErrExist) && !folderVanished(err):
 			if m != nil && conflicts(m.Account, s.account) {
 				return "", ErrAccountConflict
 			}
@@ -119,7 +119,7 @@ func (s *Store) link(k Key, account string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+	if err := mkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), config.TempPrefix+"*")

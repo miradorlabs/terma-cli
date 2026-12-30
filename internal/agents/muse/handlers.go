@@ -73,13 +73,15 @@ func sweepAndMaybeFlush(ctx context.Context, env hookrun.Env, flush bool) error 
 	return nil
 }
 
+var stopWithin = stopBudget
+
 func stop(ctx context.Context, env hookrun.Env) error {
 	discardInput(env)
 	id := sessionID(env)
 	if id == "" {
 		return nil
 	}
-	deadline := time.Now().Add(stopBudget)
+	deadline := time.Now().Add(stopWithin)
 	run, busy := beginRun(ctx, env, id, lockTry, deadline)
 	if run == nil {
 		if busy {

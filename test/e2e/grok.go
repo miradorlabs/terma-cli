@@ -47,7 +47,10 @@ func ensureGrok(version string) (string, error) {
 
 func (sb *Sandbox) grokHome() string { return filepath.Join(sb.Home, ".grok") }
 
-func (sb *Sandbox) UseGrok(url string) {
+func (sb *Sandbox) UseGrok(b Binary, url string) {
+	if err := linkBinary(b.Path, sb.pathDir(), "grok"); err != nil {
+		sb.T.Fatal(err)
+	}
 	sb.ExtraEnv = append(sb.ExtraEnv, "GROK_HOME="+sb.grokHome(), "GROK_CLAUDE_HOOKS_ENABLED=0", "GROK_CURSOR_HOOKS_ENABLED=0",
 		"GROK_CLAUDE_MCPS_ENABLED=0", "GROK_CURSOR_MCPS_ENABLED=0", "GROK_DISABLE_AUTOUPDATER=1")
 	sb.writeAbs(filepath.Join(sb.grokHome(), "config.toml"), `[models]

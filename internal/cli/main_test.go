@@ -12,6 +12,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -71,7 +72,7 @@ func runIsolated(m *testing.M) int {
 		_ = os.Setenv(k, v)
 	}
 	testApp.configure(home+"/.config/terma", home+"/.local/state/terma")
-	return m.Run()
+	return agentstest.RunWithCommand(m, "grok", "grok 1.0.92 (test)")
 }
 
 var appRepo = config.Repository{Origin: "github.com/acme/app"}

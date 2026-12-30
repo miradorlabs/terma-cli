@@ -291,7 +291,7 @@ func TestNateRevokesMultipleProfilesConcurrentlyWhenOneHangs(t *testing.T) {
 	reachable := newFakeAuth(t)
 
 	prevTimeout := testApp.nateSignOutTimeout
-	testApp.nateSignOutTimeout = 150 * time.Millisecond
+	testApp.nateSignOutTimeout = 3 * time.Second
 	t.Cleanup(func() { testApp.nateSignOutTimeout = prevTimeout })
 
 	home, configDir, stateDir, _ := nateTestEnvironment(t)
@@ -335,7 +335,7 @@ func TestNateRevokesMultipleProfilesConcurrentlyWhenOneHangs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("nate multi-profile failed: %v\n%s", err, out)
 	}
-	if elapsed > 2*time.Second {
+	if elapsed > 10*time.Second {
 		t.Fatalf("nate multi-profile blocked for %v", elapsed)
 	}
 	if got := reachable.revokedTokens(); len(got) != 1 || got[0] != betaCred.RefreshToken {

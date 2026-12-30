@@ -61,8 +61,14 @@ func routedProject(t *testing.T, root string, prompts, tools bool) routing.State
 	return st
 }
 
+func stopTakes(t *testing.T, budget time.Duration) {
+	t.Cleanup(func() { stopWithin = stopBudget })
+	stopWithin = budget
+}
+
 func newMuseRig(t *testing.T, prompts, tools bool) *museRig {
 	t.Helper()
+	stopTakes(t, time.Minute)
 	root := hookruntest.InitRepo(t)
 	for _, rel := range []string{"README.md", "src/hello.txt", "src/alpha.txt", "src/notes.txt", "src/child-note.txt"} {
 		hookruntest.WriteFile(t, root, rel, "made-up\n")
@@ -290,6 +296,23 @@ func TestStopOverItsBudgetLeavesTheRestToADrain(t *testing.T) {
 	g.hook(eventStop)
 	if len(g.detached) != 1 {
 		t.Fatalf("detached %v", g.detached)
+	}
+	g.hook(eventDrain, triggerStop, "0")
+	if n := countOf(g.spooled(), semconv.TermaToolCallEvent); n != 15 {
+		t.Fatalf("%d tool calls after the drain", n)
+	}
+}
+
+func TestStopOutOfTimeLeavesTheRestToADrain(t *testing.T) {
+	if stopWithin != 250*time.Millisecond {
+		t.Errorf("Stop holds Muse for up to %s, want 250ms", stopWithin)
+	}
+	g := newMuseRig(t, true, true)
+	stopTakes(t, 0)
+	g.writeAll()
+	g.hook(eventStop)
+	if n := countOf(g.spooled(), semconv.TermaToolCallEvent); n == 15 || len(g.detached) != 1 {
+		t.Fatalf("out of time, Stop sent %d of 15 tool calls and detached %v", n, g.detached)
 	}
 	g.hook(eventDrain, triggerStop, "0")
 	if n := countOf(g.spooled(), semconv.TermaToolCallEvent); n != 15 {

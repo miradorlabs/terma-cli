@@ -90,7 +90,7 @@ func TestRelayGrok(t *testing.T) {
 		var calls atomic.Int32
 		provider := httptest.NewServer(grokProvider(&calls, envDump(toolEnv)+"; "+printWord("ran")))
 		t.Cleanup(provider.Close)
-		sb.UseGrok(provider.URL)
+		sb.UseGrok(b, provider.URL)
 		sb.writeAbs(filepath.Join(sb.grokHome(), "hooks", "probe.json"),
 			`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":`+mustJSON(envDump(hookEnv))+`}]}]}}`+"\n")
 		sb.SetupAgents = append(sb.SetupAgents, "grok")
