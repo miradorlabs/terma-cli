@@ -358,15 +358,16 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	refusal, refused := refusal(s.job.Refused, sum, complete, time.Now())
 	pause := false
 	switch {
-	case uploadErr != nil && out.idle:
+	case !out.idle:
+	case uploadErr != nil:
 		refusal = backfillmeta.Refusal{}
-	case uploadErr == nil && refused && (out.idle || out.state == backfillmeta.StateDeferredRetry):
-		out.lastError = cmp.Or(out.lastError, refusal.Reason)
-		if time.Since(refusal.Since) < refusedFor {
-			out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
-			wait = min(wait, refusedRetry)
+	case refused:
+		out.idle, out.lastError = false, cmp.Or(out.lastError, refusal.Reason)
+		if pause = time.Since(refusal.Since) >= refusedFor; pause {
+			out.state = backfillmeta.StatePaused
+		} else {
+			out.state, out.exit, wait = backfillmeta.StateDeferredRetry, ExitRetryDeferred, refusedRetry
 		}
-		pause = out.idle
 	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
@@ -393,7 +394,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	if err == nil {
 		switch {
-		case out.idle && !pause:
+		case out.idle:
 			_, err = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
 		case out.state == backfillmeta.StateDeferredRetry:
 			err = backfillmeta.SetWait(s.app.stateDir, s.job, out.state, next.UpdatedAt.Add(wait))

@@ -3,9 +3,11 @@ package cli
 import (
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const (
@@ -36,14 +38,21 @@ func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.S
 	return done && !refused, issues
 }
 
+func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool {
+	serverKey := cfg.ServerKeySignIn || lane == sendas.NoPersonLane
+	return job.Environment != cfg.Environment || job.ServerKey != serverKey ||
+		serverKey && (job.ServerKeyProject != cfg.Project || job.ServerKeyAuthURL != cfg.ServerKeyAuthURL)
+}
+
 func (app *App) refusedHistory() *doctor.History {
 	cfg, err := app.loadConfig()
 	if err != nil || !app.stateReady() {
 		return nil
 	}
-	job, found, err := backfillmeta.LoadJob(app.stateDir, app.profileLane(cfg), cfg.ProfileName)
-	if err != nil || !found || job.Refused.Since.IsZero() || job.ServerKey && job.ServerKeyProject != cfg.Project {
+	lane := app.profileLane(cfg)
+	job, found, err := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
+	if err != nil || !found || job.Refused.Since.IsZero() || jobSetupChanged(job, cfg, lane) {
 		return nil
 	}
-	return &doctor.History{Reason: job.Refused.Reason, Stopped: job.DesiredState == backfillmeta.DesiredPaused, NextAttempt: job.NextAttemptAt}
+	return &doctor.History{Reason: job.Refused.Reason, Profile: job.Profile, Stopped: job.DesiredState == backfillmeta.DesiredPaused, NextAttempt: job.NextAttemptAt}
 }

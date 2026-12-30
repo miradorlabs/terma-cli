@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 func supervisedPass(t *testing.T, fx *historyFixture) int {
@@ -147,21 +149,21 @@ func TestASignInThatCannotBeRenewedIsNotAProjectsRefusal(t *testing.T) {
 	if err := saveSignIn(fx.cfgDir, cred); err != nil {
 		t.Fatal(err)
 	}
-	asked := false
+	var asked atomic.Bool
 	serve := fx.srv.Config.Handler
 	fx.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/auth/user/token" {
 			serve.ServeHTTP(w, r)
 			return
 		}
-		asked = true
+		asked.Store(true)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"error":{"code":"DENIED","message":"not now"}}`))
 	})
 	supervisedPass(t, fx)
-	if got := currentJob(t, fx).Refused; !asked || got != (backfillmeta.Refusal{}) {
-		t.Errorf("renewal asked = %v, refusals = %+v; want no project blamed", asked, got)
+	if got := currentJob(t, fx).Refused; !asked.Load() || got != (backfillmeta.Refusal{}) {
+		t.Errorf("renewal asked = %v, refusals = %+v; want no project blamed", asked.Load(), got)
 	}
 }
 
@@ -257,7 +259,7 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 		t.Run(again, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
-			projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
+			projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
 			queueHistory(t)
 			supervisedPass(t, fx)
 			ageRefusal(t, fx, refusedFor-time.Minute)
@@ -286,7 +288,24 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 			if n := fx.receivedBy("project-a") + fx.receivedBy("project-b"); n != 2 {
 				t.Errorf("%d of 2 sessions arrived", n)
 			}
+			if st := backgroundStatus(t); again == "resume" && st.SessionsDone != 2 {
+				t.Errorf("status = %+v, want both sessions counted", st)
+			}
 		})
+	}
+}
+
+func TestARefusalKeepsTheRetriesOfAnUnreadableSession(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	modified(t, fx.cxPath, time.Now())
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--active-window", "3h"); err != nil {
+		t.Fatal(err)
+	}
+	supervisedPass(t, fx)
+	if wait := time.Until(backgroundStatus(t).NextAttemptAt); wait < 170*time.Minute {
+		t.Errorf("tried again in %s, want the usual 3 hours while a session waits", wait)
 	}
 }
 
@@ -327,18 +346,19 @@ func TestARefusalIsShownBesideAProjectThatFails(t *testing.T) {
 	}
 }
 
-func TestAnotherProjectsServerKeyDoesNotShowTheRefusal(t *testing.T) {
-	fx := newHistoryFixture(t)
-	refused := backfillmeta.Refusal{Since: time.Now(), Reason: "not now"}
-	for project, shown := range map[string]bool{"": true, "project-other": false} {
-		if _, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, "default", func(j *backfillmeta.Job, _ bool) error {
-			j.DesiredState, j.Refused, j.ServerKey, j.ServerKeyProject = backfillmeta.DesiredRunning, refused, project != "", project
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if got := testApp.refusedHistory() != nil; got != shown {
-			t.Errorf("a job for server key project %q: refusal shown %v, want %v", project, got, shown)
+func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
+	cfg := &config.Config{Environment: "dev", ServerKeySignIn: true, Project: "project-a", ServerKeyAuthURL: "https://one.invalid"}
+	for name, change := range map[string]func(*backfillmeta.Job){
+		"":                    func(*backfillmeta.Job) {},
+		"another project":     func(j *backfillmeta.Job) { j.ServerKeyProject = "project-b" },
+		"another auth host":   func(j *backfillmeta.Job) { j.ServerKeyAuthURL = "https://two.invalid" },
+		"another environment": func(j *backfillmeta.Job) { j.Environment = "prod" },
+		"a person's sign-in":  func(j *backfillmeta.Job) { j.ServerKey = false },
+	} {
+		job := backfillmeta.Job{Environment: "dev", ServerKey: true, ServerKeyProject: "project-a", ServerKeyAuthURL: "https://one.invalid"}
+		change(&job)
+		if got := jobSetupChanged(job, cfg, sendas.NoPersonLane); got != (name != "") {
+			t.Errorf("%q: setup changed = %v", name, got)
 		}
 	}
 }

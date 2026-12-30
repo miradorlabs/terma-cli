@@ -66,11 +66,7 @@ func (app *App) newHistoryStatusCommand() *cobra.Command {
 			}
 			renderHistoryStatus(cmd.OutOrStdout(), st)
 			if h := app.refusedHistory(); h != nil {
-				c := h.Check()
-				fmt.Fprintf(cmd.OutOrStdout(), "  Refused: %s\n", c.Detail)
-				if h.Stopped {
-					fmt.Fprintf(cmd.OutOrStdout(), "To try again, %s.\n", c.Fix)
-				}
+				fmt.Fprintf(cmd.OutOrStdout(), "  Server: %s\n", h.Check().Detail)
 			}
 			return nil
 		},
