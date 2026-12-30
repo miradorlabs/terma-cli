@@ -87,7 +87,11 @@ func (r *Relay) flushLosses() {
 	group := r.unwritten
 	r.unwritten = lossGroup{}
 	r.lossMu.Unlock()
-	if writeLosses(r.outbox.dir, group) != nil {
+	saved, err := ReadOutboxLosses(r.outbox.dir)
+	if _, unread := errors.AsType[*fs.PathError](err); !unread {
+		err = writeLosses(r.outbox.dir, saved, group)
+	}
+	if err != nil {
 		r.lossMu.Lock()
 		r.unwritten = group.followedBy(r.unwritten)
 		r.lossMu.Unlock()
@@ -99,13 +103,9 @@ func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
 	r.flushLosses()
 }
 
-func writeLosses(dir string, group lossGroup) error {
+func writeLosses(dir string, saved OutboxLosses, group lossGroup) error {
 	if len(group.Counts) == 0 {
 		return nil
-	}
-	saved, err := ReadOutboxLosses(dir)
-	if err != nil {
-		saved = OutboxLosses{}
 	}
 	return config.WriteJSON(filepath.Join(dir, lossesFile), lossGroup{OutboxLosses: saved}.followedBy(group).OutboxLosses, 0o600)
 }

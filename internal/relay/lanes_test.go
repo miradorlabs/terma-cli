@@ -114,6 +114,7 @@ func TestASignedOutPartIsLostAndCounted(t *testing.T) {
 	if n := queuedIn(r); n != 0 {
 		t.Fatalf("the outbox holds %d parts collected signed out", n)
 	}
+	r.flushLosses()
 	if l, err := ReadOutboxLosses(r.outbox.dir); err != nil || l.Counts["signed_out"] != 1 || l.Last.IsZero() {
 		t.Fatalf("losses = %+v, %v; want one signed_out", l, err)
 	}
@@ -162,6 +163,7 @@ func TestAnUnreadableSignInIsRetriedThenLost(t *testing.T) {
 	if n := queuedIn(r); n != 0 {
 		t.Fatalf("the outbox holds %d parts collected while unreadable", n)
 	}
+	r.flushLosses()
 	if l, err := ReadOutboxLosses(r.outbox.dir); err != nil || l.Counts["unreadable"] != 1 {
 		t.Fatalf("losses = %+v, %v; want one unreadable", l, err)
 	}

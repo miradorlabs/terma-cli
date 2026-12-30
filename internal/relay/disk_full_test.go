@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -121,19 +123,80 @@ func TestLossesAddToWhatTheFileAlreadyHolds(t *testing.T) {
 	}
 }
 
-func TestLossesNoteWithoutWaitingForTheFile(t *testing.T) {
+func TestAnExportIsAnsweredWhileTheLossesFileIsBusy(t *testing.T) {
 	t.Parallel()
-	r := newRelay(Options{Dir: t.TempDir(), Token: token})
-	r.lossFileMu.Lock()
-	noted := make(chan struct{})
-	go func() { r.noteLosses(map[string]int{lostUnwritten: 1}, time.Now()); close(noted) }()
-	select {
-	case <-noted:
-	case <-time.After(5 * time.Second):
-		t.Error("noting a loss waits for a flush, and the agent with it")
+	for name, tc := range map[string]struct {
+		account  string
+		diskFull bool
+		lost     string
+	}{
+		"signed out":  {"", false, lostSignedOut},
+		"a full disk": {accountA, true, lostUnwritten},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := filepath.Join(t.TempDir(), "outbox")
+			if tc.diskFull {
+				if err := os.WriteFile(dir, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r, srv := startProjectRelay(t, Options{
+				Dir: dir, SignIn: &testSignIn{account: tc.account}, Router: &stubRouter{active: true,
+					routeFn: func(rec Record) Routed {
+						return Routed{Outcome: Send, Queued: Queued{Enrollment: "enr_a", Project: "proj_a", Account: rec.Account, Kind: "repository"}}
+					},
+					resolveFn: func(_, _, account string) (Policy, error) {
+						return Policy{Endpoint: "http://127.0.0.1:1", Account: account}, nil
+					},
+				},
+			})
+			r.lossFileMu.Lock()
+			unlock := sync.OnceFunc(r.lossFileMu.Unlock)
+			defer unlock()
+			answered := make(chan int)
+			body := mustMarshal(t, logsOf("A", 2))
+			go func() { answered <- post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false) }()
+			select {
+			case code := <-answered:
+				if code != http.StatusOK {
+					t.Fatalf("answered %d, want 200", code)
+				}
+			case <-time.After(10 * time.Second):
+				unlock()
+				<-answered
+				t.Fatal("the agent waits for the losses file")
+			}
+			r.lossMu.Lock()
+			defer r.lossMu.Unlock()
+			if r.unwritten.Counts[tc.lost] != 2 {
+				t.Fatalf("noted %v, want 2 %s", r.unwritten.Counts, tc.lost)
+			}
+		})
 	}
-	r.lossFileMu.Unlock()
-	<-noted
+}
+
+func TestAnUnreadableLossesFileIsKept(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file permissions do not stop a read here")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, lossesFile)
+	r := newRelay(Options{Dir: dir, Token: token})
+	r.recordLosses(map[string]int{"outbox_full": 3}, time.Now())
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.flushLosses()
+	want := map[string]int{"outbox_full": 3, lostUnwritten: 2}
+	if got, err := ReadOutboxLosses(dir); err != nil || !maps.Equal(got.Counts, want) {
+		t.Fatalf("losses %+v (%v), want %v", got, err, want)
+	}
 }
 
 func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
@@ -150,7 +213,7 @@ func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := filepath.Join(t.TempDir(), "outbox")
-			if err := writeLosses(dir, lossesAt(map[string]int{lostUnwritten: 3}, saved)); err != nil {
+			if err := writeLosses(dir, OutboxLosses{}, lossesAt(map[string]int{lostUnwritten: 3}, saved)); err != nil {
 				t.Fatal(err)
 			}
 			r := newRelay(Options{Dir: dir, Token: token})
