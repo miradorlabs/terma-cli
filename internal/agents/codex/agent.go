@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -95,17 +96,9 @@ func (Agent) UserHooksTrustStep() string {
 }
 
 func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
-	path, err := userHooksPath()
-	if err != nil {
-		return false, false, err
-	}
-	entries, err := termaEntriesIn(path)
+	entries, trust, err := userHookApprovals()
 	if err != nil || len(entries) == 0 {
-		return false, false, err
-	}
-	trust, err := (exporter{}).hookTrustFor(path)
-	if err != nil {
-		return true, false, err
+		return len(entries) > 0, false, err
 	}
 	found := map[string]bool{}
 	for _, e := range entries {
@@ -120,6 +113,33 @@ func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
 		}
 	}
 	return true, true, nil
+}
+
+func (Agent) UserHooksAwaitApproval() (bool, error) {
+	entries, trust, err := userHookApprovals()
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(entries, func(e Entry) bool {
+		return !trust.DisabledKeys[e.Key()] && trust.TrustedHashes[e.Key()] != e.Hash
+	}), nil
+}
+
+func userHookApprovals() ([]Entry, hookTrust, error) {
+	path, err := userHooksPath()
+	if err != nil {
+		return nil, hookTrust{}, err
+	}
+	entries, err := termaEntriesIn(path)
+	if err != nil || len(entries) == 0 {
+		return nil, hookTrust{}, err
+	}
+	keyed, err := approvalPath(path)
+	if err != nil {
+		return entries, hookTrust{}, err
+	}
+	trust, err := (exporter{}).hookTrustFor(keyed)
+	return entries, trust, err
 }
 
 func (a Agent) RemoveNotifier() (bool, error) { return exporter{dir: a.ConfigDir}.RemoveNotifier() }

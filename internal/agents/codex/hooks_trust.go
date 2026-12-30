@@ -52,15 +52,11 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	if len(state) == 0 {
 		return trust, nil
 	}
-	entries := map[string]any{}
-	for _, path := range slices.Backward(approvalPaths(hooksPath)) {
-		for key, raw := range state {
-			if name, ok := strings.CutPrefix(key, path+":"); ok {
-				entries[name] = raw
-			}
+	for key, raw := range state {
+		name, ok := strings.CutPrefix(key, hooksPath+":")
+		if !ok {
+			continue
 		}
-	}
-	for name, raw := range entries {
 		trust.Entries++
 		entry, _ := raw.(map[string]any)
 		if hash, ok := entry[codexTrustedHashKey].(string); ok && strings.TrimSpace(hash) != "" {
@@ -82,18 +78,16 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	return trust, nil
 }
 
-func approvalPaths(hooksPath string) []string {
-	paths := []string{hooksPath}
-	if abs, err := filepath.Abs(hooksPath); err == nil {
-		paths = append(paths, abs)
-		if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-			paths = append(paths, resolved)
-		}
+func approvalPath(hooksPath string) (string, error) {
+	if strings.TrimSpace(os.Getenv("CODEX_HOME")) == "" {
+		return hooksPath, nil
 	}
-	if strings.TrimSpace(os.Getenv("CODEX_HOME")) != "" {
-		slices.Reverse(paths)
+	abs, err := filepath.Abs(hooksPath)
+	if err != nil {
+		return "", err
 	}
-	return paths
+	home, err := filepath.EvalSymlinks(filepath.Dir(abs))
+	return filepath.Join(home, filepath.Base(abs)), err
 }
 
 const codexTrustState = "codex-hook-trust.json"

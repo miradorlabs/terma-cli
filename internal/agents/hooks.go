@@ -80,6 +80,7 @@ type TimeoutProvider interface {
 type UserHooksTrust interface {
 	UserHooksTrustStep() string
 	UserHooksTrusted() (present, trusted bool, err error)
+	UserHooksAwaitApproval() (bool, error)
 }
 
 type HookTrustMode int

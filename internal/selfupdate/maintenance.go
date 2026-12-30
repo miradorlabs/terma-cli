@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -110,23 +109,17 @@ func SaveCache(dir string, c Cache) {
 }
 
 type refreshed struct {
-	Version       string   `json:"version"`
-	ApprovalsSaid []string `json:"approvals_said,omitempty"`
-}
-
-func loadRefreshed(dir string) refreshed {
-	var last refreshed
-	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
-		_ = json.Unmarshal(data, &last)
-	}
-	return last
+	Version string `json:"version"`
 }
 
 func NeedsRefresh(dir, version string) bool {
 	if !IsRelease(version) {
 		return false
 	}
-	last := loadRefreshed(dir)
+	var last refreshed
+	if data, err := os.ReadFile(statePath(dir, refreshedFile)); err == nil {
+		_ = json.Unmarshal(data, &last)
+	}
 	return !IsRelease(last.Version) || Newer(last.Version, version)
 }
 
@@ -135,31 +128,6 @@ func SaveRefreshed(dir, version string) error {
 		return nil
 	}
 	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version}, 0600)
-}
-
-func (r refreshed) approvalsUnsaid(version, configDir string) bool {
-	return r.Version == version && !slices.Contains(r.ApprovalsSaid, configDir)
-}
-
-func SayApprovals(ctx context.Context, dir, configDir, version string, say func() error) {
-	configDir, err := filepath.Abs(configDir)
-	if err != nil || !config.StateReady(dir) || !loadRefreshed(dir).approvalsUnsaid(version, configDir) {
-		return
-	}
-	unlock, err := LockRefresh(ctx, dir, false)
-	if err != nil {
-		return
-	}
-	defer unlock()
-	if !config.StateReady(dir) {
-		return
-	}
-	last := loadRefreshed(dir)
-	if !last.approvalsUnsaid(version, configDir) || say() != nil {
-		return
-	}
-	last.ApprovalsSaid = append(last.ApprovalsSaid, configDir)
-	_ = config.WriteJSON(statePath(dir, refreshedFile), last, 0600)
 }
 
 func Lock(dir string) (func(), error) {

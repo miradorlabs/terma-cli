@@ -73,6 +73,7 @@ Every command is safe to run again.`,
 		PersistentPostRun: func(cmd *cobra.Command, _ []string) {
 			app.tellSignInAfterUpdate(cmd, canPrompt())
 			app.printUpdateNotice(cmd)
+			app.tellHookApprovals(cmd, canPrompt())
 		},
 	}
 
@@ -150,6 +151,12 @@ func (app *App) tellSignInAfterUpdate(cmd *cobra.Command, interactive bool) {
 	}
 	if _, err := auth.LoadIdentity(app.dir, cfg.ProfileName); errors.Is(err, auth.ErrNotLoggedIn) {
 		fmt.Fprintln(cmd.ErrOrStderr(), "Note: "+signInAfterUpdate+".")
+	}
+}
+
+func (app *App) tellHookApprovals(cmd *cobra.Command, interactive bool) {
+	if app.humanFacing(cmd, interactive) && !slices.Contains([]string{"setup", "teardown", "doctor"}, cmd.Name()) {
+		app.printHookApprovals(cmd.ErrOrStderr())
 	}
 }
 
