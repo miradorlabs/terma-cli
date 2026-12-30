@@ -226,9 +226,13 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			stream.progress(ev)
 		}
 	} else if !asJSON && !dryRun && args.sup == nil {
-		errOut := cmd.ErrOrStderr()
+		errOut, hinted := cmd.ErrOrStderr(), false
 		progress = func(ev history.ProgressEvent) {
 			renderHistoryProgress(errOut, ev)
+			if ev.Kind == history.ProgressRetryWait && !hinted && !serverKey && signInInterrupted(cfg) {
+				hinted = true
+				fmt.Fprintln(errOut, "  the sign-in was interrupted, so this upload may not get through: stop it, run `terma setup`, and upload again")
+			}
 		}
 	}
 	keepalive, progress := historyKeepalive(uploadCtx, progress)

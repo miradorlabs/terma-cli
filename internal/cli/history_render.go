@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
@@ -18,6 +21,11 @@ func hasNewHistoryFailures(sum history.Summary) bool {
 		}
 	}
 	return false
+}
+
+func signInInterrupted(cfg *config.Config) bool {
+	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
+	return err == nil && cred.RefreshInterrupted(time.Now())
 }
 
 func renderHistoryProgress(w io.Writer, ev history.ProgressEvent) {
