@@ -13,9 +13,9 @@ func (r *Relay) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	if r.projects() && r.outbox.dir != "" {
-		r.lossMu.Lock()
+		r.lossFileMu.Lock()
 		_, _ = PurgeOldOutbox(r.outbox.dir, time.Now())
-		r.lossMu.Unlock()
+		r.lossFileMu.Unlock()
 	}
 	r.janitor(time.Now())
 	r.recoverOutbox()
@@ -37,6 +37,7 @@ func (r *Relay) Run(ctx context.Context) {
 				<-done
 			}
 			r.cancelSend()
+			r.flushLosses()
 			r.countQueuedAtExit()
 			return
 		case <-tick.C:
@@ -86,7 +87,7 @@ func (r *Relay) dropHeldAtExit() {
 	lost := r.policyLost
 	r.policyLost = 0
 	r.mu.Unlock()
-	defer func() { r.recordLosses(map[string]int{lostPolicyTimeout: lost}, r.opts.Now()) }()
+	defer func() { r.recordLosses(map[string]int{lostPolicyTimeout: lost}) }()
 	for key, parts := range held {
 		for _, h := range parts {
 			v := r.judge(key, h.p)

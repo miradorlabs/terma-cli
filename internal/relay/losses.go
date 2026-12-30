@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -22,6 +23,7 @@ const (
 
 const lostPolicyTimeout = "policy_timeout"
 const lostNoDestination = "no_destination"
+const lostUnwritten = "outbox_write_failed"
 
 type OutboxLosses struct {
 	Counts map[string]int `json:"counts,omitempty"`
@@ -40,31 +42,70 @@ func ReadOutboxLosses(dir string) (OutboxLosses, error) {
 	return l, json.Unmarshal(data, &l)
 }
 
-func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
+type lossGroup struct {
+	OutboxLosses
+	first time.Time
+}
+
+func (g lossGroup) followedBy(next lossGroup) lossGroup {
+	if len(next.Counts) == 0 {
+		return g
+	}
+	if len(g.Counts) == 0 || next.first.Sub(g.Last) > lossWindow {
+		return next
+	}
+	counts := maps.Clone(g.Counts)
+	for reason, n := range next.Counts {
+		counts[reason] += n
+	}
+	if next.Last.After(g.Last) {
+		g.Last = next.Last
+	}
+	g.Counts = counts
+	return g
+}
+
+func lossesAt(lost map[string]int, at time.Time) lossGroup {
+	counts := maps.Clone(lost)
+	maps.DeleteFunc(counts, func(_ string, n int) bool { return n == 0 })
+	return lossGroup{OutboxLosses: OutboxLosses{Counts: counts, Last: at.UTC()}, first: at.UTC()}
+}
+
+func (r *Relay) noteLosses(lost map[string]int) {
+	r.lossMu.Lock()
+	defer r.lossMu.Unlock()
+	r.unwritten = r.unwritten.followedBy(lossesAt(lost, r.opts.Now()))
+}
+
+func (r *Relay) flushLosses() {
 	if r.outbox.dir == "" {
 		return
 	}
+	r.lossFileMu.Lock()
+	defer r.lossFileMu.Unlock()
 	r.lossMu.Lock()
-	defer r.lossMu.Unlock()
-	recordLossesDir(r.outbox.dir, lost, now)
-}
-
-func recordLossesDir(dir string, lost map[string]int, now time.Time) {
-	var l OutboxLosses
-	for reason, n := range lost {
-		if n == 0 {
-			continue
-		}
-		if l.Counts == nil {
-			if l, _ = ReadOutboxLosses(dir); now.Sub(l.Last) > lossWindow || l.Counts == nil {
-				l = OutboxLosses{Counts: map[string]int{}}
-			}
-		}
-		l.Counts[reason] += n
-	}
-	if l.Counts == nil {
+	group := r.unwritten
+	r.unwritten = lossGroup{}
+	r.lossMu.Unlock()
+	if len(group.Counts) == 0 {
 		return
 	}
-	l.Last = now.UTC()
-	_ = config.WriteJSON(filepath.Join(dir, lossesFile), l, 0o600)
+	saved, err := ReadOutboxLosses(r.outbox.dir)
+	if _, unread := errors.AsType[*fs.PathError](err); !unread {
+		err = writeLosses(r.outbox.dir, saved, group)
+	}
+	if err != nil {
+		r.lossMu.Lock()
+		r.unwritten = group.followedBy(r.unwritten)
+		r.lossMu.Unlock()
+	}
+}
+
+func (r *Relay) recordLosses(lost map[string]int) {
+	r.noteLosses(lost)
+	r.flushLosses()
+}
+
+func writeLosses(dir string, saved OutboxLosses, group lossGroup) error {
+	return config.WriteJSON(filepath.Join(dir, lossesFile), lossGroup{OutboxLosses: saved}.followedBy(group).OutboxLosses, 0o600)
 }

@@ -75,6 +75,8 @@ type Relay struct {
 	cancelSend      context.CancelFunc
 	stopping        chan struct{}
 	lossMu          sync.Mutex
+	unwritten       lossGroup
+	lossFileMu      sync.Mutex
 	unreadableRetry time.Duration
 	unreadableAt    time.Time
 	lanes           laneState

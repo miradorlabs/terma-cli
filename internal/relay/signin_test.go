@@ -350,14 +350,16 @@ func TestAServerKeyNeverSendsAPersonsBacklog(t *testing.T) {
 
 func TestOutboxLossesStartOverAfterAQuietWindow(t *testing.T) {
 	t.Parallel()
-	r := newRelay(Options{Dir: t.TempDir(), Token: token})
-	start := time.Now()
-	r.recordLosses(map[string]int{"outbox_full": 3}, start)
-	r.recordLosses(map[string]int{"outbox_expired": 1}, start.Add(time.Hour))
+	now := time.Now()
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Now: func() time.Time { return now }})
+	r.recordLosses(map[string]int{"outbox_full": 3})
+	now = now.Add(time.Hour)
+	r.recordLosses(map[string]int{"outbox_expired": 1})
 	if l, _ := ReadOutboxLosses(r.outbox.dir); l.Counts["outbox_full"] != 3 || l.Counts["outbox_expired"] != 1 {
 		t.Fatalf("losses = %+v, want both counted", l)
 	}
-	r.recordLosses(map[string]int{"outbox_expired": 2}, start.Add(lossWindow+2*time.Hour))
+	now = now.Add(lossWindow + time.Hour)
+	r.recordLosses(map[string]int{"outbox_expired": 2})
 	if l, _ := ReadOutboxLosses(r.outbox.dir); l.Counts["outbox_full"] != 0 || l.Counts["outbox_expired"] != 2 {
 		t.Fatalf("losses = %+v, want only the new loss", l)
 	}

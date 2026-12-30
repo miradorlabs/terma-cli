@@ -489,10 +489,11 @@ func TestDoctorReportsOutboxLosses(t *testing.T) {
 	}
 	lossy := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} },
 		Relay: func() Relay {
-			return Relay{OutboxLosses: map[string]int{"outbox_full": 3, "outbox_expired": 2}, OutboxLossAt: time.Now()}
+			return Relay{OutboxLosses: map[string]int{"outbox_full": 3, "outbox_expired": 2, "outbox_write_failed": 6}, OutboxLossAt: time.Now()}
 		}})
 	c := check(Run(t.Context(), lossy, Progress{}), KeyOutbox)
-	if c.Status != Warn || !strings.Contains(c.Detail, "3 because the outbox was full") || !strings.Contains(c.Detail, "2 older than it keeps them") {
+	if c.Status != Warn || !strings.Contains(c.Detail, "3 because the outbox was full") || !strings.Contains(c.Detail, "2 older than it keeps them") ||
+		!strings.Contains(c.Detail, "6 that could not be written to disk") {
 		t.Fatalf("check = %+v", c)
 	}
 	signedOut := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} },

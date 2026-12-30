@@ -68,7 +68,8 @@ func (r *Relay) enqueue(c claim.Claim, p *part, at time.Time) {
 	}
 	e := newEntry(at, p.signal, p.records)
 	if err := r.outbox.put(rt, c.Repository, e, body); err != nil {
-		r.stats.dropped(p.signal, "outbox_write_failed", p.records)
+		r.stats.dropped(p.signal, lostUnwritten, p.records)
+		r.noteLosses(map[string]int{lostUnwritten: p.records})
 		r.warnf("outbox %s: %v; dropped %d %s", rt, err, p.records, p.signal)
 		return
 	}
