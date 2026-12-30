@@ -29,6 +29,7 @@ func ompSandbox(t *testing.T, cmd string) func(t *testing.T) *Sandbox {
 
 func TestRelayWorkloadsOmp(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
+		t.Parallel()
 		ProvesAll(t, b, "relay.equivalent")
 		for _, w := range []struct{ name, cmd string }{{"reply", ""}, {"bash", "printf ok"}} {
 			t.Run(w.name, func(t *testing.T) {
@@ -46,6 +47,7 @@ func TestRelayWorkloadsOmp(t *testing.T) {
 
 func TestRelayOmpOutsideARepository(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
+		t.Parallel()
 		ProvesAll(t, b, "relay.only_opted_in")
 		track(t)
 		sb := ompSandbox(t, "")(t)
@@ -71,6 +73,7 @@ func TestRelayOmpOutsideARepository(t *testing.T) {
 
 func TestRelayOmpToolsGetNoExporter(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
+		t.Parallel()
 		ProvesAll(t, b, "relay.tools_no_token")
 		track(t)
 		out, err := os.CreateTemp("", "terma-omp-env-*")
