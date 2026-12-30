@@ -1,0 +1,226 @@
+//go:build unix
+
+package cli
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/repohooks"
+)
+
+type agentRepo struct {
+	t         *testing.T
+	bin, root string
+	edits     int
+}
+
+func newAgentRepo(t *testing.T) *agentRepo {
+	t.Helper()
+	bin := termaBinary(t)
+	configDir, stateDir := t.TempDir(), t.TempDir()
+	useDirs(t, configDir, stateDir)
+	t.Setenv("TERMA_CONFIG_DIR", configDir)
+	t.Setenv("TERMA_STATE_DIR", stateDir)
+	t.Setenv("TERMA_HOOKS", "")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "init", "-q", "-b", "main")
+	gitOut(t, root, "config", "user.email", "dev@example.com")
+	gitOut(t, root, "config", "user.name", "Dev")
+	gitOut(t, root, "remote", "add", "origin", "git@github.com:acme/"+filepath.Base(root)+".git")
+	gitOut(t, root, "commit", "-q", "--allow-empty", "-m", "init")
+	admitHere(t, root, "project-editor")
+	signInHereAs(t, "u-editor")
+	hookruntest.RelayOn(t, stateDir)
+	noRelay := filepath.Join(claim.Dir(stateDir), daemon.ErrorFile)
+	if err := os.WriteFile(noRelay, []byte("not in this test"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repohooks.Install(stateDir, bin, filepath.Join(root, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	return &agentRepo{t: t, bin: bin, root: root}
+}
+
+func (r *agentRepo) edit() {
+	r.t.Helper()
+	r.edits++
+	path := filepath.Join(r.root, "agent.txt")
+	if err := os.WriteFile(path, []byte(strings.Repeat("line\n", r.edits)), 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+	cmd := exec.Command(r.bin, "hook", "post-tool-use")
+	cmd.Dir = r.root
+	cmd.Stdin = strings.NewReader(`{"session_id":"sess-editor","cwd":"` + r.root + `","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"` + path + `"}}`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		r.t.Fatalf("post-tool-use: %v\n%s", err, out)
+	}
+	gitOut(r.t, r.root, "add", "agent.txt")
+}
+
+func (r *agentRepo) commit(editor string, args ...string) (message string, committed bool) {
+	r.t.Helper()
+	before := gitOut(r.t, r.root, "rev-parse", "HEAD")
+	cmd := exec.Command("git", args...)
+	cmd.Dir = r.root
+	cmd.Env = append(os.Environ(), "GIT_EDITOR="+editor)
+	out, err := cmd.CombinedOutput()
+	committed = gitOut(r.t, r.root, "rev-parse", "HEAD") != before
+	if committed != (err == nil) {
+		r.t.Fatalf("git %v: %v, yet committed = %v\n%s", args, err, committed, out)
+	}
+	return gitOut(r.t, r.root, "log", "-1", "--format=%B"), committed
+}
+
+func writes(message string) string {
+	return `f() { { printf '` + message + `\n'; cat "$1"; } > "$1.new" && mv "$1.new" "$1"; }; f`
+}
+
+func TestCommitsWrittenInTheEditor(t *testing.T) {
+	r := newAgentRepo(t)
+	write := func(name, body string) string {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	hints := write("hints", "# Say why, not what\n")
+	form := write("form", "Ticket: none\n")
+	message := write("message", "from a file\n")
+
+	const closed = "true"
+	for _, tc := range []struct {
+		what    string
+		editor  string
+		args    []string
+		aborted bool
+		want    string
+		plain   bool
+	}{
+		{what: "closed without a message", editor: closed, args: []string{"commit"}, aborted: true},
+		{what: "closed without a message, showing the diff", editor: closed, args: []string{"commit", "-v"}, aborted: true},
+		{what: "closed without a message, signing off", editor: closed, args: []string{"commit", "-s"}, aborted: true},
+		{what: "closed on a template of comments", editor: closed, args: []string{"-c", "commit.template=" + hints, "commit"}, aborted: true},
+		{what: "closed on a template to fill in", editor: closed, args: []string{"commit", "-t", form}, aborted: true},
+		{what: "emptied", editor: "f() { : > \"$1\"; }; f", args: []string{"commit"}, aborted: true},
+		{what: "left with the editor failing", editor: "false", args: []string{"commit"}, aborted: true},
+		{what: "an empty -m", editor: closed, args: []string{"commit", "-m", ""}, aborted: true},
+		{what: "closed, scissors cleanup", editor: closed, args: []string{"commit", "--cleanup=scissors"}, aborted: true},
+
+		{what: "written", editor: writes("subject"), args: []string{"commit"}, want: "subject"},
+		{what: "written above the diff", editor: writes("subject"), args: []string{"commit", "-v"}, want: "subject"},
+		{what: "written and signed off", editor: writes("subject"), args: []string{"commit", "-s"}, want: "subject"},
+		{what: "written over a template of comments", editor: writes("subject"), args: []string{"-c", "commit.template=" + hints, "commit"}, want: "subject"},
+		{what: "a template filled in", editor: writes("subject"), args: []string{"commit", "-t", form}, want: "subject"},
+		{what: "written, scissors cleanup", editor: writes("subject"), args: []string{"commit", "--cleanup=scissors"}, want: "subject"},
+		{what: "written, whitespace cleanup", editor: writes("subject"), args: []string{"commit", "--cleanup=whitespace"}, want: "subject"},
+		{what: "written, verbatim cleanup", editor: writes("subject"), args: []string{"commit", "--cleanup=verbatim"}, want: "subject"},
+		{what: "-m", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
+		{what: "-m past the hooks that may refuse", editor: closed, args: []string{"commit", "--no-verify", "-m", "given"}, want: "given"},
+		{what: "-F", editor: closed, args: []string{"commit", "-F", message}, want: "from a file"},
+		{what: "a fixup", editor: closed, args: []string{"commit", "--fixup", "HEAD"}, want: "fixup! "},
+		{what: "an amend keeping the message", editor: closed, args: []string{"commit", "--amend"}, want: "fixup! "},
+		{what: "an amend reworded in the editor", editor: writes("reworded"), args: []string{"commit", "--amend"}, want: "reworded"},
+		{what: "written past the hooks that may refuse", editor: writes("subject"), args: []string{"commit", "--no-verify"}, want: "subject", plain: true},
+		{what: "-m after a draft was left behind", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			r.t = t
+			r.edit()
+			got, committed := r.commit(tc.editor, tc.args...)
+			if committed == tc.aborted {
+				t.Fatalf("committed = %v; the last message is\n%s", committed, got)
+			}
+			if tc.aborted {
+				return
+			}
+			want := 1
+			if tc.plain {
+				want = 0
+			}
+			if n := strings.Count(got, "Agent-Session-Id: sess-editor"); n != want || !strings.HasPrefix(got, tc.want) {
+				t.Fatalf("%d session trailers, want %d, under %q:\n%s", n, want, tc.want, got)
+			}
+		})
+	}
+}
+
+func TestEditorCommitsUnderAnotherCommentCharacter(t *testing.T) {
+	r := newAgentRepo(t)
+	gitOut(t, r.root, "config", "core.commentChar", ";")
+	r.edit()
+	if got, committed := r.commit("true", "commit"); committed {
+		t.Fatalf("closing the editor committed:\n%s", got)
+	}
+	got, committed := r.commit(writes("# a heading"), "commit")
+	if !committed || strings.Count(got, "Agent-Session-Id: sess-editor") != 1 || !strings.HasPrefix(got, "# a heading") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnEditorCommitWithoutTheCommitMsgHookIsStillStamped(t *testing.T) {
+	r := newAgentRepo(t)
+	r.edit()
+	if err := os.Remove(filepath.Join(r.root, ".git", "hooks", "commit-msg")); err != nil {
+		t.Fatal(err)
+	}
+	got, committed := r.commit(writes("subject"), "commit")
+	if !committed || strings.Count(got, "Agent-Session-Id: sess-editor") != 1 {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+	r.edit()
+	if _, err := os.Stat(filepath.Join(r.root, ".git", "hooks", "commit-msg")); err != nil {
+		t.Fatalf("the next session hook did not install it: %v", err)
+	}
+}
+
+func TestADraftNeverStampsAMerge(t *testing.T) {
+	r := newAgentRepo(t)
+	gitOut(t, r.root, "checkout", "-q", "-b", "side")
+	r.edit()
+	r.commit("true", "commit", "-m", "side")
+	gitOut(t, r.root, "checkout", "-q", "main")
+	other := filepath.Join(r.root, "other.txt")
+	if err := os.WriteFile(other, []byte("by hand\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, r.root, "add", "other.txt")
+	r.commit(writes("by hand"), "commit", "--no-verify")
+	if _, err := os.Stat(repohooks.DraftPath(filepath.Join(r.root, ".git"))); err != nil {
+		t.Fatalf("no draft was left behind, so this proves nothing: %v", err)
+	}
+	r.edits++
+	gitOut(t, r.root, "merge", "-q", "--no-commit", "--no-ff", "side")
+	r.edit()
+	if got, committed := r.commit(writes("merged"), "commit"); !committed || strings.Contains(got, "Agent-Session-Id") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestTheRepositorysOwnCommitMsgHookKeepsItsSay(t *testing.T) {
+	r := newAgentRepo(t)
+	own := filepath.Join(r.root, ".git", "hooks", "commit-msg.pre-terma")
+	if err := os.WriteFile(own, []byte("#!/bin/sh\ngrep -q ABC- \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.edit()
+	if got, committed := r.commit(writes("no ticket"), "commit"); committed {
+		t.Fatalf("its refusal was lost:\n%s", got)
+	}
+	got, committed := r.commit(writes("ABC-1 ticket"), "commit")
+	if !committed || strings.Count(got, "Agent-Session-Id: sess-editor") != 1 {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}

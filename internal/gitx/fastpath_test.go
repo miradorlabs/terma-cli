@@ -91,6 +91,11 @@ func TestCommentCharFS(t *testing.T) {
 	if got := CommentCharFS(gitDir); got != "%" {
 		t.Fatalf("local = %q", got)
 	}
+	mustGit(t, root, "config", "--unset", "core.commentChar")
+	mustGit(t, root, "config", "core.commentString", "//")
+	if got := CommentCharFS(gitDir); got != "//" {
+		t.Fatalf("commentString = %q", got)
+	}
 }
 
 func TestLastCommit(t *testing.T) {

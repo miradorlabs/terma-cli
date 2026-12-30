@@ -157,7 +157,7 @@ func TestParseFastHookArgs(t *testing.T) {
 
 func TestExecuteFastHookSkipsAgentsForGitHooks(t *testing.T) {
 	t.Setenv("TERMA_HOOKS", "0")
-	for _, ev := range []string{"prepare-commit-msg", "post-commit", "pre-push"} {
+	for _, ev := range []string{"prepare-commit-msg", "commit-msg", "post-commit", "pre-push"} {
 		called := 0
 		app := New(func(string) *agents.Registry {
 			called++
