@@ -123,12 +123,17 @@ func termaEntriesIn(path string) ([]Entry, error) {
 
 func runsTerma(handler json.RawMessage) bool {
 	var h struct {
+		Command        string `json:"command"`
 		CommandWindows string `json:"commandWindows"`
 	}
-	if onWindows && json.Unmarshal(handler, &h) == nil && h.CommandWindows != "" {
-		handler, _ = json.Marshal(map[string]string{"command": h.CommandWindows})
+	if json.Unmarshal(handler, &h) != nil {
+		return false
 	}
-	return hookmgr.CallsTerma(handler)
+	if onWindows && h.CommandWindows != "" {
+		h.Command = h.CommandWindows
+	}
+	command, _ := json.Marshal(h.Command)
+	return len(hookmgr.TermaPaths(command)) == 1
 }
 
 func ownEntries(path string, command func(event string) string) ([]Entry, error) {

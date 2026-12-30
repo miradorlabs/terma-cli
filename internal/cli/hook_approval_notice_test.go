@@ -217,6 +217,15 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 		"JSON output": {changed: true, command: "projects --json"},
 		"doctor, whose report came before the refresh":        {changed: true, command: "doctor", want: 1},
 		"setup, which may have asked about other agents only": {changed: true, command: "setup", want: 1},
+		"another program behind Terma's own check": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
+			data, _ := os.ReadFile(hooksPath)
+			other := regexp.MustCompile(`&& \S+( hook --user codex-user-prompt-submit)`).ReplaceAll(data, []byte("&& './other'$1"))
+			other = regexp.MustCompile(`\\u0026\\u0026 \S+( hook --user codex-user-prompt-submit)`).ReplaceAll(other, []byte("&& './other'$1"))
+			if bytes.Equal(data, other) {
+				t.Fatal("no hook was replaced")
+			}
+			replaceFile(t, hooksPath, string(other))
+		}},
 		"another command in the changed hook's place": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
 			data, _ := os.ReadFile(hooksPath)
 			other := regexp.MustCompile(`codex-user-prompt-submit`).ReplaceAll(data, []byte("codex-user-prompt-submit; other"))
