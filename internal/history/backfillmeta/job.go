@@ -26,31 +26,37 @@ const (
 const jobLockWait = 5 * time.Second
 
 type Job struct {
-	FirstGeneration  uint64            `json:"first_generation,omitempty"`
-	Generation       uint64            `json:"generation"`
-	Account          string            `json:"account"`
-	Profile          string            `json:"profile"`
-	Environment      string            `json:"environment,omitempty"`
-	ExpectUser       string            `json:"expect_user,omitempty"`
-	ServerKey        bool              `json:"server_key,omitempty"`
-	ServerKeyProject string            `json:"server_key_project,omitempty"`
-	ServerKeyAuthURL string            `json:"server_key_auth_url,omitempty"`
-	DiscoveryEnv     map[string]string `json:"discovery_env,omitempty"`
-	DiscoveryHome    string            `json:"discovery_home,omitempty"`
-	DiscoveryCwd     string            `json:"discovery_cwd,omitempty"`
-	DesiredState     string            `json:"desired_state"`
-	FullWindow       bool              `json:"full_window,omitempty"`
-	DesiredSince     string            `json:"desired_since,omitempty"`
-	ActiveWindow     string            `json:"active_window,omitempty"`
-	RetryFailed      bool              `json:"retry_failed,omitempty"`
-	OfflineWait      string            `json:"offline_wait,omitempty"`
-	Harnesses        []string          `json:"harnesses,omitempty"`
-	MaxRate          string            `json:"max_rate,omitempty"`
-	NextAttemptAt    time.Time         `json:"next_attempt_at,omitzero"`
-	WaitState        string            `json:"wait_state,omitempty"`
-	OfflineDeferrals map[string]int    `json:"offline_deferrals,omitempty"`
-	QueuedAt         time.Time         `json:"queued_at,omitzero"`
-	UpdatedAtNS      int64             `json:"updated_at_ns"`
+	FirstGeneration  uint64             `json:"first_generation,omitempty"`
+	Generation       uint64             `json:"generation"`
+	Account          string             `json:"account"`
+	Profile          string             `json:"profile"`
+	Environment      string             `json:"environment,omitempty"`
+	ExpectUser       string             `json:"expect_user,omitempty"`
+	ServerKey        bool               `json:"server_key,omitempty"`
+	ServerKeyProject string             `json:"server_key_project,omitempty"`
+	ServerKeyAuthURL string             `json:"server_key_auth_url,omitempty"`
+	DiscoveryEnv     map[string]string  `json:"discovery_env,omitempty"`
+	DiscoveryHome    string             `json:"discovery_home,omitempty"`
+	DiscoveryCwd     string             `json:"discovery_cwd,omitempty"`
+	DesiredState     string             `json:"desired_state"`
+	FullWindow       bool               `json:"full_window,omitempty"`
+	DesiredSince     string             `json:"desired_since,omitempty"`
+	ActiveWindow     string             `json:"active_window,omitempty"`
+	RetryFailed      bool               `json:"retry_failed,omitempty"`
+	OfflineWait      string             `json:"offline_wait,omitempty"`
+	Harnesses        []string           `json:"harnesses,omitempty"`
+	MaxRate          string             `json:"max_rate,omitempty"`
+	NextAttemptAt    time.Time          `json:"next_attempt_at,omitzero"`
+	WaitState        string             `json:"wait_state,omitempty"`
+	OfflineDeferrals map[string]int     `json:"offline_deferrals,omitempty"`
+	Refused          map[string]Refusal `json:"refused,omitempty"`
+	QueuedAt         time.Time          `json:"queued_at,omitzero"`
+	UpdatedAtNS      int64              `json:"updated_at_ns"`
+}
+
+type Refusal struct {
+	Since  time.Time `json:"since"`
+	Reason string    `json:"reason"`
 }
 
 type savedJob struct {
@@ -161,6 +167,7 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 			j.FirstGeneration = j.Generation
 		}
 		j.DesiredState = state
+		j.Refused = nil
 		if !Waiting(j.WaitState) {
 			j.WaitState = ""
 			j.NextAttemptAt = time.Time{}
@@ -203,6 +210,11 @@ func SetRetry(stateDir string, job Job, state string, until time.Time, phase str
 			j.UpdatedAtNS = time.Now().UnixNano()
 		}
 	})
+}
+
+func SetRefused(stateDir string, job Job, refused map[string]Refusal) error {
+	_, err := updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) { j.Refused = refused })
+	return err
 }
 
 func ClearOffline(stateDir string, job Job, phase string) error {

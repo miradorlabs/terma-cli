@@ -7,16 +7,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
-const (
-	deferredConvergePasses = 3
-	refusedFor             = 7 * 24 * time.Hour
-)
+const deferredConvergePasses = 3
 
 type supervisedOutcome struct {
 	state       string
@@ -25,7 +21,6 @@ type supervisedOutcome struct {
 	fingerprint string
 	passes      int
 	idle        bool
-	hourly      bool
 }
 
 func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
@@ -62,21 +57,9 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 		keep.state, keep.exit = backfillmeta.StateRetryBackoff, ExitIncomplete
 		return keep
 	}
-	refusal, refused := firstRefusedIssue(sum)
-	since, known := prev.RefusedSince()
-	if known = known && sameGen; refused && !known {
-		since, known = time.Now(), true
-		keep.fingerprint, keep.passes = backfillmeta.RefusedFingerprint(since), 0
-	}
 	if reason, ok := firstRetryableIssue(sum); ok {
 		keep.state, keep.exit, keep.lastError = backfillmeta.StateRetryBackoff, ExitIncomplete, reason
 		return keep
-	}
-	if refused && time.Since(since) < refusedFor {
-		return supervisedOutcome{state: backfillmeta.StateDeferredRetry, exit: ExitRetryDeferred, lastError: refusal, fingerprint: keep.fingerprint, hourly: true}
-	}
-	if known && !refused {
-		keep.fingerprint, keep.passes = "", 0
 	}
 	active := sum.SkippedSessions[history.SkipActive] > 0
 	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
@@ -85,23 +68,18 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 		if hasNewHistoryFailures(sum) || sameGen && prev.SessionsFailed > 0 {
 			out.state, out.lastError = backfillmeta.StateCompleteWithIssues, firstIssue(sum)
 		}
-		if refused {
-			out.state, out.lastError, out.fingerprint = backfillmeta.StateCompleteWithIssues, refusal, keep.fingerprint
-		}
 		return out
 	}
 	if !unreadable {
-		keep.state, keep.exit, keep.lastError = backfillmeta.StateDeferredRetry, ExitRetryDeferred, refusal
+		keep.state, keep.exit = backfillmeta.StateDeferredRetry, ExitRetryDeferred
 		return keep
 	}
-	fp, detail := deferredFingerprint(sum), deferredDetail(sum)
-	if refused {
-		fp, detail = keep.fingerprint, refusal
-	}
+	fp := deferredFingerprint(sum)
 	passes := 1
 	if sameGen && sum.SentSessions == 0 && prev.DeferredFingerprint == fp {
 		passes = prev.DeferredPasses + 1
 	}
+	detail := deferredDetail(sum)
 	if !active && passes >= deferredConvergePasses {
 		return supervisedOutcome{state: backfillmeta.StateCompleteWithIssues, lastError: detail, fingerprint: fp, passes: passes, idle: true}
 	}
@@ -135,15 +113,6 @@ func supervisedErrorExit(err error) int {
 func firstRetryableIssue(sum history.Summary) (string, bool) {
 	for _, issue := range sum.ProjectIssues {
 		if issue.Retryable {
-			return issue.ProjectLabel + ": " + issue.Reason, true
-		}
-	}
-	return "", false
-}
-
-func firstRefusedIssue(sum history.Summary) (string, bool) {
-	for _, issue := range sum.ProjectIssues {
-		if issue.Refused {
 			return issue.ProjectLabel + ": " + issue.Reason, true
 		}
 	}

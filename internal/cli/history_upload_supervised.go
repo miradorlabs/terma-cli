@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -353,8 +354,14 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
-	if out.hourly {
-		wait = time.Hour
+	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
+	refused := refusals(s.job.Refused, sum.ProjectIssues, complete, time.Now())
+	if reason, waiting := firstRefusal(refused, time.Now()); reason != "" {
+		out.lastError = cmp.Or(out.lastError, reason)
+		if waiting && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
+			out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
+			wait = min(wait, refusedRetry)
+		}
 	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
@@ -376,6 +383,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.WorkerPID, next.CurrentRateBps = 0, 0
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
+	if err == nil {
+		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refused)
+	}
 	if err == nil {
 		switch {
 		case out.idle:

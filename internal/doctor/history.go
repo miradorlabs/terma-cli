@@ -1,15 +1,29 @@
 package doctor
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 type History struct {
 	Reason      string
+	Others      int
+	Stopped     bool
 	NextAttempt time.Time
+	Restart     string
 }
 
 func (h History) Check() Check {
-	if h.NextAttempt.IsZero() {
-		return Check{Status: Warn, Detail: "stopped after a week of refusals: " + h.Reason, Fix: "run the same `terma history upload` command again, with the options you gave it before"}
+	reason := h.Reason
+	if h.Others > 0 {
+		reason += fmt.Sprintf(" (and %d more project(s))", h.Others)
 	}
-	return Check{Status: Warn, Detail: "refused, tried again at " + h.NextAttempt.Local().Format(time.Kitchen) + ": " + h.Reason, Fix: "terma history status"}
+	if h.Stopped {
+		return Check{Status: Warn, Detail: "stopped after a week of refusals: " + reason, Fix: "once the project accepts uploads, run `" + h.Restart + "`"}
+	}
+	retry := "refused, will retry"
+	if !h.NextAttempt.IsZero() {
+		retry += " at " + h.NextAttempt.Local().Format(time.Kitchen)
+	}
+	return Check{Status: Warn, Detail: retry + ": " + reason, Fix: "terma history status"}
 }

@@ -351,6 +351,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
 		if fullHistorySelection(args.since, since, now) || supervised && args.sup.job.FullWindow {
 			opts.StatusOutcome = uploadStatusOutcome
+			if supervised {
+				opts.StatusOutcome = args.sup.uploadStatusOutcome
+			}
 			if chosen != nil {
 				for _, src := range historySources(app.agents, nil) {
 					if !chosen[src.Name()] {

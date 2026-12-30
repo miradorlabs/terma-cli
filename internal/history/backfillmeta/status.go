@@ -26,18 +26,6 @@ const (
 	StateCompleteWithIssues = "complete_with_issues"
 )
 
-const refusedSince = "refused since "
-
-func RefusedFingerprint(since time.Time) string {
-	return refusedSince + since.UTC().Format(time.RFC3339)
-}
-
-func (st Status) RefusedSince() (time.Time, bool) {
-	at, ok := strings.CutPrefix(st.DeferredFingerprint, refusedSince)
-	since, err := time.Parse(time.RFC3339, at)
-	return since, ok && err == nil
-}
-
 type Status struct {
 	Generation          uint64
 	State               string
