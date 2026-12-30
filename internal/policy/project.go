@@ -114,7 +114,7 @@ func Classify(err error) routing.ErrorClass {
 		errors.Is(err, auth.ErrNotLoggedIn),
 		errors.Is(err, ErrCredentialAccount),
 		errors.As(err, &otherEnv),
-		errors.As(err, &apiErr) && (apiErr.Unauthenticated() || apiErr.SignInRetired()):
+		errors.As(err, &apiErr) && (apiErr.Unauthenticated() && !apiErr.WebPage || apiErr.SignInRetired()):
 		return routing.SignIn
 	}
 	return routing.Transient

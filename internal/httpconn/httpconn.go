@@ -1,6 +1,10 @@
 package httpconn
 
-import "net/http"
+import (
+	"errors"
+	"io"
+	"net/http"
+)
 
 const idlePerHost = 16
 
@@ -23,6 +27,21 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.Transport.RoundTrip(req)
 	if err != nil {
 		t.CloseIdleConnections()
+		return resp, err
 	}
-	return resp, err
+	resp.Body = body{resp.Body, t}
+	return resp, nil
+}
+
+type body struct {
+	io.ReadCloser
+	transport transport
+}
+
+func (b body) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.transport.CloseIdleConnections()
+	}
+	return n, err
 }

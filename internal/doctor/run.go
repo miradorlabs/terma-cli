@@ -52,6 +52,7 @@ type Credential struct {
 	ServerKey             string
 	ViaDesktop            bool
 	Retired               bool
+	Interrupted           bool
 }
 
 const RetiredFix = "terma update && terma login"
@@ -233,6 +234,9 @@ func (d *run) signedIn() Check {
 		return Check{Status: Fail, Detail: "set up with a server key, but this machine holds none for the project", Fix: "TERMA_API_KEY=<the project's server key> terma setup"}
 	}
 	if err != nil {
+		if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
+			return Check{Status: Fail, Detail: damaged.Error(), Fix: damagedFix(damaged)}
+		}
 		return Check{Status: Fail, Detail: "no credential for this environment", Fix: "terma setup"}
 	}
 	if cred.OtherEnvironment && cfg.ServerKeySignIn {
@@ -244,6 +248,9 @@ func (d *run) signedIn() Check {
 	if cred.Retired {
 		return Check{Status: Fail, Detail: "Terma no longer accepts this sign-in: update terma and run `terma login`; until then nothing is sent, and what is queued waits",
 			Fix: RetiredFix}
+	}
+	if cred.Interrupted {
+		return Check{Status: Fail, Detail: "the sign-in's last refresh was interrupted, so what is collected waits on this machine", Fix: "terma setup"}
 	}
 	who, storage := cmp.Or(cred.Email, "your account"), cred.Origin()+", credentials "+cred.Storage()
 	if cred.ServerKey != "" {
@@ -260,6 +267,10 @@ func (d *run) signedIn() Check {
 			Fix: "TERMA_ENV=" + cfg.Environment + " terma setup"}
 	}
 	return Check{Status: Pass, Detail: detail}
+}
+
+func damagedFix(e *config.DamagedFileError) string {
+	return "move " + output.TildePath(e.Path) + " aside, then run `terma setup`"
 }
 
 func (d *run) commitHooks() Check {

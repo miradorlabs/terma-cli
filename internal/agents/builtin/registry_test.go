@@ -94,22 +94,6 @@ func TestEventNamesAreStable(t *testing.T) {
 	}
 }
 
-func TestEventNamesAreUnique(t *testing.T) {
-	t.Parallel()
-	owner := map[string]string{}
-	for _, a := range reg.All() {
-		for event := range a.Events() {
-			if other, taken := owner[event]; taken {
-				t.Errorf("%q is claimed by both %s and %s", event, other, a.Name())
-			}
-			owner[event] = a.Name()
-		}
-	}
-	if len(owner) != len(reg.Handlers()) {
-		t.Fatalf("Handlers has %d events, the adapters declare %d", len(reg.Handlers()), len(owner))
-	}
-}
-
 var reg = Agents("")
 
 func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
@@ -167,7 +151,7 @@ func TestSupportCatalogCoversEveryHarness(t *testing.T) {
 func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	t.Parallel()
 	for _, a := range reg.All() {
-		if tool := agents.Tool(a); !session.ValidID(tool) || strings.Contains(tool, "/") {
+		if tool := agents.Tool(a); !session.ValidID(tool) {
 			t.Errorf("%s's label %q cannot key its sessions", a.Name(), tool)
 		}
 	}

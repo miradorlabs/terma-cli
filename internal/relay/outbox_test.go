@@ -2,7 +2,10 @@ package relay
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	crand "crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -10,10 +13,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -562,6 +568,85 @@ func TestMergedBatchIsolatesInnerCorruptOutboxEntry(t *testing.T) {
 			if !sessions["A"] || !sessions["B"] {
 				t.Fatalf("healthy siblings lost alongside corrupt inner entry: got sessions %v", sessions)
 			}
+		})
+	}
+}
+
+func TestASlowUplinkDrainsTheBacklogThenMergesFullyAgain(t *testing.T) {
+	t.Parallel()
+	const parts, onSlowLink = 200, 8
+	for name, tc := range map[string]struct {
+		endpoint string
+		gzipped  bool
+	}{
+		"terma":         {config.DefaultOTLPURL, true},
+		"own_collector": {"https://collector.example", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				dir := t.TempDir()
+				rt := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"})
+				var want []string
+				size := 0
+				for i := range parts {
+					noise := make([]byte, 4<<10)
+					_, _ = crand.Read(noise)
+					body := mustMarshal(t, logsOf("S", 1, kv("part", strconv.Itoa(i)), kv("noise", strings.Repeat(hex.EncodeToString(noise), 2))))
+					if err := (outbox{dir: dir}).put(rt, config.Repository{}, newEntry(time.Now().Add(time.Duration(i)), Logs, 1), body); err != nil {
+						t.Fatal(err)
+					}
+					want, size = append(want, strconv.Itoa(i)), len(body)
+				}
+				var mu sync.Mutex
+				var got []string
+				largest := 0
+				uplink := roundTripper(func(req *http.Request) (*http.Response, error) {
+					body, _ := io.ReadAll(req.Body)
+					mu.Lock()
+					slow := len(got) < onSlowLink
+					mu.Unlock()
+					if slow {
+						select {
+						case <-time.After(time.Duration(len(body)) * 10 * time.Second / time.Duration(size)):
+						case <-req.Context().Done():
+							return nil, req.Context().Err()
+						}
+					}
+					if gzipped := req.Header.Get("Content-Encoding") == "gzip"; gzipped != tc.gzipped {
+						t.Errorf("gzip sent to %s: %v, want %v", req.URL.Host, gzipped, tc.gzipped)
+					} else if gzipped {
+						zr, err := gzip.NewReader(bytes.NewReader(body))
+						if err != nil {
+							return nil, err
+						}
+						body, _ = io.ReadAll(zr)
+					}
+					var m logspb.LogsData
+					if err := proto.Unmarshal(body, &m); err != nil {
+						return nil, err
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					for _, rl := range m.ResourceLogs {
+						got = append(got, attr(rl.ScopeLogs[0].LogRecords[0].Attributes, "part"))
+					}
+					largest = max(largest, len(m.ResourceLogs))
+					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+				})
+				pol := Policy{Endpoint: tc.endpoint, Key: "k", IncludePrompts: true, IncludeToolContent: true}
+				r := newRelay(Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: uplink}, Resolve: func(claim.Claim) (Policy, error) { return pol, nil }})
+				runRelay(t, r)
+				time.Sleep(time.Hour)
+				mu.Lock()
+				defer mu.Unlock()
+				if !slices.Equal(got, want) {
+					t.Fatalf("delivered %d parts of %d in an hour, want each once and in order", len(got), parts)
+				}
+				if largest != maxMergeFiles {
+					t.Errorf("the largest batch after the link recovered had %d parts, want %d", largest, maxMergeFiles)
+				}
+			})
 		})
 	}
 }
