@@ -59,7 +59,8 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			}
 			continue
 		}
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+		throughLink := dir + string(filepath.Separator)
+		err := filepath.WalkDir(throughLink, func(path string, d fs.DirEntry, walkErr error) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
