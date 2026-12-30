@@ -23,7 +23,7 @@ type routeStop struct {
 	reason     string
 	settled    bool
 	terminal   bool
-	refusedAt  time.Time
+	refused    bool
 }
 
 type routeLedger struct {
@@ -244,7 +244,6 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	}
 	l.b.rejected = 0
 	l.b.struck = false
-	l.sum.accept(l.b.project.EnrollmentID)
 	l.sum.SentSessions++
 	l.sum.SentRecords += records
 	l.sum.SentBytes += bytes
@@ -257,11 +256,8 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if !stop.refusedAt.IsZero() {
-		stopRouteRefused(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, stop.refusedAt, l.report, l.sum)
-	} else {
-		stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
-	}
+	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
+	l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].Refused = stop.refused
 }
 
 type sessionQueue struct {

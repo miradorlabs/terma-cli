@@ -59,7 +59,6 @@ type Options struct {
 	BeforeDiscover   func([]agents.HistorySource) error
 	StatusAuth       func(finish bool) (routing.State, string, error)
 	StatusOutcome    func(Summary, error, backfillmeta.Status) (done, issues bool)
-	GivenUp          map[string]string
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
 	slowCheckouts *sync.Map

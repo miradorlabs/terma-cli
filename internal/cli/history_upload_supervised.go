@@ -213,7 +213,6 @@ func (s *supervisedRun) apply(opts *history.Options) {
 	opts.BeforeDiscover = func(sources []agents.HistorySource) error {
 		return applyDiscoveryJob(s.job, agents.HistoryEnvKeys(s.app.agents.All()), sources)
 	}
-	opts.GivenUp = givenUp(s.job.Refused, time.Now())
 	opts.OnFinish = s.finish
 }
 
@@ -356,17 +355,18 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
 	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
-	now := time.Now()
-	refused := refusals(s.job.Refused, sum, complete, now)
-	switch waiting := len(refused) > len(givenUp(refused, now)); {
+	refusal, refused := refusal(s.job.Refused, sum, complete, time.Now())
+	pause := false
+	switch {
 	case uploadErr != nil && out.idle:
-		refused = nil
-	case uploadErr == nil && len(refused) > 0:
-		out.lastError = cmp.Or(out.lastError, lastRefusal(refused))
-		if waiting && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
+		refusal = backfillmeta.Refusal{}
+	case uploadErr == nil && refused && (out.idle || out.state == backfillmeta.StateDeferredRetry):
+		out.lastError = cmp.Or(out.lastError, refusal.Reason)
+		if time.Since(refusal.Since) < refusedFor {
 			out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 			wait = min(wait, refusedRetry)
 		}
+		pause = out.idle
 	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
@@ -389,11 +389,11 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
 	if err == nil {
-		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refused)
+		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refusal, pause)
 	}
 	if err == nil {
 		switch {
-		case out.idle:
+		case out.idle && !pause:
 			_, err = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
 		case out.state == backfillmeta.StateDeferredRetry:
 			err = backfillmeta.SetWait(s.app.stateDir, s.job, out.state, next.UpdatedAt.Add(wait))

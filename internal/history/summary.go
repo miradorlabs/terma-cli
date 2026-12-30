@@ -142,8 +142,7 @@ type ProjectIssue struct {
 	Skipped      int    `json:"skipped"`
 	Reason       string `json:"reason"`
 	Retryable    bool   `json:"-"`
-
-	RefusedAt time.Time `json:"-"`
+	Refused      bool   `json:"-"`
 }
 
 type Summary struct {
@@ -163,7 +162,6 @@ type Summary struct {
 	FinishPendingSince        time.Time      `json:"-"`
 	UnreadableRoots           int            `json:"-"`
 	RetryableDiscoveryBlocked int            `json:"-"`
-	Accepted                  []string       `json:"-"`
 	DeferredItems             []DeferredItem `json:"-"`
 }
 
@@ -219,10 +217,4 @@ func SortedSkipKeys(m map[string]int) []string {
 	}
 	slices.Sort(keys)
 	return keys
-}
-
-func (s *Summary) accept(enrollment string) {
-	if !slices.Contains(s.Accepted, enrollment) {
-		s.Accepted = append(s.Accepted, enrollment)
-	}
 }
