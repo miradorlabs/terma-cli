@@ -196,6 +196,7 @@ func bash(cmd string) map[string]any {
 func TestRelayWorkloadsClaude(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.equivalent")
+		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 		file := func(sb *Sandbox) string { return filepath.Join(sb.Repo, "work.txt") }
 		workloads := []struct {
 			name      string
@@ -233,8 +234,8 @@ func TestRelayWorkloadsClaude(t *testing.T) {
 		}
 		for _, w := range workloads {
 			t.Run(w.name, func(t *testing.T) {
+				t.Parallel()
 				runBoth(t, b, func(t *testing.T) *Sandbox {
-					t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 					return New(t, Isolated, WithClaude(b))
 				}, func(t *testing.T, sb *Sandbox) {
 					var calls atomic.Int32
@@ -293,6 +294,7 @@ func codexWorkloadProvider(calls *atomic.Int32, cmds []string) http.Handler {
 func TestRelayWorkloadsCodex(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.equivalent")
+		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
 		workloads := []struct {
 			name string
 			cmds []string
@@ -306,8 +308,8 @@ func TestRelayWorkloadsCodex(t *testing.T) {
 		}
 		for _, w := range workloads {
 			t.Run(w.name, func(t *testing.T) {
+				t.Parallel()
 				runBoth(t, b, func(t *testing.T) *Sandbox {
-					t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
 					return New(t, Isolated, WithCodex(b))
 				}, func(t *testing.T, sb *Sandbox) {
 					var calls atomic.Int32
@@ -346,6 +348,7 @@ func TestRelayWorkloadsOpenCode(t *testing.T) {
 		ProvesAll(t, b, "relay.equivalent")
 		for _, w := range []struct{ name, cmd string }{{"reply", ""}, {"bash", "printf ok"}} {
 			t.Run(w.name, func(t *testing.T) {
+				t.Parallel()
 				var provider *httptest.Server
 				var calls atomic.Int32
 				runBoth(t, b, func(t *testing.T) *Sandbox {
