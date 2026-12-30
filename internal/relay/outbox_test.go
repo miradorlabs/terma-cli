@@ -586,14 +586,14 @@ func TestASlowUplinkDrainsTheBacklogThenMergesFullyAgain(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				dir := t.TempDir()
-				rt := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"})
+				rt := projectRoute{sendas.NoPersonLane, "enr_1", "claude-code"}
 				var want []string
 				size := 0
 				for i := range parts {
 					noise := make([]byte, 4<<10)
 					_, _ = crand.Read(noise)
 					body := mustMarshal(t, logsOf("S", 1, kv("part", strconv.Itoa(i)), kv("noise", strings.Repeat(hex.EncodeToString(noise), 2))))
-					if err := (outbox{dir: dir}).put(rt, config.Repository{}, newEntry(time.Now().Add(time.Duration(i)), Logs, 1), body); err != nil {
+					if err := (outbox{dir: dir}).putProject(rt, Queued{Enrollment: "enr_1", Project: "p1", Account: sendas.NoPersonLane, Session: "S"}, newEntry(time.Now().Add(time.Duration(i)), Logs, 1), body); err != nil {
 						t.Fatal(err)
 					}
 					want, size = append(want, strconv.Itoa(i)), len(body)
@@ -635,8 +635,8 @@ func TestASlowUplinkDrainsTheBacklogThenMergesFullyAgain(t *testing.T) {
 					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
 				})
 				pol := Policy{Endpoint: tc.endpoint, Key: "k", IncludePrompts: true, IncludeToolContent: true}
-				r := newRelay(Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: uplink}, Resolve: func(claim.Claim) (Policy, error) { return pol, nil }})
-				runRelay(t, r)
+				router := &stubRouter{active: true, resolveFn: func(_, _, _ string) (Policy, error) { return pol, nil }}
+				runRelay(t, newRelay(Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: uplink}, Router: router}))
 				time.Sleep(time.Hour)
 				mu.Lock()
 				defer mu.Unlock()

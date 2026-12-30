@@ -44,6 +44,7 @@ type sender struct {
 	scanAfter   map[Signal]string
 	scanFound   bool
 	scanWait    bool
+	took        time.Duration
 }
 
 func (r *Relay) sender(rt route) *sender {
@@ -225,9 +226,7 @@ func (s *sender) loop() {
 			s.removeFiles(batch)
 			continue
 		}
-		began := time.Now()
 		out, wait, detail, rejected := s.postBatch(ctx, pol, batch, body)
-		took := time.Since(began)
 		switch out {
 		case sent:
 			s.r.count(batch[0].signal, tl)
@@ -241,7 +240,7 @@ func (s *sender) loop() {
 			}
 			s.removeFiles(batch)
 			single, backoff = false, 0
-			mergeBytes = max(mergeBytes, mergeAfter(size, took))
+			mergeBytes = max(mergeBytes, mergeAfter(size, s.took))
 		case aborted:
 			continue
 		case refused:
@@ -278,7 +277,7 @@ func (s *sender) loop() {
 				s.buryFile(batch[0])
 				continue
 			}
-			if took >= sendTimeout && len(batch) > 1 {
+			if s.took >= sendTimeout && len(batch) > 1 {
 				mergeBytes = size / mergeStep
 			}
 			s.r.stats.add("upstream_retries", 1)

@@ -54,14 +54,17 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 			return out, wait, detail, 0
 		}
 	}
+	began := time.Now()
 	doCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	resp, err := s.r.opts.HTTP.Do(req.WithContext(doCtx))
+	s.took = time.Since(began)
 	if err != nil {
 		return retry, 0, err.Error(), 0
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	s.took = time.Since(began)
 	switch code := resp.StatusCode; {
 	case code != http.StatusRequestEntityTooLarge && sendas.IsWebPage(resp.Header.Get("Content-Type"), answer):
 		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
