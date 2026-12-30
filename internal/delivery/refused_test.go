@@ -5,13 +5,16 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -22,6 +25,8 @@ type refusingIngest struct {
 	answer func(body string) int
 	posts  int
 	got    map[string]int
+	delay  string
+	bodies []string
 }
 
 type spoolRun struct {
@@ -43,6 +48,10 @@ func newSpoolRun(t *testing.T, answer func(string) int) *spoolRun {
 		ingest.mu.Lock()
 		defer ingest.mu.Unlock()
 		ingest.posts++
+		ingest.bodies = append(ingest.bodies, string(body))
+		if ingest.delay != "" {
+			w.Header().Set("Retry-After", ingest.delay)
+		}
 		code := ingest.answer(string(body))
 		if code == http.StatusOK {
 			for part := range strings.SplitSeq(string(body), `"stringValue":"ev-`) {
@@ -181,10 +190,7 @@ func (run *spoolRun) failOnce(t *testing.T) {
 }
 
 func TestTheSearchForARefusedEventIsBounded(t *testing.T) {
-	names := make([]string, 200)
-	for i := range names {
-		names[i] = fmt.Sprintf("ev-%03d", i)
-	}
+	names := eventNames(200)
 	for name, tc := range map[string]struct {
 		most  int
 		serve func(post int, body string) int
@@ -279,5 +285,150 @@ func TestARefusedSignInDuringTheSearchIsReported(t *testing.T) {
 	}
 	if res.Sent != 2 || run.m.pending() != 2 || run.ingest.posts != 3 {
 		t.Errorf("%d sent, %d pending after %d requests, want 2, 2 and 3", res.Sent, run.m.pending(), run.ingest.posts)
+	}
+}
+
+func eventNames(n int) []string {
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("ev-%03d", i)
+	}
+	return names
+}
+
+func (run *spoolRun) markRefused(t *testing.T, names ...string) {
+	t.Helper()
+	run.queue(names...)
+	path := filepath.Join(run.m.state, spool.Dir, spool.EventsFile)
+	events, err := run.m.spool.Peek(len(names))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	for i := range events {
+		events[i].RefusedAt = run.now.Add(-2 * time.Hour)
+	}
+	run.m.queueRaw(events...)
+}
+
+func TestAnEventThatMayNoLongerBeSentIsNotQueuedAgain(t *testing.T) {
+	run := newSpoolRun(t, nil)
+	run.queue("ev-1", "ev-2", "ev-3", "ev-4")
+	run.failOnce(t)
+	run.answer(func(string) int {
+		if run.ingest.posts == 1 {
+			run.m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
+				s.ApplyOrgAccessLost("org-a", routedAuth, map[string]int64{run.enr: 0}, run.now)
+				return nil
+			})
+		}
+		return http.StatusInternalServerError
+	})
+	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if run.ingest.posts != 1 || res.Discarded != 4 || run.m.pending() != 0 {
+		t.Errorf("%d requests, %d discarded, %d pending; want 1, 4 and none", run.ingest.posts, res.Discarded, run.m.pending())
+	}
+}
+
+func TestARefusedEventIsDiscardedWithoutWaitingForItsNextTry(t *testing.T) {
+	run := newSpoolRun(t, func(body string) int {
+		if strings.Contains(body, "ev-bad") {
+			return http.StatusInternalServerError
+		}
+		return http.StatusOK
+	})
+	run.queue("ev-bad-1", "ev-1")
+	run.hooks(t, time.Hour, nil)
+	if run.m.pending() != 1 {
+		t.Fatalf("%d pending, want the refused event", run.m.pending())
+	}
+	run.m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
+		s.ApplyOrgAccessLost("org-a", routedAuth, map[string]int64{run.enr: 0}, run.now)
+		return nil
+	})
+	if res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0); res.Discarded != 1 || run.m.pending() != 0 {
+		t.Errorf("%d discarded and %d pending after access was lost, want 1 and none", res.Discarded, run.m.pending())
+	}
+}
+
+func TestConsentWithdrawnDuringTheSearchCoversTheNextRequest(t *testing.T) {
+	run := newSpoolRun(t, nil)
+	var consented atomic.Bool
+	consented.Store(true)
+	run.r.Consent = func(string, hookrun.Consent) bool { return consented.Load() }
+	for range 4 {
+		e := routedEvent(aliceLane, config.DefaultProfile, run.enr, "github.com/acme/app", semconv.TermaToolCallEvent)
+		e.Time = run.now
+		e.Attrs[semconv.GenAIMainAgentNameKey] = "codex"
+		e.Attrs[semconv.GenAIToolCallArgumentsKey] = "PRIVATE"
+		run.m.queueRaw(e)
+	}
+	run.failOnce(t)
+	run.ingest.bodies = nil
+	run.answer(func(string) int { consented.Store(false); return http.StatusInternalServerError })
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if len(run.ingest.bodies) < 2 || !strings.Contains(run.ingest.bodies[0], "PRIVATE") {
+		t.Fatalf("%d requests, want a search that starts with the content", len(run.ingest.bodies))
+	}
+	for _, body := range run.ingest.bodies[1:] {
+		if strings.Contains(body, "PRIVATE") {
+			t.Error("a request after consent was withdrawn still carries the content")
+		}
+	}
+}
+
+func TestRefusedEventsTakeTurns(t *testing.T) {
+	run := newSpoolRun(t, func(body string) int {
+		if strings.Contains(body, "ev-004") {
+			return http.StatusOK
+		}
+		return http.StatusInternalServerError
+	})
+	run.markRefused(t, eventNames(5)...)
+	for range 2 {
+		run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+		run.now = run.now.Add(61 * time.Minute)
+	}
+	if run.delivered("ev-004") != 1 || run.m.pending() != 4 {
+		t.Errorf("the fifth event was delivered %d times, %d pending; want it tried on the second pass", run.delivered("ev-004"), run.m.pending())
+	}
+}
+
+func TestEveryRequestOfAFlushCountsTowardsTheLimit(t *testing.T) {
+	names := eventNames(204)
+	run := newSpoolRun(t, func(string) int { return http.StatusServiceUnavailable })
+	run.markRefused(t, names...)
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if n := run.ingest.posts; n > barrenLimit {
+		t.Errorf("%d requests for events all refused before, want at most %d", n, barrenLimit)
+	}
+
+	run = newSpoolRun(t, func(string) int { return http.StatusServiceUnavailable })
+	run.markRefused(t, names[:4]...)
+	run.queue(names[4:200]...)
+	run.failOnce(t)
+	run.answer(func(string) int {
+		if run.ingest.posts == 2 {
+			return http.StatusOK
+		}
+		return http.StatusServiceUnavailable
+	})
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if n := run.ingest.posts; n > 1+searchLimit {
+		t.Errorf("%d requests in one flush, want at most %d", n, 1+searchLimit)
+	}
+}
+
+func TestAServerThatAsksToWaitIsNotSearched(t *testing.T) {
+	run := newSpoolRun(t, nil)
+	run.queue(eventNames(8)...)
+	run.failOnce(t)
+	run.ingest.delay = "90"
+	run.answer(func(string) int { return http.StatusServiceUnavailable })
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if n := run.ingest.posts; n != 1 || run.m.pending() != 8 {
+		t.Errorf("%d requests and %d pending, want 1 and 8", n, run.m.pending())
 	}
 }

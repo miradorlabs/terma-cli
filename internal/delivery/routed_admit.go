@@ -67,15 +67,15 @@ func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time
 	}
 }
 
-func (p *pass) revalidate(pc *parcel, lane string) (routing.Project, []spool.Event, []spool.Event, []spool.Event) {
+func (p *pass) revalidate(pc *parcel, raw []spool.Event, lane string) (project routing.Project, sendEvents, sendRaw, reheld []spool.Event) {
 	now := p.r.currentTime()
 	fresh := p.routes.load(p.r.StateDir, pc.profile, p.r.loadState)
-	if fresh != nil && fresh.state.Account == lane && routing.SameGeneration(pc.state, fresh.state) && pc.project.StateAt(now) == routing.Active {
-		return pc.project, pc.events, pc.raw, nil
+	unchanged := fresh != nil && fresh.state.Account == lane && routing.SameGeneration(pc.state, fresh.state) && pc.project.StateAt(now) == routing.Active
+	if events := pc.events; unchanged && len(raw) == len(events) {
+		pc.events = nil
+		return pc.project, events, raw, nil
 	}
-	var project routing.Project
-	var sendEvents, sendRaw, reheld []spool.Event
-	for _, e := range pc.raw {
+	for _, e := range raw {
 		t, out, action := p.admit(e, fresh, lane, now)
 		switch action {
 		case admitHold:

@@ -164,11 +164,14 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 	if s.project == nil {
 		return s.next(limit), idleWait
 	}
+	deferred := s.deferred()
 	if _, has := s.nextAfter(nil, ""); !has {
 		s.scanAfter = nil
 		s.scanFound = false
 		s.scanWait = false
-		return nil, idleWait
+		if len(deferred) == 0 {
+			return nil, idleWait
+		}
 	}
 	if !s.r.projects() || !s.r.laneActive(s.project.account) {
 		s.setKeyless(true)
@@ -182,6 +185,9 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 			return nil, keylessRetry
 		}
 		return nil, idleWait
+	}
+	for _, e := range deferred {
+		s.checkEntry(rc, e)
 	}
 	after := map[Signal]string{}
 	maps.Copy(after, s.scanAfter)

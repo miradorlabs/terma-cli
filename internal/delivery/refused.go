@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"errors"
-	"net/http"
 	"slices"
 	"time"
 
@@ -16,101 +15,103 @@ const (
 	barrenHalving = 2
 )
 
-type shipment struct{ raw, events []spool.Event }
-
-func (s shipment) cut(lo, hi int) shipment { return shipment{s.raw[lo:hi], s.events[lo:hi]} }
-
-func (s *shipment) add(o shipment) {
-	s.raw = append(s.raw, o.raw...)
-	s.events = append(s.events, o.events...)
-}
-
 type shipped struct {
-	accepted int
-	undone   []spool.Event
-	err      error
+	accepted, requests int
+	refused            bool
+	undone             []spool.Event
+	err                error
 }
 
-type sendFunc func(shipment) (sent int, err error)
+type sendFunc func([]spool.Event) (allowed []spool.Event, err error)
 
 func refusedContent(err error) bool {
 	ingest, ok := errors.AsType[*IngestError](err)
-	return ok && !ingest.KeyRefused() && !ingest.Retired() && ingest.Status != http.StatusTooManyRequests
+	return ok && !ingest.KeyRefused() && !ingest.Retired() && !ingest.RetryLater
 }
 
-func ship(send sendFunc, all shipment, failedBefore bool, now time.Time) shipped {
-	var fresh, refusedBefore shipment
-	for i, e := range all.raw {
-		if one := all.cut(i, i+1); e.RefusedAt.IsZero() {
-			fresh.add(one)
+func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) shipped {
+	var fresh, refusedBefore []spool.Event
+	for _, e := range all {
+		if e.RefusedAt.IsZero() {
+			fresh = append(fresh, e)
 		} else {
-			refusedBefore.add(one)
+			refusedBefore = append(refusedBefore, e)
 		}
 	}
 	var out shipped
-	if n := len(fresh.raw); n > 0 {
-		sent, err := send(fresh)
+	if len(fresh) > 0 {
+		allowed, err := out.try(send, fresh)
 		switch {
 		case err == nil:
-			out.accepted = sent
-		case failedBefore && n > 1 && refusedContent(err):
-			out.search(send, fresh, now)
+		case failedBefore && len(allowed) > 1 && refusedContent(err):
+			out.search(send, allowed, now)
 		default:
-			out.undone, out.err = fresh.raw, err
+			out.undone, out.err = allowed, err
 		}
 	}
-	for i, e := range refusedBefore.raw {
-		if out.err != nil || i >= barrenLimit {
-			out.undone = append(out.undone, refusedBefore.raw[i:]...)
+	var again []spool.Event
+	for i, e := range refusedBefore {
+		if out.err != nil || i >= barrenLimit || out.requests > searchLimit {
+			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
-		sent, err := send(refusedBefore.cut(i, i+1))
-		out.accepted += sent
-		if err != nil {
-			e.RefusedAt = now
-			out.undone = append(out.undone, e)
-			if !refusedContent(err) {
-				out.err = err
-			}
+		allowed, err := out.try(send, refusedBefore[i:i+1])
+		if err != nil && len(allowed) > 0 {
+			e.RefusedAt, out.refused = now, true
+			again = append(again, e)
+		}
+		if err != nil && !refusedContent(err) {
+			out.err = err
 		}
 	}
+	out.undone = append(out.undone, again...)
 	return out
 }
 
-func (o *shipped) search(send sendFunc, all shipment, now time.Time) {
-	half := len(all.raw) / 2
-	pending := []shipment{all.cut(0, half), all.cut(half, len(all.raw))}
+func (o *shipped) try(send sendFunc, events []spool.Event) ([]spool.Event, error) {
+	o.requests++
+	allowed, err := send(events)
+	if err == nil {
+		o.accepted += len(allowed)
+	}
+	return allowed, err
+}
+
+func (o *shipped) search(send sendFunc, all []spool.Event, now time.Time) {
+	half := len(all) / 2
+	pending := [][]spool.Event{all[:half], all[half:]}
 	var refused []spool.Event
 	failures := 0
-	for tries := 0; len(pending) > 0 && tries < searchLimit; tries++ {
+	for len(pending) > 0 && o.requests <= searchLimit {
 		part := pending[0]
 		pending = pending[1:]
-		if o.accepted == 0 && failures >= barrenHalving && len(part.raw) > 1 {
-			pending = slices.Insert(pending, 0, part.cut(1, len(part.raw)))
-			part = part.cut(0, 1)
+		if o.accepted == 0 && failures >= barrenHalving && len(part) > 1 {
+			pending = slices.Insert(pending, 0, part[1:])
+			part = part[:1]
 		}
-		sent, err := send(part)
+		part, err := o.try(send, part)
 		if err == nil {
-			o.accepted += sent
 			continue
 		}
 		o.err = err
-		if n := len(part.raw); n == 1 && refusedContent(err) {
-			refused = append(refused, part.raw[0])
-		} else if refusedContent(err) {
-			pending = slices.Insert(pending, 0, part.cut(0, n/2), part.cut(n/2, n))
-		} else {
+		if !refusedContent(err) {
 			pending = slices.Insert(pending, 0, part)
 			break
+		}
+		if n := len(part); n == 1 {
+			refused = append(refused, part[0])
+		} else {
+			pending = slices.Insert(pending, 0, part[:n/2], part[n/2:])
 		}
 		if failures++; o.accepted == 0 && failures >= barrenLimit {
 			break
 		}
 	}
 	for _, part := range pending {
-		o.undone = append(o.undone, part.raw...)
+		o.undone = append(o.undone, part...)
 	}
 	if o.accepted > 0 {
+		o.refused = true
 		for i := range refused {
 			refused[i].RefusedAt = now
 		}

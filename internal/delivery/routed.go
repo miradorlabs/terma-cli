@@ -39,16 +39,14 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			noDest = append(noDest, e)
 			continue
 		}
-		if !p.force && now.Before(e.RefusedAt.Add(refusedRetry)) {
-			later = append(later, e)
-			continue
-		}
 		pr := b.profile(e.Profile)
 		project, out, action := p.admit(e, pr, lane, now)
-		switch action {
-		case admitHold:
+		switch {
+		case action == admitHold:
 			held = append(held, e)
-		case admitSend:
+		case action == admitSend && !p.force && now.Before(e.RefusedAt.Add(refusedRetry)):
+			later = append(later, e)
+		case action == admitSend:
 			k := parcelKey{profile: e.Profile, enrollment: e.Enrollment}
 			if parcels[k] == nil {
 				parcels[k] = &parcel{profile: e.Profile, enrollment: e.Enrollment, state: pr.state, project: project}
@@ -117,6 +115,9 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.accepted, out.err); recErr != nil {
 				errs = append(errs, recErr)
 			}
+			if out.refused {
+				p.failed[job.dest] = true
+			}
 		}
 	}
 
@@ -180,11 +181,9 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 	}
 
 	var mu sync.Mutex
-	send := func(ctx context.Context, job parcelJob, part shipment, out *parcelOutcome) (int, error) {
+	send := func(ctx context.Context, job parcelJob, part []spool.Event, out *parcelOutcome) ([]spool.Event, error) {
 		mu.Lock()
-		pc := *job.pc
-		pc.raw, pc.events = part.raw, part.events
-		project, sendEvents, sendRaw, reheld := p.revalidate(&pc, lane)
+		project, sendEvents, sendRaw, reheld := p.revalidate(job.pc, part, lane)
 		var sender *otlpSender
 		var wireEvents []spool.Event
 		if len(sendEvents) > 0 {
@@ -212,15 +211,12 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 			sendEvents = nil
 		}
 		mu.Unlock()
-		if len(sendEvents) == 0 {
-			out.reheld = append(out.reheld, reheld...)
-			return 0, nil
-		}
-		if _, err := sender.Send(ctx, wireEvents); err != nil {
-			return 0, err
-		}
 		out.reheld = append(out.reheld, reheld...)
-		return len(sendEvents), nil
+		if len(sendEvents) == 0 {
+			return nil, nil
+		}
+		_, err := sender.Send(ctx, wireEvents)
+		return sendRaw, err
 	}
 	runOne := func(i int, job parcelJob) {
 		reqCtx := sendCtx
@@ -231,9 +227,9 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		}
 		out := &outcomes[i]
 		failedBefore := !p.s.RetryAt(job.dest).IsZero()
-		out.shipped = ship(func(part shipment) (int, error) {
+		out.shipped = ship(func(part []spool.Event) ([]spool.Event, error) {
 			return send(reqCtx, job, part, out)
-		}, shipment{job.pc.raw, job.pc.events}, failedBefore, p.r.currentTime())
+		}, job.pc.raw, failedBefore, p.r.currentTime())
 	}
 
 	if len(jobs) == 1 || limit == 1 {

@@ -30,6 +30,23 @@ func (s *sender) waitsLocked(e entry, now time.Time) bool {
 	return p != nil && now.Before(p.next)
 }
 
+func (s *sender) deferred() (waiting []entry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.refused) == 0 {
+		return nil
+	}
+	now := time.Now()
+	for _, q := range s.queue {
+		for _, e := range q {
+			if s.waitsLocked(e, now) {
+				waiting = append(waiting, e)
+			}
+		}
+	}
+	return waiting
+}
+
 func (s *sender) settledLocked(e entry, now time.Time) bool {
 	return s.waitsLocked(e, now) && s.refused[e.name].alone
 }

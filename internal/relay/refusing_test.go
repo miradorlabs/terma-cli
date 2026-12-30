@@ -211,6 +211,52 @@ func TestARecordTheServerKeepsRefusingDoesNotBlockTheOthers(t *testing.T) {
 	}
 }
 
+func TestARefusedRecordIsDiscardedWithoutWaitingForItsNextTry(t *testing.T) {
+	for name, verdict := range map[string]stubRechecker{
+		"the record may not be sent":  {entryFn: func(Queued) Rechecked { return Rechecked{Verdict: Discard} }},
+		"the project may not be sent": {waits: true, waitRes: Rechecked{Verdict: Discard}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			synctest.Test(t, func(t *testing.T) {
+				cloud := &fakeCloud{got: map[string]int{}, answer: func(body string) (int, error) {
+					if strings.Contains(body, "bad") {
+						return http.StatusInternalServerError, nil
+					}
+					return http.StatusOK, nil
+				}}
+				routed := queueLayouts[0]
+				for _, name := range []string{"bad", "good"} {
+					if err := routed.put(outbox{dir: dir}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s1", name))); err != nil {
+						t.Fatal(err)
+					}
+				}
+				opts := Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: cloud}, Grace: time.Second}
+				routed.opts(&opts)
+				r := newRelay(opts)
+				ctx, cancel := context.WithCancel(t.Context())
+				done := make(chan struct{})
+				go func() { r.Run(ctx); close(done) }()
+				defer func() { cancel(); <-done }()
+				time.Sleep(90 * time.Minute)
+				if countFiles(t, dir) != 1 || len(cloud.missing([]string{"good"})) != 0 {
+					t.Fatalf("%d files left, want the refused record alone", countFiles(t, dir))
+				}
+				router := opts.Router.(*stubRouter)
+				router.mu.Lock()
+				router.recheckFn = func(string, string) Rechecker { return verdict }
+				router.mu.Unlock()
+				posts := cloud.posts()
+				r.OnStateChange("enr_a")
+				time.Sleep(time.Minute)
+				if countFiles(t, dir) != 0 || cloud.posts() != posts {
+					t.Errorf("%d files left after %d more requests, want none and none", countFiles(t, dir), cloud.posts()-posts)
+				}
+			})
+		})
+	}
+}
+
 func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), dir string) {
 		cloud.answer = func(body string) (int, error) {
@@ -226,8 +272,8 @@ func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 			work("metric")
 			time.Sleep(15 * time.Minute)
 		}
-		if missing := cloud.missing([]string{"metric"}); len(missing) > 0 {
-			t.Fatal("the metrics waited behind the refused logs")
+		if n := cloud.got["metric"]; n != 26*4 {
+			t.Fatalf("%d of %d metrics arrived while logs were refused", n, 26*4)
 		}
 		cloud.set(always(http.StatusOK))
 		time.Sleep(5 * time.Minute)
