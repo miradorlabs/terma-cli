@@ -107,7 +107,7 @@ func termaEntriesIn(path string) ([]Entry, error) {
 	for _, h := range codexHooks {
 		for g, group := range doc.Hooks[h.Event] {
 			for i, handler := range group.Hooks {
-				if hookmgr.CallsTerma(handler) {
+				if runsTerma(handler) {
 					entry := Entry{Event: h.Event, Group: g, Handler: i}
 					entry.Hash, err = codexEntryHash(entry, group.Matcher, handler)
 					if err != nil {
@@ -119,6 +119,16 @@ func termaEntriesIn(path string) ([]Entry, error) {
 		}
 	}
 	return out, nil
+}
+
+func runsTerma(handler json.RawMessage) bool {
+	var h struct {
+		CommandWindows string `json:"commandWindows"`
+	}
+	if onWindows && json.Unmarshal(handler, &h) == nil && h.CommandWindows != "" {
+		handler, _ = json.Marshal(map[string]string{"command": h.CommandWindows})
+	}
+	return hookmgr.CallsTerma(handler)
 }
 
 func ownEntries(path string, command func(event string) string) ([]Entry, error) {

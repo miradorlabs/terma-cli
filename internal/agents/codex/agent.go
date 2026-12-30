@@ -96,7 +96,7 @@ func (Agent) UserHooksTrustStep() string {
 }
 
 func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
-	entries, trust, err := userHookApprovals(termaEntriesIn)
+	entries, trust, err := userHookApprovals()
 	if err != nil || len(entries) == 0 {
 		return len(entries) > 0, false, err
 	}
@@ -115,8 +115,8 @@ func (Agent) UserHooksTrusted() (present, trusted bool, err error) {
 	return true, true, nil
 }
 
-func (Agent) UserHooksAwaitApproval(command func(event string) string) (bool, error) {
-	entries, trust, err := userHookApprovals(func(path string) ([]Entry, error) { return ownEntries(path, command) })
+func (Agent) UserHooksAwaitApproval() (bool, error) {
+	entries, trust, err := userHookApprovals()
 	if err != nil {
 		return false, err
 	}
@@ -125,12 +125,12 @@ func (Agent) UserHooksAwaitApproval(command func(event string) string) (bool, er
 	}), nil
 }
 
-func userHookApprovals(entriesIn func(path string) ([]Entry, error)) ([]Entry, hookTrust, error) {
+func userHookApprovals() ([]Entry, hookTrust, error) {
 	path, err := userHooksPath()
 	if err != nil {
 		return nil, hookTrust{}, err
 	}
-	entries, err := entriesIn(path)
+	entries, err := termaEntriesIn(path)
 	if err != nil || len(entries) == 0 {
 		return nil, hookTrust{}, err
 	}

@@ -117,7 +117,7 @@ func sameHookValue(x, y any) bool {
 			if !ok {
 				return false
 			}
-			if key == "command" || key == "commandWindows" {
+			if key == "command" {
 				as, aok := av.(string)
 				bs, bok := bv.(string)
 				if aok && bok {
