@@ -54,6 +54,7 @@ func newOCRig(t *testing.T) *ocRig {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 	t.Setenv("OPENCODE_DB", "")
 	r := &ocRig{t: t, dataDir: filepath.Join(home, ".local", "share", "opencode"), at: time.Now().Add(-48 * time.Hour).UnixMilli()}

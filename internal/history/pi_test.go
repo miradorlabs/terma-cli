@@ -51,6 +51,7 @@ func newPiRig(t *testing.T) *piRig {
 	}
 	r := &piRig{t: t, home: t.TempDir(), now: time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC), reqs: map[string][][]byte{}}
 	t.Setenv("HOME", r.home)
+	t.Setenv("USERPROFILE", r.home)
 	for _, k := range []string{"PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR", "PI_CONFIG_DIR", "XDG_DATA_HOME"} {
 		t.Setenv(k, "")
 	}

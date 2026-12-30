@@ -12,8 +12,9 @@ import (
 
 func rcSandbox(t *testing.T, shell string) string {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	home, _ := os.UserHomeDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("SHELL", "/bin/"+shell)
 	t.Setenv("ZDOTDIR", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
@@ -99,6 +100,7 @@ func TestPathLineEscapesHostilePaths(t *testing.T) {
 	t.Run("under home", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
 		sentinel := filepath.Join(home, "pwned")
 		hostile := filepath.Join(home, "a$(touch "+sentinel+")")
 		line := (RC{Shell: "bash"}).PathLine(hostile)

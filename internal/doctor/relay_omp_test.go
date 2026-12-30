@@ -33,6 +33,7 @@ func ompInstalled(t *testing.T, bin string) {
 func TestRelayCheckReadsOmpsEnv(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("PI_CODING_AGENT_DIR", dir)
 	ompInstalled(t, t.TempDir())
 	reg := builtin.Agents(filepath.Join(dir, "terma"))
@@ -105,6 +106,7 @@ func TestRelayCheckWithoutASelectionJudgesOmpOnlyWhereInstalled(t *testing.T) {
 func TestRelayCheckFailsOmpsWrongTokenOrPath(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("PI_CODING_AGENT_DIR", dir)
 	ompInstalled(t, t.TempDir())
 	reg := builtin.Agents(filepath.Join(dir, "terma"))

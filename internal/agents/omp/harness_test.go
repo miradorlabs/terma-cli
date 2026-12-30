@@ -423,6 +423,7 @@ func TestRelayEnvSymlinkedTeardown(t *testing.T) {
 func TestAgentDirFollowsOmp(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	for _, tc := range []struct{ agentDir, configDir, want string }{
 		{"", "", filepath.Join(home, ".omp", "agent", ".env")},
 		{"", ".omp-work", filepath.Join(home, ".omp-work", "agent", ".env")},
