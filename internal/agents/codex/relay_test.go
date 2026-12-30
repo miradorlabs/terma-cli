@@ -19,7 +19,7 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("CODEX_HOME", home)
 	a := Agent{ConfigDir: t.TempDir()}
-	cfg := agents.RelayConfig{Endpoint: "http://127.0.0.1:43180", Token: "tok"}
+	cfg := agents.RelayConfig{Endpoint: "http://127.0.0.1:43180", Token: strings.Repeat("0123456789abcdef", 3)}
 	writeDaemon := func(started time.Time) {
 		dir := filepath.Join(home, "app-server-daemon")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -61,7 +61,7 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 	}
 
 	// A new token rewrites the config, so the restarted daemon is stale again.
-	cfg.Token = "tok2"
+	cfg.Token = strings.Repeat("fedcba9876543210", 3)
 	res, err = a.ConfigureRelay(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)

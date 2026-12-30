@@ -55,8 +55,8 @@ func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents
 
 // UnconfigureRelay restores Codex's [otel]; a running background server keeps exporting until restarted.
 func (a Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayResult, error) {
-	result, err := relayexport.Unnative(exporter{dir: a.ConfigDir}, token)
-	if err != nil {
+	result, err := relayexport.Unnative(exporter{dir: a.ConfigDir}, token, "take its [otel] table out")
+	if err != nil || result.Left {
 		return result, err
 	}
 	// Codex no longer points at the relay, so no daemon can predate that.

@@ -15,6 +15,7 @@ import (
 	"github.com/tailscale/hujson"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
@@ -262,11 +263,13 @@ func (a Agent) connectVSCode(dir string, cfg agents.RelayConfig) (path string, c
 }
 
 // disconnectVSCode puts back what the settings file at path held before setup, for each
-// member still holding what terma wrote, and names the ones it left because they changed since.
-func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []string, err error) {
+// member still holding what terma wrote, and names the ones it left because they changed
+// since. Settings that send to a relay without token may be another setup's, whose switches read
+// the same: left reports that all of them stay.
+func (a Agent) disconnectVSCode(path, token string) (changed, left bool, skipped []string, err error) {
 	j, err := harness.LoadJournal(a.ConfigDir, name, path)
 	if err != nil {
-		return false, nil, err
+		return false, false, nil, err
 	}
 	writePath, _, err := config.ResolveWritePath(path)
 	var data []byte
@@ -274,28 +277,37 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []str
 		data, err = os.ReadFile(writePath)
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil, harness.DeleteJournal(a.ConfigDir, name, path)
+		return false, false, nil, harness.DeleteJournal(a.ConfigDir, name, path)
 	}
 	// Settings terma never pointed at the relay are not terma's to read or parse: one it
 	// cannot read is no reason to stop an undo that has nothing recorded there.
-	if j == nil && (err != nil || token == "" || !bytes.Contains(data, []byte("/"+token))) {
-		return false, nil, nil
+	if err != nil && j == nil {
+		return false, false, nil, nil
 	}
 	if err != nil {
-		return false, nil, err
+		return false, false, nil, err
+	}
+	if j == nil && !bytes.Contains(data, []byte(hostEndpoint)) {
+		return false, false, nil, nil
 	}
 	doc, err := parseSettings(data)
-	if err != nil {
-		return false, nil, fmt.Errorf("%s does not parse as JSON with comments, so terma leaves it alone: %w", path, err)
+	if err != nil && !relayexport.HoldsToken(data, token) {
+		return false, true, nil, nil
 	}
-	// Another setup sharing this home has pointed them at its own relay since: its switches read
-	// the same as this one's, so all of them stay.
-	if endpoint, _ := doc.text(hostEndpoint); token != "" && strings.HasPrefix(endpoint, "http://127.0.0.1:") &&
-		strings.HasSuffix(endpoint, "/v1/traces") && !strings.Contains(endpoint, "/"+token+"/") {
-		return false, []string{hostEndpoint}, nil
+	if err != nil {
+		return false, false, nil, fmt.Errorf("%s does not parse as JSON with comments, so terma leaves it alone: %w", path, err)
+	}
+	if endpoint, _ := doc.text(hostEndpoint); !relayexport.HoldsToken([]byte(endpoint), token) {
+		if relayexport.Relayed(endpoint) || j != nil && !config.ValidRelayToken(token) {
+			return false, true, nil, nil
+		}
+		if j == nil {
+			return false, false, nil, nil
+		}
+		// It sends to no relay, so no other setup's either: the developer pointed it elsewhere.
 	}
 	if j == nil {
-		j = doc.unrecorded(path, token)
+		j = doc.unrecorded(path)
 	}
 	// The names terma added to the sync-ignore list come out by name, whatever the
 	// developer has done to the list since.
@@ -320,7 +332,7 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []str
 			doc.remove(key)
 		}
 		if err != nil {
-			return false, nil, err
+			return false, false, nil, err
 		}
 	}
 	slices.Sort(result.Skipped)
@@ -331,13 +343,13 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []str
 			mode = info.Mode().Perm()
 		}
 		if err := config.WriteFileAtomic(writePath, out, mode); err != nil {
-			return false, nil, err
+			return false, false, nil, err
 		}
 	}
 	if remaining.Empty() {
-		return changed, result.Skipped, harness.DeleteJournal(a.ConfigDir, name, path)
+		return changed, false, result.Skipped, harness.DeleteJournal(a.ConfigDir, name, path)
 	}
-	return changed, result.Skipped, remaining.Save(a.ConfigDir)
+	return changed, false, result.Skipped, remaining.Save(a.ConfigDir)
 }
 
 // vscodePointed reports whether the agent host's exporter in the settings file at path is
@@ -361,15 +373,12 @@ func vscodePointed(path, addr string) bool {
 // unrecorded stands in for a lost record of a file still holding the relay's token: the
 // exporter pointed at it, its switches and its names in the sync-ignore list are terma's,
 // with nothing earlier to restore.
-func (d *settingsDoc) unrecorded(path, token string) *harness.Journal {
-	installed := map[string]string{}
-	if endpoint, _ := d.text(hostEndpoint); strings.Contains(endpoint, "/"+token) {
-		for _, key := range exporterKeys {
-			if raw, ok := d.raw(key); ok && (key == hostEndpoint || raw == "true" || raw == string(hujson.String(otlpHTTP))) {
-				installed[key] = raw
-			}
+func (d *settingsDoc) unrecorded(path string) *harness.Journal {
+	installed := map[string]string{syncIgnored: rawList(exporterKeys)}
+	for _, key := range exporterKeys {
+		if raw, ok := d.raw(key); ok && (key == hostEndpoint || raw == "true" || raw == string(hujson.String(otlpHTTP))) {
+			installed[key] = raw
 		}
-		installed[syncIgnored] = rawList(exporterKeys)
 	}
 	return harness.NewJournal(name, path, nil, installed, nil, nil, nil)
 }

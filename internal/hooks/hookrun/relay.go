@@ -104,10 +104,10 @@ func notCollected(env Env, sessionID, tool string) {
 	claim.Mark(env.StateDir, sessionID, tool, claimPIDs(), env.Time())
 }
 
-// refreshedDir is the policies' folder of one file per team whose age keeps hooks to one
+// RefreshedDir is the policies' folder of one file per team whose age keeps hooks to one
 // policy refresh per refreshEvery.
 const (
-	refreshedDir = "refreshed"
+	RefreshedDir = "refreshed"
 	refreshEvery = time.Minute
 )
 
@@ -120,7 +120,7 @@ func refreshPolicy(env Env) {
 	if env.Flush == nil || team == "" || team != filepath.Base(team) {
 		return
 	}
-	stamp, now := filepath.Join(env.StateDir, config.PoliciesDir, refreshedDir, team), env.Time()
+	stamp, now := filepath.Join(env.StateDir, config.PoliciesDir, RefreshedDir, team), env.Time()
 	if os.MkdirAll(filepath.Dir(stamp), 0o700) != nil {
 		return
 	}

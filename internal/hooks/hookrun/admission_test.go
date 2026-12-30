@@ -299,7 +299,7 @@ func TestAStalePolicyStartsARefresh(t *testing.T) {
 	if flushes != 3 {
 		t.Fatalf("%d refreshes after a minute, want 3", flushes)
 	}
-	unlock, err := flock.TryLock(filepath.Join(stateDir, config.PoliciesDir, refreshedDir, "t1.lock"))
+	unlock, err := flock.TryLock(filepath.Join(stateDir, config.PoliciesDir, RefreshedDir, "t1.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}

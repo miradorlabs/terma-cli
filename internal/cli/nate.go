@@ -51,15 +51,25 @@ onboarding from a clean machine.`,
 func (app *App) runNate(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 
-	if err := app.undoSetup(cmd.Context(), out, false, nil); err != nil {
-		return err
-	}
-
-	for _, dir := range slices.Compact([]string{app.dir, app.stateDir}) {
-		if err := removeTermaDir(dir); err != nil {
+	// The folders go before the relay's lock is let go, so a newer setup cannot start in them.
+	if err := app.undoSetup(cmd.Context(), out, false, func() error {
+		if err := app.checkLegacyConfig(); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Removed local state from %s.\n", output.TildePath(dir))
+		for _, dir := range slices.Compact([]string{app.dir, app.stateDir}) {
+			// A folder TERMA_CONFIG_DIR or TERMA_STATE_DIR names can hold more than terma's files.
+			if filepath.Base(dir) != "terma" {
+				fmt.Fprintf(out, "Left %s: delete it if it holds only terma's files.\n", output.TildePath(dir))
+				continue
+			}
+			if err := removeTermaDir(dir); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "Removed local state from %s.\n", output.TildePath(dir))
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	paths := app.nateBinaryCandidates()

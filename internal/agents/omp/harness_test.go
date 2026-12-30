@@ -14,7 +14,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-const relayToken = "relay-token-0123456789abcdef"
+const relayToken = "0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // ompIn sandboxes omp's agent directory and terma's own, with an OMP 19.1.0 on PATH, and
 // returns the agent and the .env.

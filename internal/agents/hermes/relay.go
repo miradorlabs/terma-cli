@@ -42,13 +42,19 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 		return agents.RelayResult{}, err
 	}
 	if !owned {
-		return agents.RelayResult{Notes: []string{relayexport.LeftAlone(dir)}}, nil
+		return relayexport.Leave(dir, "run `hermes plugins disable terma` and delete the folder"), nil
 	}
 	// Removing the files stops it either way; disabling keeps Hermes from looking for it.
 	disabled := disablePlugin(ctx)
-	if err := os.RemoveAll(dir); err != nil {
+	// Only what terma wrote, and Python's cache of it; the file that shows it is terma's goes
+	// last, for a run that fails halfway to find it again.
+	if err := errors.Join(os.RemoveAll(filepath.Join(dir, "__pycache__")), os.RemoveAll(filepath.Join(dir, manifestFile))); err != nil {
 		return agents.RelayResult{}, err
 	}
+	if err := os.Remove(filepath.Join(dir, pluginFile)); err != nil {
+		return agents.RelayResult{}, err
+	}
+	_ = os.Remove(dir) // stays when it holds anything else
 	result := agents.RelayResult{Paths: []string{dir}}
 	if disabled != nil {
 		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it: %v.", dir, disabled))

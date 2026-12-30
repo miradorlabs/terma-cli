@@ -1,18 +1,25 @@
 package cli
 
 import (
+	"crypto/rand"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -51,13 +58,16 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	// What hooks kept, which only hooks would prune, and the policy they ran under.
+	hash := hookrun.EvidenceID("x")
 	hookState := []string{
-		filepath.Join(stateDir, termaproject.WorkspacesDir, "h", "store.lock"),
+		filepath.Join(stateDir, termaproject.WorkspacesDir, hash, "store.lock"),
 		filepath.Join(stateDir, spool.Dir, "events.jsonl"),
-		filepath.Join(stateDir, config.PoliciesDir, "team.json"), filepath.Join(stateDir, config.PoliciesDir, "team.json.lock"),
+		filepath.Join(stateDir, config.PoliciesDir, "team.json.lock"),
+		filepath.Join(stateDir, config.PoliciesDir, hookrun.RefreshedDir, "team"), filepath.Join(stateDir, config.PoliciesDir, hookrun.RefreshedDir, "team.lock"),
+		filepath.Join(stateDir, hookrun.PushesDir, rand.Text()+".json"),
 	}
 	for _, dir := range testApp.hookStateDirs() {
-		hookState = append(hookState, filepath.Join(stateDir, dir, "a.json"))
+		hookState = append(hookState, filepath.Join(stateDir, dir, hash+".json"), filepath.Join(stateDir, dir, hash+".json.lock"))
 	}
 	for _, path := range hookState {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -67,6 +77,11 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := config.WritePolicy(stateDir, config.Policy{Mode: config.ModeGlobal, TeamID: "team", FetchedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	hookState = append(hookState, filepath.Join(stateDir, config.PoliciesDir), filepath.Join(stateDir, hookrun.AgentsDir),
+		filepath.Join(stateDir, termaproject.WorkspacesDir), filepath.Join(stateDir, hookrun.PushesDir))
 	// The folder setup's records leave once each is restored.
 	setupDir := filepath.Join(configDir, config.SetupDir)
 	if err := os.MkdirAll(setupDir, 0o700); err != nil {
@@ -165,7 +180,7 @@ func TestTeardownSignOutWithAnAPIKeyChangesNothing(t *testing.T) {
 
 func seedRelayExporters(t *testing.T, stateDir string, names ...string) {
 	t.Helper()
-	token := "tok-0123456789abcdef"
+	token := "0123456789abcdef0123456789abcdef0123456789abcdef"
 	if err := os.MkdirAll(filepath.Dir(claim.TokenPath(stateDir)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +272,7 @@ func TestTeardownLeavesFilesItCannotProveAreIts(t *testing.T) {
 				t.Errorf("teardown with token %q removed %s: %v", token, f, err)
 			}
 		}
-		if !strings.Contains(out, "in place: it does not hold this setup's relay token") {
+		if !strings.Contains(out, "as it is: it does not hold this setup's relay token") {
 			t.Errorf("teardown did not name what it left:\n%s", out)
 		}
 		requireOnlyRelayLock(t, stateDir)
@@ -297,7 +312,7 @@ func TestTeardownStopsWhenItCannotKeepTheToken(t *testing.T) {
 }
 
 // With a damaged token nothing proves the agents' settings are this setup's: teardown leaves
-// them, and says that they still export and where to.
+// them, and says how to undo them by hand or with the latest terma.
 func TestTeardownNamesSettingsItCannotProveAreIts(t *testing.T) {
 	_, _, stateDir, _ := nateTestEnvironment(t)
 	seedRelayExporters(t, stateDir, "claude", "codex")
@@ -313,9 +328,146 @@ func TestTeardownNamesSettingsItCannotProveAreIts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := "Left " + output.TildePath(path) + " as it is: it exports to http://" + claim.DefaultAddr; !strings.Contains(out, want) {
+		if want := "Left " + output.TildePath(path) + " as it is: it does not hold this setup's relay token. If terma wrote it, take "; !strings.Contains(out, want) {
 			t.Errorf("teardown did not say %q:\n%s", want, out)
 		}
+	}
+	if want := "then run `terma setup`, then `terma teardown`"; !strings.Contains(out, want) {
+		t.Errorf("teardown did not say %q:\n%s", want, out)
+	}
+}
+
+// sharedHome sets up every agent twice in one home, as two setups with their own directories
+// do, the later one's token in place of the earlier one's. It leaves the earlier one current.
+func sharedHome(t *testing.T) (home, stateDir string, tokens []string) {
+	t.Helper()
+	home, _, _, _ = nateTestEnvironment(t)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	t.Setenv("VSCODE_APPDATA", filepath.Join(home, "vscode"))
+	t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	if err := os.MkdirAll(filepath.Join(home, "vscode", "Code", "User", "globalStorage", "github.copilot-chat"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var dirs [2]string
+	for i, digits := range []string{"0123456789abcdef", "fedcba9876543210"} {
+		configDir := filepath.Join(home, "setup", digits, "config")
+		dirs[i] = filepath.Join(home, "setup", digits, "state")
+		useDirs(t, configDir, dirs[i])
+		token := strings.Repeat(digits, 3)
+		tokens = append(tokens, token)
+		writeFiles(t, dirs[i], "relay/token")
+		if err := os.WriteFile(claim.TokenPath(dirs[i]), []byte(token+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range builtin.Agents(configDir).With[agents.RelayExporter]() {
+			if _, err := e.ConfigureRelay(t.Context(), agents.RelayConfig{Endpoint: "http://" + claim.DefaultAddr, Token: token, HookCommand: []string{"terma", "hook"}}); err != nil {
+				t.Fatalf("configure %s: %v", e.Name(), err)
+			}
+		}
+		if err := testApp.globalMode(testApp.agents).Apply(testApp.agents.Names(), func(string) {}, func(string) {}, func(string) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := shellrc.InstallLauncher("copilot"); err != nil {
+		t.Fatal(err)
+	}
+	useDirs(t, filepath.Join(filepath.Dir(dirs[0]), "config"), dirs[0])
+	return home, dirs[0], tokens
+}
+
+// Whatever its own token says, a setup's cleanup and teardown leave the files of another one
+// that shares the home as they are, hooks included, and print neither one's token.
+func TestTeardownLeavesAnotherSetupInTheSameHome(t *testing.T) {
+	for _, damage := range []string{"none", "", "e", "damaged"} {
+		t.Run("token "+damage, func(t *testing.T) {
+			home, stateDir, tokens := sharedHome(t)
+			releaseVersion(t)
+			if damage != "none" {
+				if err := os.WriteFile(claim.TokenPath(stateDir), []byte(damage), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			theirs := func() map[string]string {
+				files := snapshot(t, home)
+				maps.DeleteFunc(files, func(path, _ string) bool { return strings.HasPrefix(path, filepath.Dir(stateDir)) })
+				return files
+			}
+			before := theirs()
+			for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}} {
+				out, err := runTerma(t, args...)
+				if err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+				for _, token := range tokens {
+					if strings.Contains(out, token) {
+						t.Errorf("%v printed a relay token:\n%s", args, out)
+					}
+				}
+				after := theirs()
+				for path, content := range before {
+					if now, ok := after[path]; !ok || now != content {
+						t.Errorf("%v changed %s (still there: %v)", args, path, ok)
+					}
+				}
+				if len(after) != len(before) {
+					t.Errorf("%v wrote files: %d, were %d", args, len(after), len(before))
+				}
+			}
+			requireOnlyRelayLock(t, stateDir)
+		})
+	}
+}
+
+// A one-character token is in every file, and proves nothing.
+func TestTeardownLeavesAHandWrittenFileWithADamagedToken(t *testing.T) {
+	home, _, stateDir, _ := nateTestEnvironment(t)
+	writeFiles(t, stateDir, "relay/token")
+	mine := filepath.Join(home, ".pi", "agent", "extensions", "terma.ts")
+	writeFiles(t, home, ".pi/agent/extensions/terma.ts")
+	const content = "export default function example() {}\n"
+	for path, data := range map[string]string{claim.TokenPath(stateDir): "e", mine: content} {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(mine); string(data) != content {
+		t.Errorf("the hand-written extension became %q", data)
+	}
+}
+
+// Teardown removes from Hermes's and Gemini's folders only what terma wrote there.
+func TestTeardownKeepsTheDevelopersFilesInAPluginFolder(t *testing.T) {
+	home, _, stateDir, _ := nateTestEnvironment(t)
+	t.Setenv("GEMINI_CLI_HOME", home)
+	seedRelayExporters(t, stateDir, "hermes", "gemini")
+	mine := []string{".hermes/plugins/terma/notes.md", ".gemini/extensions/terma/GEMINI.md"}
+	writeFiles(t, home, append([]string{".hermes/plugins/terma/__pycache__/__init__.cpython-313.pyc"}, mine...)...)
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	var left []string
+	for _, dir := range []string{".hermes/plugins/terma", ".gemini/extensions/terma"} {
+		for path := range snapshot(t, filepath.Join(home, filepath.FromSlash(dir))) {
+			rel, _ := filepath.Rel(home, path)
+			left = append(left, filepath.ToSlash(rel))
+		}
+	}
+	slices.Sort(left)
+	slices.Sort(mine)
+	if !slices.Equal(left, mine) {
+		t.Errorf("left %v, want %v", left, mine)
+	}
+}
+
+// What an agent's own command prints can quote the plugin that holds the token.
+func TestRedactMasksRelayTokens(t *testing.T) {
+	token := strings.Repeat("0123456789abcdef", 3)
+	if got := redact(`CONFIG_JSON = "Bearer ` + token + `"`); got != `CONFIG_JSON = "Bearer ***"` {
+		t.Errorf("redact = %s", got)
 	}
 }
 

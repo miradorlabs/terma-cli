@@ -19,7 +19,7 @@ func TestARetiredTokenIsKeptUntilDiscarded(t *testing.T) {
 		if _, err := os.Stat(token); !os.IsNotExist(err) || setUp(stateDir) {
 			t.Fatalf("org %q: a retired token still enables the relay: %v", org, err)
 		}
-		if kept, err := RetiredToken(stateDir); err != nil || kept != "tok" {
+		if kept, err := RetiredToken(stateDir); err != nil || kept != testToken {
 			t.Fatalf("org %q: kept token = %q, %v", org, kept, err)
 		}
 		if err := DiscardRetiredToken(stateDir); err != nil {

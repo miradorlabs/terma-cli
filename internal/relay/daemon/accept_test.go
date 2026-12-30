@@ -27,7 +27,7 @@ func TestAStoppingRelayAnswersWhatItAccepted(t *testing.T) {
 	r.cancel()
 	time.Sleep(200 * time.Millisecond)
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-	req := "POST /v1/metrics HTTP/1.1\r\nHost: relay\r\nAuthorization: Bearer tok\r\n" +
+	req := "POST /v1/metrics HTTP/1.1\r\nHost: relay\r\nAuthorization: Bearer " + testToken + "\r\n" +
 		"Content-Type: application/x-protobuf\r\nContent-Length: 0\r\n\r\n"
 	if _, err := conn.Write([]byte(req)); err != nil {
 		t.Fatal(err)

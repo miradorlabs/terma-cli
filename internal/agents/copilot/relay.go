@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -39,7 +40,7 @@ func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) 
 		// switch would now serve that endpoint.
 		took := false
 		for _, path := range a.undoPaths() {
-			changed, _, err := a.disconnectVSCode(path, cfg.Token)
+			changed, _, _, err := a.disconnectVSCode(path, cfg.Token)
 			if err != nil {
 				out.Notes = append(out.Notes, err.Error())
 			}
@@ -114,13 +115,13 @@ func configureCLI(out *agents.RelayResult) {
 }
 
 // UnconfigureRelay restores VS Code's settings to what they held before setup, wherever a
-// record says setup wrote them, and takes the CLI's function out of the shell startup
-// files, each whatever becomes of the other.
+// record says setup wrote them. The CLI's function in the shell startup files holds no token:
+// teardown takes it out (agents.Launched).
 func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
 	var out agents.RelayResult
 	var errs []error
 	for _, path := range a.undoPaths() {
-		changed, skipped, err := a.disconnectVSCode(path, token)
+		changed, left, skipped, err := a.disconnectVSCode(path, token)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -128,13 +129,15 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 		if changed {
 			out.Paths = append(out.Paths, path)
 		}
+		if left {
+			out.Left = true
+			out.Notes = append(out.Notes, relayexport.Leave(path, "take its chat.agentHost.otel.* settings out").Notes...)
+		}
 		for _, key := range skipped {
 			out.Notes = append(out.Notes, fmt.Sprintf("Did not restore %s in %s: it was changed after setup. Check it holds what you want.", key, output.TildePath(path)))
 		}
 	}
-	removed, err := shellrc.RemoveLauncher(command)
-	out.Paths = append(out.Paths, removed...)
-	return out, errors.Join(append(errs, err)...)
+	return out, errors.Join(errs...)
 }
 
 // RelayPointed reports whether the exporter of VS Code's agent host sends to the relay at

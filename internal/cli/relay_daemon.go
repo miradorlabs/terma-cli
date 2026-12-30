@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-
-	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
 func (app *App) newRelayDaemonCommand() *cobra.Command {
@@ -26,8 +24,11 @@ func (app *App) newRelayDaemonCommand() *cobra.Command {
 			if err := app.checkLegacyState(); err != nil {
 				return err
 			}
-			removed, err := daemon.RemoveService(cmd.Context(), app.stateDir)
-			if err != nil {
+			var removed bool
+			if err := app.withStoppedRelay(app.checkLegacyState, func(bool) (err error) {
+				removed, err = app.removeRelayService(cmd.Context(), app.stateDir)
+				return err
+			}); err != nil {
 				return err
 			}
 			if removed {

@@ -16,7 +16,7 @@ func TestWritePluginInsertsItselfOnce(t *testing.T) {
 	if err := os.WriteFile(patch, []byte("- insert:\n    - id: mine"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180", Headers: map[string]string{"Authorization": "Bearer tok"}, HookCommand: []string{"/x/terma", "hook"}}
+	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180", Headers: map[string]string{"Authorization": "Bearer 0123456789abcdef0123456789abcdef0123456789abcdef"}, HookCommand: []string{"/x/terma", "hook"}}
 	path, err := writePlugin(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestRemovePluginTakesOutItsInsert(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
 	patch := filepath.Join(home, "cordis.patch.yml")
-	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180", Headers: map[string]string{"Authorization": "Bearer tok"}}
+	cfg := pluginConfig{Endpoint: "http://127.0.0.1:43180", Headers: map[string]string{"Authorization": "Bearer 0123456789abcdef0123456789abcdef0123456789abcdef"}}
 	for _, mine := range []string{"- insert:\n    - id: mine\n", ""} {
 		if err := os.Remove(patch); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
@@ -64,10 +64,10 @@ func TestRemovePluginTakesOutItsInsert(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if left, err := removePlugin("another"); err != nil || len(left.Paths) != 0 || len(left.Notes) != 1 {
+		if left, err := removePlugin(strings.Repeat("f", 48)); err != nil || len(left.Paths) != 0 || len(left.Notes) != 1 {
 			t.Fatalf("removePlugin of another setup's plugin = %v, %v", left, err)
 		}
-		if changed, err := removePlugin("tok"); err != nil || len(changed.Paths) != 2 {
+		if changed, err := removePlugin("0123456789abcdef0123456789abcdef0123456789abcdef"); err != nil || len(changed.Paths) != 2 {
 			t.Fatalf("removePlugin = %v, %v", changed, err)
 		}
 		got, err := os.ReadFile(patch)

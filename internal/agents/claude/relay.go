@@ -14,7 +14,8 @@ func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents
 
 // UnconfigureRelay restores Claude Code's own exporter settings to what they were before setup.
 func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
-	return relayexport.Unnative(exporter{dir: a.ConfigDir}, token)
+	return relayexport.Unnative(exporter{dir: a.ConfigDir}, token,
+		"take the CLAUDE_CODE_ENABLE_TELEMETRY and OTEL_* entries out of its env, and otelHeadersHelper if it runs terma")
 }
 
 // RelayPointed reports whether Claude Code's exporter sends to the relay at addr.

@@ -85,6 +85,11 @@ func (r *Registry) UpcomingNames() []string { return slices.Clone(r.upcoming) }
 // All returns every known agent.
 func (r *Registry) All() []Agent { return slices.Clone(r.all) }
 
+// Without is a registry of r's agents except those skip names.
+func (r *Registry) Without(skip func(name string) bool) *Registry {
+	return New(slices.DeleteFunc(r.All(), func(a Agent) bool { return skip(a.Name()) })...)
+}
+
 // Supported returns the supported agents.
 func (r *Registry) Supported() []Agent {
 	return slices.DeleteFunc(r.All(), func(a Agent) bool { return !r.supported[a.Name()] })

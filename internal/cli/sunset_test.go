@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -66,7 +67,7 @@ func seedActiveSetup(t *testing.T, srv *httptest.Server) (configDir, stateDir st
 	if err := os.MkdirAll(filepath.Dir(claim.TokenPath(stateDir)), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("tok-0123456789abcdef\n"), 0o600); err != nil {
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("0123456789abcdef0123456789abcdef0123456789abcdef\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s, err := spool.Open(filepath.Join(stateDir, spool.Dir))
@@ -274,7 +275,7 @@ func TestUpdateRefreshStopsRelayAndClearsLocalTelemetry(t *testing.T) {
 	if selfupdate.NeedsRefresh(stateDir, testApp.version) {
 		t.Error("update --refresh did not record refreshed version")
 	}
-	if kept, err := daemon.RetiredToken(stateDir); err != nil || kept != "tok-0123456789abcdef" {
+	if kept, err := daemon.RetiredToken(stateDir); err != nil || kept != "0123456789abcdef0123456789abcdef0123456789abcdef" {
 		t.Errorf("update --refresh kept token %q, %v; teardown and terma 0.4 need it", kept, err)
 	}
 	if hits.Load() != 0 {
@@ -478,7 +479,7 @@ func TestCleanupLeavesANewerSetupThatJustFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, stateDir)
-	if err := testApp.withStoppedRelay(func() error { t.Error("ran without the lock"); return nil }); !errors.Is(err, errNewerState) {
+	if err := testApp.withStoppedRelay(testApp.checkLegacyState, func(bool) error { t.Error("ran without the lock"); return nil }); !errors.Is(err, errNewerState) {
 		t.Errorf("withStoppedRelay = %v, want %v", err, errNewerState)
 	}
 	if !running() || !maps.Equal(before, snapshot(t, stateDir)) {
@@ -718,9 +719,14 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 		"relay/supervisor.lock", "relay/daemon.log", "relay/.tmp-1",
 		"spool/events.jsonl", "spool/retry.json", "spool/next-attempt", "spool/last-flush", "spool/flush.lock", "spool/delivery.lock", "spool/.tmp-2",
 	}
-	mine := []string{"relay/src/main.c", "spool/job"}
+	mine := []string{
+		"relay/src/main.c", "relay/.tmp-project/main.go", "relay/.tmp-9/main.go", "relay/.tmp-manual", "relay/keep", "relay/stop.d/x",
+		"spool/job", "spool/.tmp-backup/notes.md", "spool/.tmp-1.bak",
+		"agents/a.md", "agents/claude/titles/draft.json", "agents/claude/prompts/p.json", "funding/2026.json",
+		"policies/p.json", "policies/refreshed/p", "workspaces/mine/x", "pushes/a.json",
+	}
 	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
-		for _, token := range []string{"tok-0123456789abcdef\n", "", "missing"} {
+		for _, token := range []string{"0123456789abcdef0123456789abcdef0123456789abcdef\n", "", "missing"} {
 			t.Run(args[0]+" with token "+strings.TrimSpace(token), func(t *testing.T) {
 				_, _, stateDir, _ := nateTestEnvironment(t)
 				releaseVersion(t)
@@ -736,7 +742,7 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 				for path := range snapshot(t, stateDir) {
 					rel, _ := filepath.Rel(stateDir, path)
 					rel = filepath.ToSlash(rel)
-					if (strings.HasPrefix(rel, "relay/") || strings.HasPrefix(rel, "spool/")) && !slices.Contains(mine, rel) {
+					if rel != daemon.RetiredTokenFile && rel != "update/refreshed.json" && !slices.Contains(mine, rel) {
 						t.Errorf("%s survived", rel)
 					}
 				}
@@ -1006,6 +1012,124 @@ func TestSunsetBinaryDoesNotImportBackendOrDeliveryPackages(t *testing.T) {
 	} {
 		if strings.Contains(deps, forbidden) {
 			t.Errorf("cmd/terma still links %s", forbidden)
+		}
+	}
+}
+
+// Any trace of a 0.3.x setup is reason to hold the lock a newer setup takes, also where the
+// relay's directory has gone.
+func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
+	if !service.Supported() {
+		t.Skip("no relay service on this platform to see the lock from")
+	}
+	releaseVersion(t)
+	prev := testApp.removeRelayService
+	t.Cleanup(func() { testApp.removeRelayService = prev })
+	for _, trace := range []string{daemon.RetiredTokenFile, "spool/flush.lock", "update/refreshed.json", "relay/token"} {
+		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
+			t.Run(strings.Join(args, " ")+" with "+trace, func(t *testing.T) {
+				_, _, stateDir, _ := nateTestEnvironment(t)
+				writeFiles(t, stateDir, trace)
+				held := false
+				testApp.removeRelayService = func(context.Context, string) (bool, error) {
+					held = daemon.Running(claim.Dir(stateDir))
+					return false, nil
+				}
+				if out, err := runTerma(t, args...); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				if !held {
+					t.Error("changed the setup without the relay's lock")
+				}
+			})
+		}
+	}
+}
+
+// A newer setup that finishes while teardown waits for the lock keeps everything, also where
+// only a retired token said 0.3.x was set up.
+func TestTeardownRechecksUnderTheLock(t *testing.T) {
+	_, configDir, stateDir, _ := nateTestEnvironment(t)
+	writeFiles(t, stateDir, daemon.RetiredTokenFile, "relay/"+daemon.LockFile)
+	unlock, err := flock.TryLock(filepath.Join(claim.Dir(stateDir), daemon.LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- testApp.undoSetup(t.Context(), io.Discard, false, nil) }()
+	time.Sleep(200 * time.Millisecond) // teardown waits up to relayLockWait
+	writeFiles(t, stateDir, "relay/token", "relay/addr", "spool/events.jsonl")
+	if err := config.SaveFile(configDir, &config.File{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.Path(configDir), []byte(`{"profiles":{"default":{"account":"user:1"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, stateDir)
+	unlock()
+	if err := <-done; !errors.Is(err, errNewerState) {
+		t.Errorf("teardown = %v, want %v", err, errNewerState)
+	}
+	if after := snapshot(t, stateDir); !maps.Equal(before, after) {
+		t.Errorf("the newer setup's state became %v", after)
+	}
+}
+
+// The config commands check for a newer setup under the lock both write config.json with.
+func TestConfigCommandsRecheckUnderTheConfigLock(t *testing.T) {
+	for _, args := range [][]string{{"config", "use", "other"}, {"config", "set", "--api-url", "https://example.com"}} {
+		t.Run(args[1], func(t *testing.T) {
+			_, configDir, _, _ := nateTestEnvironment(t)
+			if err := os.MkdirAll(configDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			unlock, err := flock.TryLock(config.Path(configDir) + ".lock")
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan error, 1)
+			go func() { _, err := runTerma(t, args...); done <- err }()
+			time.Sleep(200 * time.Millisecond) // the command waits up to 5 s
+			const newer = `{"profiles":{"default":{"account":"user:1"}}}`
+			if err := os.WriteFile(config.Path(configDir), []byte(newer), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			unlock()
+			if err := <-done; !errors.Is(err, errNewerState) {
+				t.Errorf("%v = %v, want %v", args, err, errNewerState)
+			}
+			if data, _ := os.ReadFile(config.Path(configDir)); string(data) != newer {
+				t.Errorf("the newer config.json became %s", data)
+			}
+		})
+	}
+}
+
+// A link at a name terma uses is removed itself; what it points at is not terma's.
+func TestCleanupFollowsNoLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege there")
+	}
+	releaseVersion(t)
+	_, _, stateDir, _ := nateTestEnvironment(t)
+	target := t.TempDir()
+	writeFiles(t, target, "claims/a", "outbox/b", "log", "tmp")
+	writeFiles(t, stateDir, "relay/"+daemon.LockFile, "update/refreshed.json")
+	for link, to := range map[string]string{"relay/claims": "claims", "relay/outbox": "outbox", "relay/daemon.log": "log", "relay/.tmp-1": "tmp", "spool": "claims"} {
+		if err := os.Symlink(filepath.Join(target, to), filepath.Join(stateDir, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := snapshot(t, target)
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if after := snapshot(t, target); !maps.Equal(before, after) {
+		t.Errorf("what the links point at became %v", after)
+	}
+	for link, want := range map[string]bool{"relay/claims": false, "relay/outbox": false, "relay/daemon.log": false, "relay/.tmp-1": true, "spool": true} {
+		if _, err := os.Lstat(filepath.Join(stateDir, link)); (err == nil) != want {
+			t.Errorf("link %s there = %v, want %v", link, err == nil, want)
 		}
 	}
 }

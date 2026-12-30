@@ -23,13 +23,17 @@ type RelayResult struct {
 	Notes []string
 	// Pending means the configuration is written but needs the developer's action.
 	Pending bool
+	// Left means an undo found an exporter it could not tell to be this setup's, and changed
+	// nothing of it; Notes name it.
+	Left bool
 }
 
 // RelayExporter is an agent that can export its telemetry to the local relay.
 type RelayExporter interface {
 	Agent
 	ConfigureRelay(ctx context.Context, cfg RelayConfig) (RelayResult, error)
-	// UnconfigureRelay undoes what ConfigureRelay wrote with the relay's token, reporting the paths it changed.
+	// UnconfigureRelay undoes what ConfigureRelay wrote with the relay's token, reporting the
+	// paths it changed. What does not hold that token stays (RelayResult.Left).
 	UnconfigureRelay(ctx context.Context, token string) (RelayResult, error)
 	// RelayPointed reports whether the agent's exporter sends to addr; known is false
 	// when the agent cannot tell.

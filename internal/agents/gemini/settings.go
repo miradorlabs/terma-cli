@@ -1,7 +1,6 @@
 package gemini
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 // geminiHome is where Gemini keeps .gemini: GEMINI_CLI_HOME, else the home directory.
@@ -125,15 +125,15 @@ func disconnectRelay(token string) (agents.RelayResult, error) {
 	}
 	// Only settings holding the token are terma's to parse: the developer's own may not be JSON.
 	doc := map[string]any{}
-	if token != "" && bytes.Contains(data, []byte("/"+token)) {
+	if relayexport.HoldsToken(data, token) {
 		if err := json.Unmarshal(data, &doc); err != nil {
 			return none, fmt.Errorf("%s does not parse as JSON, so terma leaves it alone: %w", settings, err)
 		}
 	}
 	tel, _ := doc["telemetry"].(map[string]any)
-	if ep, _ := tel["otlpEndpoint"].(string); token == "" || !strings.HasSuffix(ep, "/"+token) {
+	if ep, _ := tel["otlpEndpoint"].(string); !relayexport.HoldsToken([]byte(ep), token) {
 		if _, err := os.Lstat(extension); err == nil {
-			return agents.RelayResult{Notes: []string{relayexport.LeftAlone(extension)}}, nil
+			return relayexport.Leave(extension, "delete it, and take telemetry out of "+output.TildePath(settings)), nil
 		}
 		return none, nil
 	}
@@ -149,9 +149,14 @@ func disconnectRelay(token string) (agents.RelayResult, error) {
 		return none, err
 	}
 	// The extension first: the settings are what shows it is terma's, should this run again.
-	if err := os.RemoveAll(extension); err != nil {
-		return none, err
+	for _, file := range []string{filepath.Join("hooks", "hooks.json"), "gemini-extension.json"} {
+		if err := os.Remove(filepath.Join(extension, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return none, err
+		}
 	}
+	// Each stays when it holds anything else.
+	_ = os.Remove(filepath.Join(extension, "hooks"))
+	_ = os.Remove(extension)
 	return agents.RelayResult{Paths: []string{extension, settings}}, config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
 }
 

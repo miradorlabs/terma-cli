@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
+
+// testToken is a relay token in the form setup generates.
+var testToken = strings.Repeat("0123456789abcdef", 3)
 
 // setUpRelay is a config directory where `terma relay setup` wrote the token, with its
 // relay directory dir.
@@ -23,7 +27,7 @@ func setUpRelay(t *testing.T) (stateDir, dir, token string) {
 		t.Fatal(err)
 	}
 	token = claim.TokenPath(stateDir)
-	if err := os.WriteFile(token, []byte("tok\n"), 0o600); err != nil {
+	if err := os.WriteFile(token, []byte(testToken+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return stateDir, dir, token

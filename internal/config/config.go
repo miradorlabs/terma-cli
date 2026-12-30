@@ -313,7 +313,12 @@ func SaveFile(dir string, file *File) error {
 
 // UpdateProfile applies mutate to the named profile under dir and persists the result.
 func UpdateProfile(dir, name string, mutate func(*Profile)) error {
-	return UpdateFile(dir, func(file *File) {
+	return UpdateProfileIf(dir, name, nil, mutate)
+}
+
+// UpdateProfileIf is UpdateProfile unless check fails (UpdateFileIf).
+func UpdateProfileIf(dir, name string, check func() error, mutate func(*Profile)) error {
+	return UpdateFileIf(dir, check, func(file *File) {
 		if name == "" {
 			name = file.ActiveProfile
 		}
@@ -328,6 +333,12 @@ func UpdateProfile(dir, name string, mutate func(*Profile)) error {
 
 // UpdateFile runs mutate on dir's config.json under a sidecar lock.
 func UpdateFile(dir string, mutate func(*File)) error {
+	return UpdateFileIf(dir, nil, mutate)
+}
+
+// UpdateFileIf is UpdateFile unless check, made once the lock is held, fails: a newer terma
+// writes config.json under the same lock.
+func UpdateFileIf(dir string, check func() error, mutate func(*File)) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -338,6 +349,11 @@ func UpdateFile(dir string, mutate func(*File)) error {
 		return err
 	}
 	defer unlock()
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
+	}
 	file, err := LoadFile(dir)
 	if err != nil {
 		return err

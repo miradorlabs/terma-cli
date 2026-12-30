@@ -404,11 +404,11 @@ func renderTOMLValue(v any) (string, error) {
 func parseTOMLValue(text string) (any, error) {
 	var doc map[string]any
 	if err := toml.Unmarshal([]byte("v = "+text), &doc); err != nil {
-		return nil, fmt.Errorf("parse TOML value %q: %w", text, err)
+		return nil, fmt.Errorf("parse a recorded TOML value: %w", err)
 	}
 	v, ok := doc["v"]
 	if !ok {
-		return nil, fmt.Errorf("parse TOML value %q: no value", text)
+		return nil, errors.New("parse a recorded TOML value: no value")
 	}
 	return v, nil
 }

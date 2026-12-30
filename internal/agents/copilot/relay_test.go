@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
+	"github.com/miradorlabs/terma-cli/internal/shellrc"
 )
 
 // With the CLI installed, setup defines the function that starts it through terma, in the
@@ -95,8 +96,12 @@ func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 		t.Fatalf("configure again: %v", err)
 	}
 	undone, err := a.UnconfigureRelay(ctx, relay.Token)
-	if err != nil || holds() || !slices.Contains(undone.Paths, rc) {
+	if err != nil || len(undone.Paths) != 1 {
 		t.Fatalf("unconfigure: %+v, %v", undone, err)
+	}
+	// Teardown takes the function out, not the exporter's undo.
+	if changed, err := shellrc.RemoveLauncher(a.LaunchCommand()); err != nil || holds() || !slices.Contains(changed, rc) {
+		t.Fatalf("remove the launcher: %v, %v", changed, err)
 	}
 }
 

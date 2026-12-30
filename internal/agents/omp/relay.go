@@ -65,23 +65,30 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, err
 	}
-	var removed, notes []string
-	if owned {
-		if removed, err = removeOwn(dir, append([]string{extensionPath}, legacyPaths...)); err != nil {
-			return agents.RelayResult{Paths: removed}, err
+	if !owned {
+		result, err := relayexport.Unnative(a.Harness(), token, "take its OTEL_* lines out")
+		if err != nil {
+			return result, err
 		}
-	} else if extension := filepath.Join(dir, extensionPath); exists(extension) {
-		notes = []string{relayexport.LeftAlone(extension)}
+		// 0.3.0 and 0.3.1 wrote an extension that holds the token itself, and no .env.
+		for _, rel := range append([]string{extensionPath}, legacyPaths...) {
+			one, err := relayexport.RemoveOwn(filepath.Join(dir, rel), token)
+			if err != nil {
+				return result, err
+			}
+			result.Paths = append(result.Paths, one.Paths...)
+			result.Notes = append(result.Notes, one.Notes...)
+			result.Left = result.Left || one.Left
+		}
+		return result, nil
 	}
-	result, err := relayexport.Unnative(a.Harness(), token)
+	removed, err := removeOwn(dir, append([]string{extensionPath}, legacyPaths...))
+	if err != nil {
+		return agents.RelayResult{Paths: removed}, err
+	}
+	result, err := relayexport.Unnative(a.Harness(), token, "")
 	result.Paths = append(result.Paths, removed...)
-	result.Notes = append(result.Notes, notes...)
 	return result, err
-}
-
-func exists(path string) bool {
-	_, err := os.Lstat(path)
-	return err == nil
 }
 
 // RelayPointed reports whether omp's .env points its exporter at the relay at addr, with no

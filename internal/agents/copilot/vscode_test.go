@@ -14,7 +14,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-var relay = agents.RelayConfig{Endpoint: "http://" + relayAddr, Token: "tok-0123456789abcdef"}
+var relay = agents.RelayConfig{Endpoint: "http://" + relayAddr, Token: "0123456789abcdef0123456789abcdef0123456789abcdef"}
 
 const relayAddr = "127.0.0.1:43180"
 
@@ -114,7 +114,7 @@ func TestConnectChangesOnlyItsOwnSettings(t *testing.T) {
 	added := `
   "chat.agentHost.otel.enabled": true,
   "chat.agentHost.otel.exporterType": "otlp-http",
-  "chat.agentHost.otel.otlpEndpoint": "http://127.0.0.1:43180/tok-0123456789abcdef/v1/traces",
+  "chat.agentHost.otel.otlpEndpoint": "http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef/v1/traces",
   "chat.agentHost.otel.captureContent": true,
   "settingsSync.ignoredSettings": ["chat.agentHost.otel.enabled","chat.agentHost.otel.exporterType","chat.agentHost.otel.otlpEndpoint","chat.agentHost.otel.captureContent"],`
 	if want := strings.Replace(handWritten, "{", "{"+added, 1); string(data) != want {
@@ -166,7 +166,7 @@ func TestDisconnectRestoresTheDevelopersOwn(t *testing.T) {
 	configure(t, a)
 	doc := settingsOf(t, settings)
 	ignored, _ := doc[syncIgnored].([]any)
-	if doc[hostEndpoint] != "http://127.0.0.1:43180/tok-0123456789abcdef/v1/traces" || doc[hostExporter] != otlpHTTP || doc[hostContent] != true || len(ignored) != 5 || ignored[0] != "editor.fontSize" {
+	if doc[hostEndpoint] != "http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef/v1/traces" || doc[hostExporter] != otlpHTTP || doc[hostContent] != true || len(ignored) != 5 || ignored[0] != "editor.fontSize" {
 		t.Fatalf("settings after setup: %v", doc)
 	}
 	if data, _ := os.ReadFile(settings); !strings.Contains(string(data), "// ours") {
@@ -182,7 +182,7 @@ func TestDisconnectRestoresTheDevelopersOwn(t *testing.T) {
 	// Pointed elsewhere by the developer since, and the content switch taken out.
 	configure(t, a)
 	data, _ := os.ReadFile(settings)
-	edited := strings.Replace(string(data), `"http://127.0.0.1:43180/tok-0123456789abcdef/v1/traces"`, `"http://localhost:9999"`, 1)
+	edited := strings.Replace(string(data), `"http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef/v1/traces"`, `"http://localhost:9999"`, 1)
 	edited = strings.Replace(edited, "\t\"chat.agentHost.otel.captureContent\": true,\n", "", 1)
 	if err := os.WriteFile(settings, []byte(edited), 0o600); err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestConnectCreatesSettingsAndUndoesWithoutItsRecord(t *testing.T) {
 	}
 
 	configure(t, a)
-	if doc := settingsOf(t, settings); len(doc) != 5 || doc[hostEndpoint] != "http://127.0.0.1:43180/tok-0123456789abcdef/v1/traces" {
+	if doc := settingsOf(t, settings); len(doc) != 5 || doc[hostEndpoint] != "http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef/v1/traces" {
 		t.Fatalf("new settings: %v", doc)
 	}
 	if err := os.RemoveAll(filepath.Join(a.ConfigDir, "setup")); err != nil {
@@ -520,7 +520,7 @@ func TestUndoTakesItsNamesOutOfAnEditedSyncList(t *testing.T) {
 	reflowed := `{
   "chat.agentHost.otel.enabled": true,
   "chat.agentHost.otel.exporterType": "otlp-http",
-  "chat.agentHost.otel.otlpEndpoint": "http://127.0.0.1:43180/tok-0123456789abcdef/v1/traces",
+  "chat.agentHost.otel.otlpEndpoint": "http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef/v1/traces",
   "chat.agentHost.otel.captureContent": true,
   "settingsSync.ignoredSettings": [
     "window.zoomLevel", // this screen only

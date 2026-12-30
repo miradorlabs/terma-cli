@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -21,21 +24,34 @@ func Native(h harness.Harness, cfg agents.RelayConfig) (agents.RelayResult, erro
 }
 
 // Unnative undoes Native, restoring the agent's own exporter settings from its journal,
-// and names any it did not restore because they changed since. Settings that export with
-// another token than this setup's belong to whoever set them up since, and stay: two setups
-// write some of the same values, so the journal cannot tell them apart.
-func Unnative(h harness.Harness, token string) (agents.RelayResult, error) {
-	if st, err := h.Status(); err == nil && st.Connected && token != "" {
-		if owned, err := Holds(st.ConfigPath, token); err == nil && !owned {
-			return agents.RelayResult{Notes: []string{"Left " + output.TildePath(st.ConfigPath) + " as it is: it exports to " + st.Endpoint + " with a token that is not this setup's. Undo that by hand if terma wrote it."}}, nil
+// and names any it did not restore because they changed since. Settings that do not hold token
+// may be those of another setup sharing this home, which writes some of the same values, so
+// the journal cannot tell them apart: they stay, with a note that says how to undo them by hand.
+func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, error) {
+	path, err := h.ConfigPath()
+	if err != nil {
+		return agents.RelayResult{}, err
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return agents.RelayResult{}, nil
+	}
+	if err != nil {
+		return agents.RelayResult{}, err
+	}
+	if !HoldsToken(data, token) {
+		st, err := h.Status()
+		managed := err == nil && st.ManagedKeys > 0
+		if Relayed(st.Endpoint) || err != nil && bytes.Contains(data, []byte(relayURL)) || managed && !config.ValidRelayToken(token) {
+			return Leave(path, byHand), nil
 		}
+		if !managed {
+			return agents.RelayResult{}, nil
+		}
+		// They send to no relay, so no other setup's either: the developer pointed them elsewhere.
 	}
 	result, err := h.Disconnect()
 	if err != nil || result.Removed+result.Restored+len(result.Skipped) == 0 {
-		return agents.RelayResult{}, err
-	}
-	path, err := h.ConfigPath()
-	if err != nil {
 		return agents.RelayResult{}, err
 	}
 	var out agents.RelayResult
@@ -49,6 +65,12 @@ func Unnative(h harness.Harness, token string) (agents.RelayResult, error) {
 	return out, nil
 }
 
+// relayURL starts the address of every terma relay.
+const relayURL = "http://127.0.0.1:"
+
+// Relayed reports whether endpoint can be a terma relay's, this setup's or another's.
+func Relayed(endpoint string) bool { return strings.HasPrefix(endpoint, relayURL) }
+
 // RemoveOwn deletes the file terma wrote as an agent's relay exporter, which
 // holds the relay's token. One that does not is the developer's, or another setup's sharing
 // this home, and stays with a note.
@@ -61,7 +83,7 @@ func RemoveOwn(path, token string) (agents.RelayResult, error) {
 		return agents.RelayResult{}, err
 	}
 	if !owned {
-		return agents.RelayResult{Notes: []string{LeftAlone(path)}}, nil
+		return Leave(path, "delete it"), nil
 	}
 	if err := os.Remove(path); err != nil {
 		return agents.RelayResult{}, err
@@ -69,16 +91,27 @@ func RemoveOwn(path, token string) (agents.RelayResult, error) {
 	return agents.RelayResult{Paths: []string{path}}, nil
 }
 
-// LeftAlone is the note for a file that cannot be told to be this setup's.
-func LeftAlone(path string) string {
-	return "Left " + output.TildePath(path) + " in place: it does not hold this setup's relay token. Delete it if terma wrote it."
+// Leave is the result for a file that cannot be told to be this setup's. byHand undoes what
+// terma wrote there. The note quotes nothing from the file, whose endpoint can hold a token.
+func Leave(path, byHand string) agents.RelayResult {
+	return agents.RelayResult{Left: true, Notes: []string{"Left " + output.TildePath(path) +
+		" as it is: it does not hold this setup's relay token. If terma wrote it, " + byHand + "."}}
 }
 
-// Holds reports whether the file at path holds token.
+// Holds reports whether the file at path holds token (HoldsToken).
 func Holds(path, token string) (bool, error) {
 	data, err := os.ReadFile(path)
-	return err == nil && token != "" && bytes.Contains(data, []byte(token)), err
+	return err == nil && HoldsToken(data, token), err
 }
+
+// HoldsToken is the one proof that what terma wrote is this setup's: data holds token, whole,
+// and it is one setup generates.
+func HoldsToken(data []byte, token string) bool {
+	return config.ValidRelayToken(token) && slices.Contains(tokens.FindAllString(string(data), -1), token)
+}
+
+// tokens finds whole runs of what a token is made of.
+var tokens = regexp.MustCompile(`[0-9A-Za-z]+`)
 
 // NativePointed reports whether h's exporter sends to the relay at addr.
 func NativePointed(h harness.Harness, addr string) bool {

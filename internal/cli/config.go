@@ -143,7 +143,7 @@ func (app *App) newConfigUseCommand() *cobra.Command {
 				return err
 			}
 			name := args[0]
-			if err := config.UpdateFile(app.dir, func(file *config.File) {
+			if err := config.UpdateFileIf(app.dir, app.checkLegacyConfig, func(file *config.File) {
 				if _, ok := file.Profiles[name]; !ok {
 					file.Profiles[name] = &config.Profile{}
 				}
@@ -180,7 +180,7 @@ deployment and switch between them.`,
 			if err != nil {
 				return err
 			}
-			if err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) {
+			if err := config.UpdateProfileIf(app.dir, cfg.ProfileName, app.checkLegacyConfig, func(p *config.Profile) {
 				if apiURL != "" {
 					p.APIURL = apiURL
 				}

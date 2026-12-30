@@ -42,8 +42,8 @@ func Identity(cfg *config.Config) (org, authURL string) {
 }
 
 // RetireToken stops the relay's token from being used, keeping it in RetiredTokenFile even
-// when its sign-in is unknown: whoever undoes the agents' settings recognises them by it. An
-// empty token, which matches nothing, is only removed.
+// when its sign-in is unknown: whoever undoes the agents' settings recognises them by it. One
+// setup did not generate recognises nothing, and is only removed.
 func RetireToken(stateDir, org, authURL string) error {
 	path := claim.TokenPath(stateDir)
 	data, err := os.ReadFile(path)
@@ -53,7 +53,7 @@ func RetireToken(stateDir, org, authURL string) error {
 	if err != nil {
 		return err
 	}
-	if token := strings.TrimSpace(string(data)); token != "" {
+	if token := strings.TrimSpace(string(data)); config.ValidRelayToken(token) {
 		kept, err := json.Marshal(retiredToken{Token: token, OrganizationID: org, AuthURL: authURL, RetiredAt: time.Now().UTC()})
 		if err != nil {
 			return err
@@ -68,7 +68,7 @@ func RetireToken(stateDir, org, authURL string) error {
 	return nil
 }
 
-// RetiredToken is the token kept in RetiredTokenFile, "" when there is none.
+// RetiredToken is the token kept in RetiredTokenFile, "" when there is none setup generated.
 func RetiredToken(stateDir string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(stateDir, RetiredTokenFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -78,7 +78,7 @@ func RetiredToken(stateDir string) (string, error) {
 		return "", err
 	}
 	var r retiredToken
-	if json.Unmarshal(data, &r) != nil {
+	if json.Unmarshal(data, &r) != nil || !config.ValidRelayToken(r.Token) {
 		return "", nil
 	}
 	return r.Token, nil

@@ -25,7 +25,10 @@ var hermesPluginTemplate string
 var hermesPluginManifest string
 
 // pluginFile is the plugin's code, which holds the relay's token.
-const pluginFile = "__init__.py"
+const (
+	pluginFile   = "__init__.py"
+	manifestFile = "plugin.yaml"
+)
 
 const hermesConfigMarker = "CONFIG_JSON = None  # terma:config"
 
@@ -88,7 +91,7 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	if err := config.WriteFileAtomic(filepath.Join(dir, "plugin.yaml"), []byte(hermesPluginManifest), 0o600); err != nil {
+	if err := config.WriteFileAtomic(filepath.Join(dir, manifestFile), []byte(hermesPluginManifest), 0o600); err != nil {
 		return "", err
 	}
 	return dir, config.WriteFileAtomic(filepath.Join(dir, pluginFile), []byte(text), 0o600)

@@ -32,10 +32,10 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 		}
 		return doc
 	}
-	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
+	if _, _, err := connectRelay("http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef", []string{"terma", "hook"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disconnectRelay("tok"); err != nil {
+	if _, err := disconnectRelay("0123456789abcdef0123456789abcdef0123456789abcdef"); err != nil {
 		t.Fatal(err)
 	}
 	doc := read()
@@ -48,7 +48,7 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	}
 
 	// Pointed elsewhere by the developer since: not terma's to remove.
-	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
+	if _, _, err := connectRelay("http://127.0.0.1:43180/0123456789abcdef0123456789abcdef0123456789abcdef", []string{"terma", "hook"}); err != nil {
 		t.Fatal(err)
 	}
 	doc = read()
@@ -57,7 +57,7 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	if err := os.WriteFile(settings, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disconnectRelay("tok"); err != nil {
+	if _, err := disconnectRelay("0123456789abcdef0123456789abcdef0123456789abcdef"); err != nil {
 		t.Fatal(err)
 	}
 	if got := read()["telemetry"].(map[string]any)["otlpEndpoint"]; got != "https://otel.example.com" {
@@ -79,7 +79,7 @@ func TestDisconnectRelayLeavesSettingsWithoutTheToken(t *testing.T) {
 	if err := os.WriteFile(settings, []byte(mine), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, token := range []string{"tok", ""} {
+	for _, token := range []string{"0123456789abcdef0123456789abcdef0123456789abcdef", "tok", ""} {
 		if changed, err := disconnectRelay(token); err != nil || len(changed.Paths) > 0 {
 			t.Fatalf("disconnectRelay(%q) = %v, %v", token, changed, err)
 		}

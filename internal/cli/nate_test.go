@@ -139,3 +139,19 @@ func TestRemoveTermaDirRefusesHome(t *testing.T) {
 		t.Fatalf("home directory was removed: %v", err)
 	}
 }
+
+// A folder TERMA_STATE_DIR or TERMA_CONFIG_DIR names can hold more than terma's files.
+func TestNateLeavesACustomFolder(t *testing.T) {
+	home, _, _, _ := nateTestEnvironment(t)
+	stubNateBinary(t, filepath.Join(home, "bin", "terma"))
+	dir := t.TempDir()
+	useDirs(t, dir, dir)
+	writeFiles(t, dir, "relay/token", "src/main.c")
+	out, err := runTerma(t, "nate", "--yes")
+	if err != nil {
+		t.Fatalf("nate: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "src", "main.c")); err != nil || !strings.Contains(out, "delete it if it holds only terma's files") {
+		t.Errorf("the folder's own file: %v\n%s", err, out)
+	}
+}

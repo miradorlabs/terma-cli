@@ -11,6 +11,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 // dsh's own OTLP goes to DeepSeek's collector without usage, so terma's Cordis plugin is
@@ -104,7 +105,7 @@ func removePlugin(token string) (agents.RelayResult, error) {
 		return agents.RelayResult{}, err
 	}
 	if err == nil && !owned {
-		return agents.RelayResult{Notes: []string{relayexport.LeftAlone(path)}}, nil
+		return relayexport.Leave(path, "delete it, and its entry in "+output.TildePath(filepath.Join(home, "cordis.patch.yml"))), nil
 	}
 	patch := filepath.Join(home, "cordis.patch.yml")
 	var changed []string
