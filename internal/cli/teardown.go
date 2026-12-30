@@ -15,7 +15,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -100,59 +99,15 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if ctx.Err() != nil {
 		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
-	warned := map[string]bool{}
-	warn := func(label, what string) {
-		if !warned[what] {
-			warned[what] = true
-			fmt.Fprintf(out, "! %s: %s\n", label, what)
-		}
-	}
-	readOnly := func(label string, err error) bool {
-		ros, ok := config.ReadOnlyErrors(err)
-		for _, ro := range ros {
-			warn(label, readOnlyRemoveHint(ro.Path, true))
-		}
-		return ok
-	}
-	if err := app.releaseDeselected(ctx, nil, relayReport{
-		ok:       func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
-		warn:     warn,
-		then:     func(step string) { fmt.Fprintln(out, step) },
-		teardown: true,
-	}); err != nil {
+	restore := app.newAgentRestore(out)
+	if err := app.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
 		return err
 	}
-	for _, s := range app.agents.With[agents.StatusLiner]() {
-		restored, err := s.RemoveStatusLine()
-		switch {
-		case readOnly(s.DisplayName()+" status line", err):
-		case err != nil:
-			return fmt.Errorf("restore %s status line: %w", s.DisplayName(), err)
-		case restored:
-			fmt.Fprintf(out, "Restored the %s status line.\n", s.DisplayName())
-		}
-	}
-	for _, n := range app.agents.With[agents.Notifier]() {
-		restored, err := n.RemoveNotifier()
-		switch {
-		case readOnly(n.DisplayName()+" notifier", err):
-		case err != nil:
-			return fmt.Errorf("restore %s notifier: %w", n.DisplayName(), err)
-		case restored:
-			fmt.Fprintf(out, "Restored the %s notifier.\n", n.DisplayName())
-		}
-	}
-
-	say := func(what string) { fmt.Fprintln(out, strings.TrimSpace(what)) }
-	ro, err := app.globalMode().Remove(say)
-	for _, h := range ro {
-		warn(h.Display, readOnlyRemoveHint(h.Path, true))
-	}
-	if err != nil {
-		return fmt.Errorf("restore machine-wide hooks: %w", err)
-	}
-	if len(warned) > 0 {
-		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
+	app.nameUnvisitedConfigs(out, restore.visited)
+	if n := len(restore.warned); n > 0 {
+		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
+	} else if err := os.Remove(app.agentHomesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove the record of agent folders: %w", err)
 	}
 	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {

@@ -238,6 +238,21 @@ func (j *Journal) Empty() bool {
 		len(j.InstalledSettings) == 0
 }
 
+func JournaledConfigs(dir, harness string) []string {
+	records, _ := filepath.Glob(filepath.Join(dir, config.SetupDir, harness+"-*.json"))
+	var paths []string
+	for _, record := range records {
+		var j Journal
+		if data, err := os.ReadFile(record); err != nil || json.Unmarshal(data, &j) != nil || j.Harness != harness || j.ConfigPath == "" {
+			continue
+		}
+		if _, err := os.Stat(j.ConfigPath); err == nil {
+			paths = append(paths, j.ConfigPath)
+		}
+	}
+	return paths
+}
+
 func PruneJournals(dir string) {
 	entries, err := os.ReadDir(filepath.Join(dir, config.SetupDir))
 	if err != nil {

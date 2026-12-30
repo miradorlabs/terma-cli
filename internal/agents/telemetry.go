@@ -2,6 +2,9 @@ package agents
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -89,6 +92,25 @@ type StatusLineState struct {
 type StateKeeper interface {
 	Agent
 	StateDirs() []string
+}
+
+type HomeEnv interface {
+	Agent
+	HomeEnv() map[string]string
+}
+
+func EnvDirs(names ...string) map[string]string {
+	dirs := make(map[string]string, len(names))
+	for _, name := range names {
+		dir := strings.TrimSpace(os.Getenv(name))
+		if dir != "" {
+			if abs, err := filepath.Abs(dir); err == nil {
+				dir = abs
+			}
+		}
+		dirs[name] = dir
+	}
+	return dirs
 }
 
 type Notifier interface {
