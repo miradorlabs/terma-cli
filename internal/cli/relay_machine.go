@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -45,6 +43,12 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	token, err := app.ensureRelayToken()
 	if err != nil {
 		return err
+	}
+	if daemon.AddrDamaged(dir) {
+		if err := app.moveRelay(claim.DefaultAddr); err != nil {
+			return err
+		}
+		r.warn("Relay", "its saved address was damaged, so it is back on "+claim.DefaultAddr)
 	}
 	addr := daemon.Addr(dir)
 	err = app.pointAgentsAtRelay(ctx, targets, addr, token, func(agent, detail string) {
@@ -97,15 +101,8 @@ func (app *App) releaseDeselected(ctx context.Context, targets []string, r relay
 }
 
 func checkRelayAddr(addr string) error {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return fmt.Errorf("--relay-addr %q: want host:port (%w)", addr, err)
-	}
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return fmt.Errorf("--relay-addr %q: the relay listens on a loopback address, such as 127.0.0.1:4319", addr)
-	}
-	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
-		return fmt.Errorf("--relay-addr %q: want a port from 1 to 65535", addr)
+	if err := daemon.CheckAddr(addr); err != nil {
+		return fmt.Errorf("--relay-addr %q: %w", addr, err)
 	}
 	return nil
 }
