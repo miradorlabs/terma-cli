@@ -42,8 +42,10 @@ func codexHooksApprovedByHand(t *testing.T, earlierRelease bool) (hooksPath, con
 	if earlierRelease {
 		approveAnAsyncPromptHook(t, hooksPath, configPath)
 	}
-	if steps := testApp.globalMode().TrustSteps([]string{"codex"}); len(steps) != 0 {
-		t.Fatalf("the hooks are not approved to begin with: %q", steps)
+	if a, ok := testApp.agents.Find[agents.UserHooksTrust]("codex"); !ok {
+		t.Fatal("codex takes no hook approvals")
+	} else if _, trusted, err := a.UserHooksTrusted(); err != nil || !trusted {
+		t.Fatalf("the hooks are not approved to begin with (%v)", err)
 	}
 	markReady(t, testApp.stateDir)
 	return hooksPath, configPath
@@ -213,7 +215,8 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 			}
 		}},
 		"JSON output": {changed: true, command: "projects --json"},
-		"doctor, whose report came before the refresh": {changed: true, command: "doctor", want: 1},
+		"doctor, whose report came before the refresh":        {changed: true, command: "doctor", want: 1},
+		"setup, which may have asked about other agents only": {changed: true, command: "setup", want: 1},
 		"another command in the changed hook's place": {changed: true, command: "status", arrange: func(t *testing.T, hooksPath, _ string) {
 			data, _ := os.ReadFile(hooksPath)
 			other := regexp.MustCompile(`codex-user-prompt-submit`).ReplaceAll(data, []byte("codex-user-prompt-submit; other"))
@@ -222,8 +225,8 @@ func TestTheApprovalNoticeComesOnlyWhenAnApprovalIsMissing(t *testing.T) {
 			}
 			replaceFile(t, hooksPath, string(other))
 		}},
-		"setup says it itself": {changed: true, command: "setup"},
-		"an agent's hook":      {changed: true, command: "hook"},
+		"teardown":        {changed: true, command: "teardown"},
+		"an agent's hook": {changed: true, command: "hook"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			hooksPath, configPath := codexHooksApprovedByHand(t, tc.changed)

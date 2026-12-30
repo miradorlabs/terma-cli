@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -161,7 +162,7 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 	for _, tc := range []struct{ dir, codexHome, key string }{
 		{root, "", linked}, {root, link, resolved}, {root, ".codex", resolved}, {root, home, resolved}, {linkedRepo, "../.codex", resolved},
 	} {
-		if onWindows && tc.dir == linkedRepo {
+		if runtime.GOOS == "windows" && tc.dir == linkedRepo {
 			continue
 		}
 		t.Chdir(tc.dir)

@@ -2,7 +2,11 @@ package hookmgr
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -253,5 +257,35 @@ func TestCmdBareWrapShapeAndOwnership(t *testing.T) {
 		if ownedHookCommand(theirs) {
 			t.Fatalf("claimed as terma's: %s", theirs)
 		}
+	}
+}
+
+func TestTheSameBinaryUnderTwoPathsIsTheSameWindowsHook(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("a Windows hook line names a Windows path")
+	}
+	t.Parallel()
+	dir := t.TempDir()
+	first, second, other := filepath.Join(dir, "terma.exe"), filepath.Join(dir, "linked", "terma.exe"), filepath.Join(dir, "other", "terma.exe")
+	if err := errors.Join(os.Mkdir(filepath.Dir(second), 0o700), os.Mkdir(filepath.Dir(other), 0o700),
+		os.WriteFile(first, []byte("terma"), 0o700), os.WriteFile(other, []byte("another"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(first, second); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+	entry := func(terma string) json.RawMessage {
+		command := UserHookCommand(terma)("codex-stop")
+		line, ok := WindowsHookCommand(`C:\Windows\System32\cmd.exe`, command)
+		if !ok {
+			t.Fatalf("no Windows line for %s", terma)
+		}
+		return json.RawMessage(`{"command":` + jsonString(command) + `,"commandWindows":` + jsonString(line) + `}`)
+	}
+	if !SameHookEntry(entry(first), entry(second)) {
+		t.Error("two paths of one binary are not the same hook")
+	}
+	if SameHookEntry(entry(first), entry(other)) {
+		t.Error("two binaries are the same hook")
 	}
 }
