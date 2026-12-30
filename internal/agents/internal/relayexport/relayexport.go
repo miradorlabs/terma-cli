@@ -27,7 +27,7 @@ func Native(h harness.Harness, cfg agents.RelayConfig) (agents.RelayResult, erro
 func Unnative(h harness.Harness, token string) (agents.RelayResult, error) {
 	if st, err := h.Status(); err == nil && st.Connected && token != "" {
 		if owned, err := Holds(st.ConfigPath, token); err == nil && !owned {
-			return agents.RelayResult{Notes: []string{"Left " + output.TildePath(st.ConfigPath) + " as it is: it no longer sends to this setup's relay."}}, nil
+			return agents.RelayResult{Notes: []string{"Left " + output.TildePath(st.ConfigPath) + " as it is: it exports to " + st.Endpoint + " with a token that is not this setup's. Undo that by hand if terma wrote it."}}, nil
 		}
 	}
 	result, err := h.Disconnect()

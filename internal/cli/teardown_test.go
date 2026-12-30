@@ -296,6 +296,29 @@ func TestTeardownStopsWhenItCannotKeepTheToken(t *testing.T) {
 	requireOnlyRelayLock(t, stateDir)
 }
 
+// With a damaged token nothing proves the agents' settings are this setup's: teardown leaves
+// them, and says that they still export and where to.
+func TestTeardownNamesSettingsItCannotProveAreIts(t *testing.T) {
+	_, _, stateDir, _ := nateTestEnvironment(t)
+	seedRelayExporters(t, stateDir, "claude", "codex")
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	for _, name := range []string{"claude", "codex"} {
+		path, err := harnessOf(t, name).ConfigPath()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "Left " + output.TildePath(path) + " as it is: it exports to http://" + claim.DefaultAddr; !strings.Contains(out, want) {
+			t.Errorf("teardown did not say %q:\n%s", want, out)
+		}
+	}
+}
+
 // Teardown restores no exporter setting changed since setup, and names each one.
 func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
 	_, _, stateDir, _ := nateTestEnvironment(t)

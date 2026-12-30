@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,16 +45,19 @@ func upgradeCommand(exe, version, goos string) string {
 			return "npm install -g @miradorlabs/terma@latest"
 		}
 	}
+	// The installers put terma in TERMA_INSTALL_DIR, else in a directory of this user's own:
+	// this copy's directory goes unnamed only when that is where they would put it.
+	custom := os.Getenv("TERMA_INSTALL_DIR") != ""
 	// A release this shell pins would be installed again.
 	pinned := os.Getenv("TERMA_VERSION") != ""
 	if goos == "windows" {
-		slashed := strings.ToLower(strings.ReplaceAll(exe, `\`, "/"))
+		slashed := windowsPath(exe)
 		install := "irm https://terma.ai/install.ps1 | iex"
 		if pinned {
 			install = "$env:TERMA_VERSION = $null; " + install
 		}
 		dir, ok := strings.CutSuffix(slashed, "/terma.exe")
-		if !ok || strings.HasSuffix(dir, "/appdata/local/programs/terma") {
+		if !ok || !custom && dir == windowsPath(os.Getenv("LOCALAPPDATA"))+"/programs/terma" {
 			return install
 		}
 		return "$env:TERMA_INSTALL_DIR = " + quoteArg(exe[:len(exe)-len("/terma.exe")], goos) + "; " + install
@@ -62,10 +66,15 @@ func upgradeCommand(exe, version, goos string) string {
 	if pinned {
 		install += "TERMA_VERSION= "
 	}
-	if dir, ok := strings.CutSuffix(exe, "/terma"); ok && !strings.HasSuffix(dir, "/.local/bin") {
+	if dir, ok := strings.CutSuffix(exe, "/terma"); ok && (custom || dir != filepath.Clean(os.Getenv("HOME"))+"/.local/bin") {
 		install += "TERMA_INSTALL_DIR=" + quoteArg(dir, goos) + " "
 	}
 	return install + "bash"
+}
+
+// windowsPath is path in the one form Windows paths are compared in.
+func windowsPath(path string) string {
+	return strings.ToLower(strings.ReplaceAll(path, `\`, "/"))
 }
 
 // quoteArg single-quotes s for the shell a command is pasted into: PowerShell on Windows.
@@ -204,7 +213,7 @@ const relayLockWait = 2 * time.Second
 // without it never starts again.
 func (app *App) withStoppedRelay(fn func() error) error {
 	dir := claim.Dir(app.stateDir)
-	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+	if !app.hasRelay() {
 		return fn()
 	}
 	lockPath := filepath.Join(dir, daemon.LockFile)
@@ -258,24 +267,81 @@ func (app *App) setTokenAside() error {
 	return nil
 }
 
-// clearRelayState removes what the relay kept, except its lock, which the caller holds.
-func (app *App) clearRelayState() (removed bool, err error) {
-	dir := claim.Dir(app.stateDir)
+// TERMA_STATE_DIR and TERMA_CONFIG_DIR can name a folder that holds more than terma's files,
+// so only the names 0.3.x writes are removed, and only where it was set up.
+var (
+	// relayFiles are the names in the relay's directory, except its lock, which outlives them.
+	relayFiles = []string{
+		"token", "claims", "outbox", "supervisor.lock", "daemon.log", "activity.log", "activity.log.1",
+		daemon.AddrFile, daemon.StatsFile, daemon.PrevStatsFile, daemon.ErrorFile, daemon.StopFile, daemon.ReplaceFile,
+		daemon.FollowLockFile, daemon.ServiceWaitFile, daemon.NoServiceFile, daemon.EnvFile, daemon.RunFile,
+	}
+	spoolFiles = []string{"events.jsonl", "retry.json", "next-attempt", "last-flush", "flush.lock", "delivery.lock"}
+)
+
+// ownEntries are the paths in dir that carry one of names, or that an interrupted write left.
+func ownEntries(dir string, names []string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
 	}
-	if err != nil {
-		return false, err
-	}
-	var errs []error
+	var own []string
 	for _, e := range entries {
-		if e.Name() != daemon.LockFile {
-			removed = true
-			errs = append(errs, os.RemoveAll(filepath.Join(dir, e.Name())))
+		if slices.Contains(names, e.Name()) || strings.HasPrefix(e.Name(), config.TempPrefix) {
+			own = append(own, filepath.Join(dir, e.Name()))
 		}
 	}
-	return removed, errors.Join(errs...)
+	return own, nil
+}
+
+func removeOwn(dir string, names []string) (removed bool, err error) {
+	own, err := ownEntries(dir, names)
+	errs := []error{err}
+	for _, path := range own {
+		errs = append(errs, os.RemoveAll(path))
+	}
+	return len(own) > 0, errors.Join(errs...)
+}
+
+// clearRelayState removes what the relay kept, except its lock, which the caller holds.
+func (app *App) clearRelayState() (removed bool, err error) {
+	return removeOwn(claim.Dir(app.stateDir), relayFiles)
+}
+
+// clearSpool removes the events that waited to be sent.
+func (app *App) clearSpool() error {
+	dir := filepath.Join(app.stateDir, spool.Dir)
+	_, err := removeOwn(dir, spoolFiles)
+	_ = os.Remove(dir) // stays when it holds anything else
+	return err
+}
+
+// anyExists reports whether the state directory has any of the slash-separated paths; one it
+// may not look at counts, so what fails on it says so.
+func (app *App) anyExists(paths ...string) bool {
+	return slices.ContainsFunc(paths, func(path string) bool {
+		_, err := os.Lstat(filepath.Join(app.stateDir, filepath.FromSlash(path)))
+		return err == nil || errors.Is(err, os.ErrPermission)
+	})
+}
+
+// hasRelay reports whether a relay was set up here: setup writes its token, and every relay
+// leaves its lock.
+func (app *App) hasRelay() bool {
+	return app.anyExists("relay/token", "relay/"+daemon.LockFile)
+}
+
+// hasSetup reports whether 0.3.x, or this cleanup after it, wrote in the state directory.
+func (app *App) hasSetup() bool {
+	return app.hasRelay() || app.anyExists("spool/flush.lock", daemon.RetiredTokenFile, "update/refreshed.json")
+}
+
+// hasLeftovers reports whether there is anything cleanup removes: one that failed partway
+// leaves some, and so does a 0.3.3 that ran since.
+func (app *App) hasLeftovers() bool {
+	relay, _ := ownEntries(claim.Dir(app.stateDir), relayFiles)
+	events, _ := ownEntries(filepath.Join(app.stateDir, spool.Dir), spoolFiles)
+	return len(relay)+len(events) > 0
 }
 
 // sunsetCleanup stops the relay, its service and what waited to be sent. It leaves the
@@ -285,20 +351,21 @@ func (app *App) sunsetCleanup(ctx context.Context) error {
 	if app.stateDir == "" {
 		return nil
 	}
-	if _, err := os.Stat(app.stateDir); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
 	if err := app.checkLegacyState(); err != nil {
 		return app.stopLeftoverRelay(err)
 	}
+	if !app.hasSetup() {
+		return nil
+	}
 	return app.withStoppedRelay(func() error {
-		var errs []error
+		// An earlier cleanup may have recorded this version: until this one is done, retry it.
+		errs := []error{selfupdate.ForgetRefreshed(app.stateDir)}
 		if app.removeRelayService != nil && service.Supported() {
 			if _, err := app.removeRelayService(ctx, app.stateDir); err != nil {
 				errs = append(errs, fmt.Errorf("remove the relay service: %w", err))
 			}
 		}
-		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, spool.Dir)))
+		errs = append(errs, app.clearSpool())
 		if claim.Enabled(app.stateDir) {
 			return errors.Join(errs...) // the token could not be set aside: keep it, and retry
 		}

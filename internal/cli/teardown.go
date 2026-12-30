@@ -21,7 +21,6 @@ import (
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -70,13 +69,12 @@ func (app *App) newTeardownCommand() *cobra.Command {
 				}
 			}
 			out := cmd.OutOrStdout()
-			if err := app.undoSetup(cmd.Context(), out, !signOut); err != nil {
-				return err
-			}
+			var then func() error
 			if signOut {
-				if err := app.signOut(cmd); err != nil {
-					return err
-				}
+				then = func() error { return app.signOut(cmd) }
+			}
+			if err := app.undoSetup(cmd.Context(), out, !signOut, then); err != nil {
+				return err
 			}
 			fmt.Fprintln(out, "terma is torn down on this machine.")
 			return nil
@@ -133,8 +131,9 @@ func (app *App) hookStateDirs() []string {
 
 // undoSetup restores everything setup changed outside terma's own state and stops the
 // relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
-// relay's token aside for a setup under the same sign-in (daemon.RetireToken).
-func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
+// relay's token aside for a setup under the same sign-in (daemon.RetireToken). then, when
+// set, runs last, before a newer setup that waits for the relay's lock can start.
+func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool, then func() error) error {
 	if err := app.checkLegacyConfig(); err != nil {
 		return app.stopLeftoverRelay(err)
 	}
@@ -142,12 +141,16 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		if claim.Enabled(app.stateDir) {
 			return nil // the token could not be set aside, which withStoppedRelay reports: keep it, and retry
 		}
-		return app.undoStopped(ctx, out, keepToken)
+		if err := app.undoStopped(ctx, out, keepToken); err != nil || then == nil {
+			return err
+		}
+		return then()
 	})
 }
 
 // undoStopped is undoSetup once no relay runs.
 func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) error {
+	wasSetUp := app.hasSetup() // before the token, which can be all that says so, goes
 	// Before the journals and the relay's token, which recognise what terma wrote, go.
 	if err := app.releaseDeselected(ctx, nil, relayReport{
 		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
@@ -186,6 +189,9 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 	} else if removed {
 		fmt.Fprintln(out, "Removed the relay service.")
 	}
+	if !wasSetUp {
+		return nil
+	}
 	if removed, err := app.clearRelayState(); err != nil {
 		return fmt.Errorf("remove the relay's state: %w", err)
 	} else if removed {
@@ -201,8 +207,8 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 // removeHookState removes what hooks kept per session, which only they would prune, and
 // the policies they ran under.
 func (app *App) removeHookState() error {
-	var errs []error
-	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
+	errs := []error{app.clearSpool()}
+	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, termaproject.WorkspacesDir, config.PoliciesDir) {
 		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, name)))
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -215,6 +221,10 @@ var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no se
 
 // signOut deletes the local credentials on this machine without contacting the backend.
 func (app *App) signOut(cmd *cobra.Command) error {
+	// A newer setup may have signed in since teardown began.
+	if err := app.checkLegacyConfig(); err != nil {
+		return err
+	}
 	out := cmd.OutOrStdout()
 	cfg, err := app.loadConfig()
 	if err != nil {

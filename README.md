@@ -19,6 +19,9 @@ they produce so agent spend can be traced to shipped code. It supports **Claude 
 > | Installer script | `curl -fsSL https://terma.ai/install.sh \| bash`, or on Windows `irm https://terma.ai/install.ps1 \| iex` |
 > | Homebrew | `brew upgrade terma` |
 > | npm | `npm install -g @miradorlabs/terma@latest` |
+>
+> In an npm workspace, upgrade each member that depends on terma with
+> `npm install -w <member> @miradorlabs/terma@latest`, or it keeps its own 0.3.x copy.
 
 ## Get started
 

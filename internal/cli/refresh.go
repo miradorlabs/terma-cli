@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
@@ -31,7 +30,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, stderr io.Writer) {
 	if !selfupdate.IsRelease(app.version) || app.stateDir == "" {
 		return
 	}
-	if !selfupdate.NeedsRefresh(app.stateDir, app.version) && !claim.Enabled(app.stateDir) {
+	if !selfupdate.NeedsRefresh(app.stateDir, app.version) && !app.hasLeftovers() {
 		return
 	}
 	err := app.sunsetCleanup(ctx)

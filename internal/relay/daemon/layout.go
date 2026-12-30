@@ -66,7 +66,11 @@ func Token(stateDir string) (string, error) {
 
 // Running reports whether a relay holds the relay directory dir's lock.
 func Running(dir string) bool {
-	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
+	path := filepath.Join(dir, LockFile)
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return false // looking must not create it: the folder may not be terma's
+	}
+	unlock, err := flock.TryLock(path)
 	if err == nil {
 		unlock()
 	}

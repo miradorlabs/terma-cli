@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -673,6 +674,187 @@ func TestCleanupRetriesWhenTheServiceCannotBeRemoved(t *testing.T) {
 	}
 }
 
+// writeFiles writes a file at each slash-separated path under dir.
+func writeFiles(t *testing.T, dir string, paths ...string) {
+	t.Helper()
+	for _, path := range paths {
+		path = filepath.Join(dir, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TERMA_STATE_DIR and TERMA_CONFIG_DIR can name any folder. Where 0.3.x was never set up,
+// nothing in it is terma's, whatever its name.
+func TestSunsetLeavesAFolderWithoutASetupAlone(t *testing.T) {
+	nateTestEnvironment(t)
+	releaseVersion(t)
+	dir := t.TempDir()
+	useDirs(t, dir, dir)
+	writeFiles(t, dir, "relay/src/main.c", "relay/outbox/letter", "relay/stats.json", "spool/job", "spool/events.jsonl", "agents/a.md", "policies/p.md")
+	before := snapshot(t, dir)
+	for _, args := range [][]string{{"doctor"}, {"status"}, {"config", "show"}, {"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}} {
+		_, _ = runTerma(t, args...)
+		if after := snapshot(t, dir); !maps.Equal(after, before) {
+			t.Fatalf("%v changed the folder:\n%v", args, after)
+		}
+		if _, err := os.Stat(filepath.Join(claim.Dir(dir), daemon.LockFile)); !os.IsNotExist(err) {
+			t.Fatalf("%v left a lock: %v", args, err)
+		}
+	}
+}
+
+// A setup is cleaned in full, whatever its token holds, and what is not terma's stays.
+func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
+	// What the published 0.3.0 to 0.3.3 write, spelled out so that a name dropped from the lists fails.
+	written := []string{
+		"relay/addr", "relay/claims/s.json", "relay/claims/s.json.lock", "relay/outbox/p/claude/r/1.logs.pb", "relay/outbox/.dead/p.pb",
+		"relay/stats.json", "relay/stats-prev.json", "relay/last-error", "relay/stop", "relay/replace", "relay/follow.lock",
+		"relay/service-wait.lock", "relay/no-service", "relay/env.json", "relay/daemon.json", "relay/activity.log", "relay/activity.log.1",
+		"relay/supervisor.lock", "relay/daemon.log", "relay/.tmp-1",
+		"spool/events.jsonl", "spool/retry.json", "spool/next-attempt", "spool/last-flush", "spool/flush.lock", "spool/delivery.lock", "spool/.tmp-2",
+	}
+	mine := []string{"relay/src/main.c", "spool/job"}
+	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
+		for _, token := range []string{"tok-0123456789abcdef\n", "", "missing"} {
+			t.Run(args[0]+" with token "+strings.TrimSpace(token), func(t *testing.T) {
+				_, _, stateDir, _ := nateTestEnvironment(t)
+				releaseVersion(t)
+				writeFiles(t, stateDir, append(append([]string{"relay/" + daemon.LockFile}, written...), mine...)...)
+				if token != "missing" {
+					if err := os.WriteFile(claim.TokenPath(stateDir), []byte(token), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if out, err := runTerma(t, args...); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				for path := range snapshot(t, stateDir) {
+					rel, _ := filepath.Rel(stateDir, path)
+					rel = filepath.ToSlash(rel)
+					if (strings.HasPrefix(rel, "relay/") || strings.HasPrefix(rel, "spool/")) && !slices.Contains(mine, rel) {
+						t.Errorf("%s survived", rel)
+					}
+				}
+				for _, path := range mine {
+					if _, err := os.Stat(filepath.Join(stateDir, filepath.FromSlash(path))); err != nil {
+						t.Errorf("%s went: %v", path, err)
+					}
+				}
+			})
+		}
+	}
+}
+
+// After one full cleanup, a 0.3.3 set up again and a cleanup that fails partway, the next
+// command finishes it. Then nothing more runs, not even for files that are not terma's.
+func TestCleanupThatFailedPartwayIsRetried(t *testing.T) {
+	releaseVersion(t)
+	prev := testApp.removeRelayService
+	t.Cleanup(func() { testApp.removeRelayService = prev })
+	cleanups := 0
+	works := func(context.Context, string) (bool, error) { cleanups++; return false, nil }
+	for name, fail := range map[string]func(t *testing.T, dir string){
+		"the relay does not stop": func(t *testing.T, dir string) {
+			unlock, err := flock.TryLock(filepath.Join(dir, daemon.LockFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlock()
+			_, _ = runTerma(t, "doctor")
+		},
+		"the service cannot be removed": func(t *testing.T, _ string) {
+			testApp.removeRelayService = func(context.Context, string) (bool, error) { return false, errors.New("busy") }
+			_, _ = runTerma(t, "doctor")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if !service.Supported() {
+				t.Skip("no relay service on this platform")
+			}
+			testApp.removeRelayService = works
+			srv, _ := failOnAnyBackendRequest(t)
+			_, stateDir := seedActiveSetup(t, srv)
+			_, _ = runTerma(t, "doctor")
+			writeFiles(t, stateDir, "relay/token", "relay/outbox/p/claude/r/1.logs.pb", "spool/events.jsonl", "spool/job")
+			fail(t, claim.Dir(stateDir))
+			if claim.Enabled(stateDir) {
+				t.Fatal("the failed cleanup left the relay enabled")
+			}
+			testApp.removeRelayService = works
+			cleanups = 0
+			for range 3 {
+				_, _ = runTerma(t, "doctor")
+			}
+			if cleanups != 1 {
+				t.Errorf("cleanup ran %d times after the failed one, want 1", cleanups)
+			}
+			requireOnlyRelayLock(t, stateDir)
+			if _, err := os.Stat(filepath.Join(stateDir, spool.Dir, "events.jsonl")); !os.IsNotExist(err) {
+				t.Errorf("unsent events stayed: %v", err)
+			}
+		})
+	}
+}
+
+// writerFunc is a function as an io.Writer.
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func seedServerKeySignIn(t *testing.T) (configDir, stateDir string) {
+	t.Helper()
+	_, configDir, stateDir, _ = nateTestEnvironment(t)
+	if err := config.UpdateProfile(configDir, config.DefaultProfile, func(p *config.Profile) { p.Team, p.ServerKeySignIn = "team-1", true }); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, stateDir, "relay/token")
+	return configDir, stateDir
+}
+
+// Signing out rewrites config.json, so it happens under the lock a newer setup waits for.
+func TestTeardownSignsOutHoldingTheRelaysLock(t *testing.T) {
+	_, stateDir := seedServerKeySignIn(t)
+	signedOut, held := false, false
+	defer func() { testApp.flags = globalFlags{} }()
+	root := testApp.NewRootCommand()
+	root.PersistentPostRun = nil
+	root.SetArgs([]string{"teardown", "--yes", "--sign-out"})
+	root.SetOut(writerFunc(func(p []byte) (int, error) {
+		if strings.Contains(string(p), "Signed out") {
+			signedOut, held = true, daemon.Running(claim.Dir(stateDir))
+		}
+		return len(p), nil
+	}))
+	if err := root.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !signedOut || !held {
+		t.Errorf("signed out %v, with the lock held %v", signedOut, held)
+	}
+}
+
+// A newer setup that signed in while teardown ran keeps its sign-in.
+func TestTeardownDoesNotSignOutANewerSetup(t *testing.T) {
+	configDir, _ := seedServerKeySignIn(t)
+	newer := `{"profiles":{"default":{"project":"p","server_key_sign_in":true,"server_key_generation":1}}}`
+	prev := testApp.removeRelayService
+	t.Cleanup(func() { testApp.removeRelayService = prev })
+	testApp.removeRelayService = func(context.Context, string) (bool, error) {
+		return false, os.WriteFile(config.Path(configDir), []byte(newer), 0o600)
+	}
+	if out, err := runTerma(t, "teardown", "--yes", "--sign-out"); !errors.Is(err, errNewerState) {
+		t.Errorf("teardown = %v, want %v\n%s", err, errNewerState, out)
+	}
+	if data, _ := os.ReadFile(config.Path(configDir)); string(data) != newer {
+		t.Errorf("the newer setup's config.json became %s", data)
+	}
+}
+
 func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	srv, hits := failOnAnyBackendRequest(t)
 	_, configDir, stateDir, _ := nateTestEnvironment(t)
@@ -747,6 +929,7 @@ func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
 
 func TestUpgradeCommandByInstallMethod(t *testing.T) {
 	t.Setenv("TERMA_VERSION", "")
+	t.Setenv("LOCALAPPDATA", `C:\Users\dev\AppData\Local`)
 	cases := []struct {
 		name, exe, goos, want string
 	}{
@@ -757,11 +940,18 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 		{"homebrew cellar", "/opt/homebrew/Cellar/terma/0.3.4/bin/terma", "darwin", "brew upgrade terma"},
 		{"npm project", "/work/app/node_modules/@miradorlabs/terma/bin/terma", "darwin", "npm install --prefix '/work/app' @miradorlabs/terma@latest"},
 		{"custom directory", "/opt/my tools/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/opt/my tools' bash"},
+		{"another home's .local/bin", "/data/.local/bin/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/data/.local/bin' bash"},
+		{"another user's windows directory", `D:\old\AppData\Local\Programs\terma\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\old\AppData\Local\Programs\terma'; irm https://terma.ai/install.ps1 | iex`},
 		{"windows custom directory in capitals", `D:\Tools\TERMA.EXE`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\Tools'; irm https://terma.ai/install.ps1 | iex`},
 		{"windows custom directory", `D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; irm https://terma.ai/install.ps1 | iex`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TERMA_INSTALL_DIR", "")
+			t.Setenv("HOME", "/home/dev")
+			if tc.goos == "darwin" {
+				t.Setenv("HOME", "/Users/dev")
+			}
 			if got := upgradeCommand(tc.exe, "0.3.4", tc.goos); got != tc.want {
 				t.Errorf("upgradeCommand(%q, 0.3.4, %q) = %q, want %q", tc.exe, tc.goos, got, tc.want)
 			}
@@ -772,10 +962,29 @@ func TestUpgradeCommandByInstallMethod(t *testing.T) {
 // The installers honor TERMA_VERSION, so a shell that pins a retired release must not again.
 func TestUpgradeCommandClearsAPinnedVersion(t *testing.T) {
 	t.Setenv("TERMA_VERSION", "v0.3.3")
+	t.Setenv("TERMA_INSTALL_DIR", "")
+	t.Setenv("HOME", "/home/dev")
 	for _, tc := range []struct{ exe, goos, want string }{
 		{"/home/dev/.local/bin/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_VERSION= bash"},
 		{"/opt/terma/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_VERSION= TERMA_INSTALL_DIR='/opt/terma' bash"},
 		{`D:\tools\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'D:\tools'; $env:TERMA_VERSION = $null; irm https://terma.ai/install.ps1 | iex`},
+	} {
+		if got := upgradeCommand(tc.exe, "0.3.4", tc.goos); got != tc.want {
+			t.Errorf("upgradeCommand(%q) = %q, want %q", tc.exe, got, tc.want)
+		}
+	}
+}
+
+// The installers also honor TERMA_INSTALL_DIR, so where this shell sets it even the default
+// directory is named, or the upgrade lands in the other one.
+func TestUpgradeCommandOverridesAnExportedInstallDir(t *testing.T) {
+	t.Setenv("TERMA_VERSION", "")
+	t.Setenv("TERMA_INSTALL_DIR", "/elsewhere")
+	t.Setenv("HOME", "/home/dev")
+	t.Setenv("LOCALAPPDATA", `C:\Users\dev\AppData\Local`)
+	for _, tc := range []struct{ exe, goos, want string }{
+		{"/home/dev/.local/bin/terma", "linux", "curl -fsSL https://terma.ai/install.sh | TERMA_INSTALL_DIR='/home/dev/.local/bin' bash"},
+		{`C:\Users\dev\AppData\Local\Programs\terma\terma.exe`, "windows", `$env:TERMA_INSTALL_DIR = 'C:\Users\dev\AppData\Local\Programs\terma'; irm https://terma.ai/install.ps1 | iex`},
 	} {
 		if got := upgradeCommand(tc.exe, "0.3.4", tc.goos); got != tc.want {
 			t.Errorf("upgradeCommand(%q) = %q, want %q", tc.exe, got, tc.want)

@@ -159,6 +159,14 @@ func SaveRefreshed(dir, version string) error {
 	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version}, 0600)
 }
 
+// ForgetRefreshed drops SaveRefreshed's record, so the next command refreshes again.
+func ForgetRefreshed(dir string) error {
+	if err := os.Remove(statePath(dir, refreshedFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // Lock serializes update checks and replacements, failing at once when another holds it.
 func Lock(dir string) (func(), error) {
 	if err := os.MkdirAll(filepath.Join(dir, Dir), 0o700); err != nil {
