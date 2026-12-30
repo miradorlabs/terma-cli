@@ -17,9 +17,8 @@ const (
 
 type shipped struct {
 	accepted, requests int
-	refused            bool
 	undone             []spool.Event
-	err                error
+	refusal, err       error
 }
 
 type sendFunc func([]spool.Event) (allowed []spool.Event, err error)
@@ -56,12 +55,16 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, now time.Time) sh
 			break
 		}
 		allowed, err := out.try(send, refusedBefore[i:i+1])
-		if err != nil && len(allowed) > 0 {
-			e.RefusedAt, out.refused = now, true
-			again = append(again, e)
-		}
-		if err != nil && !refusedContent(err) {
+		switch {
+		case err == nil:
+			continue
+		case refusedContent(err):
+			e.RefusedAt, out.refusal = now, err
+		default:
 			out.err = err
+		}
+		if len(allowed) > 0 {
+			again = append(again, e)
 		}
 	}
 	out.undone = append(out.undone, again...)
@@ -111,12 +114,11 @@ func (o *shipped) search(send sendFunc, all []spool.Event, now time.Time) {
 		o.undone = append(o.undone, part...)
 	}
 	if o.accepted > 0 {
-		o.refused = true
 		for i := range refused {
 			refused[i].RefusedAt = now
 		}
 		if refusedContent(o.err) {
-			o.err = nil
+			o.refusal, o.err = o.err, nil
 		}
 	}
 	o.undone = append(o.undone, refused...)

@@ -247,6 +247,7 @@ func TestAFewRefusedEventsAheadDoNotHoldTheRest(t *testing.T) {
 
 func TestEverySplitRequestChecksWhereItMayGo(t *testing.T) {
 	for name, change := range map[string]func(*spoolRun, *fakeSignIn){
+		"the server moves":         func(run *spoolRun, _ *fakeSignIn) { run.cfg.OTLPURL = "http://127.0.0.1:1" },
 		"another account signs in": func(_ *spoolRun, s *fakeSignIn) { s.switchTo(bobLane) },
 		"the project is left": func(run *spoolRun, _ *fakeSignIn) {
 			run.m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error { s.Projects = nil; return nil })
@@ -430,5 +431,26 @@ func TestAServerThatAsksToWaitIsNotSearched(t *testing.T) {
 	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
 	if n := run.ingest.posts; n != 1 || run.m.pending() != 8 {
 		t.Errorf("%d requests and %d pending, want 1 and 8", n, run.m.pending())
+	}
+}
+
+func TestAFailedSignInKeepsTheHourOfTheLastRefusal(t *testing.T) {
+	run := newSpoolRun(t, func(string) int { return http.StatusUnauthorized })
+	run.markRefused(t, "ev-1")
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	run.answer(func(string) int { return http.StatusOK })
+	run.now = run.now.Add(time.Minute)
+	run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
+	if n := run.delivered("ev-1"); n != 1 {
+		t.Errorf("delivered %d times a minute after the sign-in was renewed, want once", n)
+	}
+}
+
+func TestARefusedEventIsReportedAsAFailure(t *testing.T) {
+	run := newSpoolRun(t, func(string) int { return http.StatusInternalServerError })
+	run.markRefused(t, "ev-1")
+	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, true, 0)
+	if res.Err == nil || len(res.Failures) != 1 || !res.Failures[0].RetryAt.IsZero() || !run.m.spool.RetryAt(retryDest(run.enr)).IsZero() {
+		t.Errorf("err %v, failures %+v; want the refusal reported and the project not held back", res.Err, res.Failures)
 	}
 }

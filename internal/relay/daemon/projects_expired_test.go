@@ -73,10 +73,11 @@ func TestRecordsMadeUnderAnExpiredPolicyWaitOnDiskForTheirAccount(t *testing.T) 
 				if rec.Code != http.StatusOK {
 					t.Fatalf("ingest = %d", rec.Code)
 				}
-				time.Sleep(time.Hour)
+				time.Sleep(2 * time.Second)
 				if queued := queuedProjectFiles(t, outboxDir); len(queued) != 1 {
 					t.Errorf("%d queued while the relay runs, want the record on disk before it stops", len(queued))
 				}
+				time.Sleep(time.Hour)
 				stop()
 				if queued := queuedProjectFiles(t, outboxDir); len(queued) != 1 || len(sent) != 0 {
 					t.Fatalf("after an hour under an expired policy: %d queued, %d sent; want the record kept on disk and unsent", len(queued), len(sent))

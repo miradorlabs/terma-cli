@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const traceTTL = time.Hour
@@ -322,7 +323,7 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			case res.Verdict == Discard:
 				r.dropStats(h.p.signal, res.Why.reason(), res.Blocker, h.p.records)
 				continue
-			case res.Verdict == SendNow || res.Why == WhyBlocked:
+			case res.Verdict == SendNow || res.Why == WhyBlocked && h.p.account != sendas.NoPersonLane:
 				tk := [3]string{pn.q.Enrollment, pn.c.Tool, h.p.account}
 				tr, cached := ready[tk]
 				if !cached {

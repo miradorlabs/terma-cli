@@ -293,6 +293,9 @@ func TestARateLimitNeverCountsAgainstARecord(t *testing.T) {
 				defer stop()
 				time.Sleep(6 * time.Hour)
 				limited := cloud.posts()
+				if header.Get("Retry-After") != "" && limited > 6*3600/90+1 {
+					t.Errorf("%d requests in six hours, more than one every 90 seconds", limited)
+				}
 				if most := 6 * 60; limited > most {
 					t.Errorf("%d requests in six hours of rate limiting, want at most %d", limited, most)
 				}
