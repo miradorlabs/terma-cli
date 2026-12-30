@@ -3,6 +3,33 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2026-12-30T06:21:09.120229948Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+246 −32 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -429,8 +429,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -474,7 +474,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n \n Batch\n@@ -755,8 +756,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -800,7 +801,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n \n Contributor\n",
+          "stats": {
+            "added_chars": 246,
+            "removed_chars": 32
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-30T05:52:42.734455874Z",
       "event": "changed",
       "changes": [
@@ -1726,59 +1753,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-20T12:41:24.916039967Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/features/tool retrieval",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "features",
-            "tool retrieval"
-          ],
-          "title": "Feature added: tool retrieval",
-          "impact": "notable",
-          "before": null,
-          "after": "tool retrieval",
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+132 −0 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -155,6 +155,13 @@\n   {% /section %}\n \n   {% section %}\n+  [**Tool retrieval**](/docs/tool-retrieval)\n+\n+  {% badge label=Supported (Preview) type=\"supported\" /%}\n+\n+  {% /section %}\n+\n+  {% section %}\n   [**URL context**](/docs/url-context)\n \n   {% badge type=\"supported\" /%}\n",
-          "stats": {
-            "added_chars": 132,
-            "removed_chars": 0
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-18T20:37:18.20454344Z",
-      "last": "2026-11-18T22:12:38.632505618Z",
-      "steps": 3
+      "last": "2026-11-20T12:41:24.916039967Z",
+      "steps": 4
     }
   ]
 }
