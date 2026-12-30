@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -204,11 +205,15 @@ func awaitRelay(ctx context.Context, dir string) bool {
 	return true
 }
 
-func (app *App) historyProfile() (string, string, error) {
+func (app *App) historyConfig() (*config.Config, error) {
 	if !app.stateReady() {
-		return "", "", &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errTornDown}
+		return nil, &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errTornDown}
 	}
-	cfg, err := app.loadConfig()
+	return app.loadConfig()
+}
+
+func (app *App) historyProfile() (string, string, error) {
+	cfg, err := app.historyConfig()
 	if err != nil {
 		return "", "", err
 	}

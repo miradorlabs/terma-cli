@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -33,6 +34,8 @@ type historyBackfillStatus struct {
 	LastError         string    `json:"last_error,omitempty"`
 	NextAttemptAt     time.Time `json:"next_attempt_at,omitzero"`
 	UpdatedAt         time.Time `json:"updated_at,omitzero"`
+
+	Refused backfillmeta.Refusal `json:"refused,omitzero"`
 }
 
 func (app *App) newHistoryStatusCommand() *cobra.Command {
@@ -65,9 +68,6 @@ func (app *App) newHistoryStatusCommand() *cobra.Command {
 				return enc.Encode(st)
 			}
 			renderHistoryStatus(cmd.OutOrStdout(), st)
-			if h := app.refusedHistory(); h != nil {
-				fmt.Fprintf(cmd.OutOrStdout(), "  Server: %s\n", h.Check().Detail)
-			}
 			return nil
 		},
 	}
@@ -76,10 +76,11 @@ func (app *App) newHistoryStatusCommand() *cobra.Command {
 }
 
 func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatus, error) {
-	account, profile, err := app.historyProfile()
+	cfg, err := app.historyConfig()
 	if err != nil {
 		return historyBackfillStatus{}, err
 	}
+	account, profile := app.profileLane(cfg), cfg.ProfileName
 	out := historyBackfillStatus{Profile: profile, State: backfillmeta.StateIdle}
 	if _, err := backfillmeta.Root(app.stateDir, account, profile); err != nil {
 		return out, nil
@@ -92,6 +93,9 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 		return out, nil
 	}
 	out.Queued, out.DesiredState, out.Generation = job.DesiredState != backfillmeta.DesiredIdle, job.DesiredState, job.Generation
+	if !jobSetupChanged(job, cfg, account) {
+		out.Refused = job.Refused
+	}
 	var prev backfillmeta.Status
 	if path, err := backfillmeta.DBPath(app.stateDir, account, profile); err == nil {
 		rctx, cancel := context.WithTimeout(ctx, historyStatusRead)
@@ -124,6 +128,10 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	}
 	fmt.Fprintf(w, "Background upload for profile %s: %s\n", st.Profile, st.State)
 	fmt.Fprintf(w, "  Sent: %d session(s), %s\n", st.SessionsDone, formatBytes(st.BytesSent))
+	if !st.Refused.Since.IsZero() {
+		h := doctor.History{Reason: st.Refused.Reason, Stopped: st.DesiredState == backfillmeta.DesiredPaused, NextAttempt: st.NextAttemptAt}
+		fmt.Fprintf(w, "  Server: %s\n", h.Check().Detail)
+	}
 	if st.SessionsRemaining > 0 {
 		fmt.Fprintf(w, "  Remaining: %d session(s)\n", st.SessionsRemaining)
 	}

@@ -44,9 +44,8 @@ func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool
 		serverKey && (job.ServerKeyProject != cfg.Project || job.ServerKeyAuthURL != cfg.ServerKeyAuthURL)
 }
 
-func (app *App) refusedHistory() *doctor.History {
-	cfg, err := app.loadConfig()
-	if err != nil || !app.stateReady() {
+func (app *App) refusedHistory(cfg *config.Config) *doctor.History {
+	if cfg == nil || !app.stateReady() {
 		return nil
 	}
 	lane := app.profileLane(cfg)

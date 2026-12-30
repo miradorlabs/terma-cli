@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
@@ -188,7 +189,7 @@ func TestAnUploadFromAnotherHomeEndsWhateverWasRefused(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	supervisedPass(t, fx)
-	if st, h := backgroundStatus(t), testApp.refusedHistory(); st.Queued || h != nil {
+	if st, h := backgroundStatus(t), refusedNow(t); st.Queued || h != nil {
 		t.Errorf("status = %+v, refusal = %+v; want the job ended until a new upload is asked for", st, h)
 	}
 }
@@ -213,7 +214,7 @@ func TestARefusalThatEndedIsForgottenWhileASessionIsActive(t *testing.T) {
 	modified(t, fx.cxPath, time.Now())
 	queueHistory(t)
 	supervisedPass(t, fx)
-	if testApp.refusedHistory() == nil {
+	if refusedNow(t) == nil {
 		t.Fatal("the refusal is not shown")
 	}
 	projectAnswers(fx, nil)
@@ -221,7 +222,7 @@ func TestARefusalThatEndedIsForgottenWhileASessionIsActive(t *testing.T) {
 	if n := fx.receivedBy("project-a"); n != 1 {
 		t.Fatalf("%d of 1 sessions arrived", n)
 	}
-	if st, h := backgroundStatus(t), testApp.refusedHistory(); !st.Queued || h != nil {
+	if st, h := backgroundStatus(t), refusedNow(t); !st.Queued || h != nil {
 		t.Errorf("status = %+v, refusal shown = %+v; want the job waiting for the active session only", st, h)
 	}
 }
@@ -273,7 +274,7 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 				t.Fatalf("status = %+v, want a paused upload", st)
 			}
 			for _, command := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
-				if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "paused after a week") || !strings.Contains(out, "terma history resume") {
+				if out, _ := runTerma(t, command...); !strings.Contains(out, "not now") || !strings.Contains(out, "paused after a week") || !strings.Contains(out, "terma history resume") || command[0] != "history" && !strings.Contains(out, "resume --profile default`") {
 					t.Errorf("%v does not show the paused upload and how to go on:\n%s", command, out)
 				}
 			}
@@ -281,7 +282,7 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 			if _, _, err := (termaRun{}).exec(t, append([]string{"history"}, strings.Fields(again)...)...); err != nil {
 				t.Fatal(err)
 			}
-			if h := testApp.refusedHistory(); h != nil {
+			if h := refusedNow(t); h != nil {
 				t.Errorf("after %s the refusal is still shown: %+v", again, h)
 			}
 			supervisedPass(t, fx)
@@ -298,15 +299,47 @@ func TestARefusedHistoryUploadPausesAfterAWeekAndSaysHowToGoOn(t *testing.T) {
 func TestARefusalKeepsTheRetriesOfAnUnreadableSession(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
-	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
-	modified(t, fx.cxPath, time.Now())
 	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--active-window", "3h"); err != nil {
 		t.Fatal(err)
 	}
-	supervisedPass(t, fx)
-	if wait := time.Until(backgroundStatus(t).NextAttemptAt); wait < 170*time.Minute {
-		t.Errorf("tried again in %s, want the usual 3 hours while a session waits", wait)
+	job := currentJob(t, fx)
+	store, err := history.OpenStoreForUpload(fx.stateDir, fx.account, "default")
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer func() { _ = store.Close() }()
+	sum := history.Summary{
+		SkippedSessions: map[string]int{history.SkipUnreadable: 1},
+		ProjectIssues:   []history.ProjectIssue{{ProjectLabel: "a", Reason: "not now", Refused: true}},
+	}
+	pass := func() backfillmeta.Job {
+		s := &supervisedRun{app: testApp, job: job, account: job.Account, profile: job.Profile}
+		if err := backfillmeta.SetWait(fx.stateDir, job, "", time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.finish(t.Context(), store, sum, nil); err != nil {
+			t.Fatal(err)
+		}
+		job = currentJob(t, fx)
+		return job
+	}
+	for n := 1; n < deferredConvergePasses; n++ {
+		if wait := time.Until(pass().NextAttemptAt); wait < 170*time.Minute {
+			t.Errorf("pass %d: tried again in %s, want the usual 3 hours for the unreadable session", n, wait)
+		}
+	}
+	if wait := time.Until(pass().NextAttemptAt); wait < 50*time.Minute || wait > 70*time.Minute {
+		t.Errorf("tried again in %s once only the refusal is left, want an hour", wait)
+	}
+}
+
+func refusedNow(t *testing.T) *doctor.History {
+	t.Helper()
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return testApp.refusedHistory(cfg)
 }
 
 func TestARefusedProjectDoesNotStopTheUploadOfAnother(t *testing.T) {
