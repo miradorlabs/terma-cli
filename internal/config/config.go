@@ -178,16 +178,16 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		{"app", cfg.AppURL},
 		{"otlp", cfg.OTLPURL},
 	} {
-		if err := validateEndpoint(endpoint.name, endpoint.value); err != nil {
+		if err := CheckEndpoint(endpoint.name, endpoint.value); err != nil {
 			return nil, err
 		}
 	}
 	return cfg, nil
 }
 
-func (c *Config) CheckMCPURL() error { return validateEndpoint("mcp", c.MCPURL) }
+func (c *Config) CheckMCPURL() error { return CheckEndpoint("mcp", c.MCPURL) }
 
-func validateEndpoint(name, raw string) error {
+func CheckEndpoint(name, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return fmt.Errorf("invalid %s URL %q: %w", name, raw, err)

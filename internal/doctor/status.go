@@ -179,7 +179,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			}
 			if projectID != "" {
 				if key := keyOf(p.Keys, projectID); key != "" {
-					line += ", sent with " + key
+					line += heldOrSent(s, key)
 				} else {
 					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
 					backendOK = false
@@ -219,6 +219,17 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		rep.Checks = append(rep.Checks, Check{Status: Warn, Fix: "terma doctor"})
 	}
 	return rep, nil
+}
+
+func heldOrSent(s SpoolState, key string) string {
+	const held = "held until the sign-in that recorded them is back"
+	switch {
+	case s.Held == 0:
+		return ", sent with " + key
+	case s.Held >= s.Queued:
+		return ", " + held
+	}
+	return fmt.Sprintf(", %d %s, the rest sent with %s", s.Held, held, key)
 }
 
 const captureOff = "the collection policy has not been refreshed for over a week"

@@ -95,6 +95,7 @@ type Relay struct {
 type SpoolState struct {
 	Open        bool
 	Queued      int
+	Held        int
 	WriteErr    error
 	NextAttempt time.Time
 	Windows     map[string]time.Time

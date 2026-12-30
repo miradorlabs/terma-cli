@@ -112,6 +112,7 @@ Every command is safe to run again.`,
 		app.newToolsCommand(),
 		app.newCoachCommand(),
 	)
+	refuseUnknownSubcommands(root)
 	return root
 }
 
