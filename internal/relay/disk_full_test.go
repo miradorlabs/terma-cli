@@ -103,9 +103,11 @@ func TestLossesAddToWhatTheFileAlreadyHolds(t *testing.T) {
 				t.Fatal(err)
 			}
 			before, _ := ReadOutboxLosses(dir)
-			r := newRelay(Options{Dir: dir, Token: token})
-			r.noteLosses(map[string]int{lostUnwritten: 1}, start.Add(-time.Minute))
-			r.noteLosses(map[string]int{lostUnwritten: 1}, start)
+			now := start.Add(-time.Minute)
+			r := newRelay(Options{Dir: dir, Token: token, Now: func() time.Time { return now }})
+			r.noteLosses(map[string]int{lostUnwritten: 1})
+			now = start
+			r.noteLosses(map[string]int{lostUnwritten: 1})
 			if data, err := os.ReadFile(path); err != nil || string(data) != tc.file {
 				t.Fatalf("the file became %q (%v) before a flush", data, err)
 			}
@@ -187,12 +189,12 @@ func TestSavedLossesSurviveAFileThatCannotBeUpdated(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			r := newRelay(Options{Dir: dir, Token: token})
-			r.recordLosses(map[string]int{"outbox_full": 3}, time.Now())
+			r.recordLosses(map[string]int{"outbox_full": 3})
 			path, blocked, restored := block(dir)
 			if err := os.Chmod(path, blocked); err != nil {
 				t.Fatal(err)
 			}
-			r.recordLosses(map[string]int{lostUnwritten: 2}, time.Now())
+			r.recordLosses(map[string]int{lostUnwritten: 2})
 			if err := os.Chmod(path, restored); err != nil {
 				t.Fatal(err)
 			}
@@ -217,7 +219,6 @@ func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
 	}{
 		"the first is within the window of the saved ones": {[]time.Duration{lossWindow - time.Minute, lossWindow + time.Minute}, 5},
 		"the first is past the window":                     {[]time.Duration{lossWindow + time.Minute, lossWindow + 2*time.Minute}, 2},
-		"the later one is reported first":                  {[]time.Duration{lossWindow + time.Minute, lossWindow - time.Minute}, 5},
 		"a quiet window between them":                      {[]time.Duration{time.Minute, lossWindow + 2*time.Minute}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -226,7 +227,8 @@ func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
 			if err := writeLosses(dir, OutboxLosses{}, lossesAt(map[string]int{lostUnwritten: 3}, saved)); err != nil {
 				t.Fatal(err)
 			}
-			r := newRelay(Options{Dir: dir, Token: token})
+			now := saved
+			r := newRelay(Options{Dir: dir, Token: token, Now: func() time.Time { return now }})
 			if err := os.Rename(dir, dir+".away"); err != nil {
 				t.Fatal(err)
 			}
@@ -234,7 +236,8 @@ func TestLossesThatWaitedForTheDiskKeepTheQuietWindow(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, after := range tc.lost {
-				r.recordLosses(map[string]int{lostUnwritten: 1}, saved.Add(after))
+				now = saved.Add(after)
+				r.recordLosses(map[string]int{lostUnwritten: 1})
 			}
 			if err := os.Remove(dir); err != nil {
 				t.Fatal(err)
@@ -257,7 +260,7 @@ func TestLossesNotedDuringShutdownAreSaved(t *testing.T) {
 	r := newRelay(Options{Dir: dir, Token: token})
 	r.wg.Go(func() {
 		<-r.stopping
-		r.noteLosses(map[string]int{lostUnwritten: 2}, time.Now())
+		r.noteLosses(map[string]int{lostUnwritten: 2})
 	})
 	cancel()
 	r.Run(ctx)

@@ -61,9 +61,6 @@ func (g lossGroup) followedBy(next lossGroup) lossGroup {
 	if next.Last.After(g.Last) {
 		g.Last = next.Last
 	}
-	if next.first.Before(g.first) {
-		g.first = next.first
-	}
 	g.Counts = counts
 	return g
 }
@@ -74,10 +71,10 @@ func lossesAt(lost map[string]int, at time.Time) lossGroup {
 	return lossGroup{OutboxLosses: OutboxLosses{Counts: counts, Last: at.UTC()}, first: at.UTC()}
 }
 
-func (r *Relay) noteLosses(lost map[string]int, at time.Time) {
+func (r *Relay) noteLosses(lost map[string]int) {
 	r.lossMu.Lock()
 	defer r.lossMu.Unlock()
-	r.unwritten = r.unwritten.followedBy(lossesAt(lost, at))
+	r.unwritten = r.unwritten.followedBy(lossesAt(lost, r.opts.Now()))
 }
 
 func (r *Relay) flushLosses() {
@@ -104,8 +101,8 @@ func (r *Relay) flushLosses() {
 	}
 }
 
-func (r *Relay) recordLosses(lost map[string]int, now time.Time) {
-	r.noteLosses(lost, now)
+func (r *Relay) recordLosses(lost map[string]int) {
+	r.noteLosses(lost)
 	r.flushLosses()
 }
 

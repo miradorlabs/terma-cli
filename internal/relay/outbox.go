@@ -254,7 +254,7 @@ func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
 	removed := map[route][]entry{}
 	projectRemoved := map[projectRoute][]entry{}
 	lost := map[string]int{}
-	defer func() { r.recordLosses(lost, now) }()
+	defer func() { r.recordLosses(lost) }()
 	drop := func(q queued, why string) {
 		if os.Remove(q.path) == nil {
 			r.stats.dropped(q.e.signal, why, q.e.records)

@@ -87,7 +87,7 @@ func (r *Relay) dropHeldAtExit() {
 	lost := r.policyLost
 	r.policyLost = 0
 	r.mu.Unlock()
-	defer func() { r.recordLosses(map[string]int{lostPolicyTimeout: lost}, r.opts.Now()) }()
+	defer func() { r.recordLosses(map[string]int{lostPolicyTimeout: lost}) }()
 	for key, parts := range held {
 		for _, h := range parts {
 			v := r.judge(key, h.p)

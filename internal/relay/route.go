@@ -267,7 +267,7 @@ var guideKeys = []string{semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, 
 
 func (r *Relay) lose(p *part) {
 	r.stats.dropped(p.signal, p.lost, p.records)
-	r.noteLosses(map[string]int{p.lost: p.records}, r.opts.Now())
+	r.noteLosses(map[string]int{p.lost: p.records})
 }
 
 func (r *Relay) ranIn(c claim.Claim, p *part, how attribution) claim.Claim {
