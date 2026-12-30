@@ -451,7 +451,7 @@ func startRelay(t *testing.T, stateDir, record string) (running func() bool) {
 	t.Helper()
 	running = queueRelay(t, stateDir, record, 1<<30) // no process's pid
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		if _, err := os.Stat(filepath.Join(claim.Dir(stateDir), daemon.RunFile)); err == nil {
+		if data, _ := os.ReadFile(filepath.Join(claim.Dir(stateDir), daemon.RunFile)); len(data) > 0 {
 			return running
 		}
 		if time.Now().After(deadline) {
