@@ -17,6 +17,7 @@ var outboxLosses = []struct{ reason, what string }{
 	{"signed_out", "collected while signed out"},
 	{"unreadable", "collected while the sign-in could not be read"},
 	{"turn_ended", "model calls in turns that ended before a hook of theirs read them"},
+	{"too_large", "too large for the server to accept"},
 	{"no_destination", "with no routed destination"},
 }
 

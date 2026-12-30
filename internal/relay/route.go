@@ -169,7 +169,9 @@ func (r *Relay) deliver(v verdict, p *part) {
 	if v.q == nil {
 		r.deliverAttributed(v.c, v.pol, p, v.how)
 	} else if r.dress(v.pol, p, v.q.Project, v.c, v.how) {
-		r.enqueueProject(*v.q, v.c.Tool, p)
+		for _, piece := range fit(p) {
+			r.enqueueProject(*v.q, v.c.Tool, piece)
+		}
 	}
 }
 
@@ -181,7 +183,10 @@ func (r *Relay) deliverAttributed(c claim.Claim, pol Policy, p *part, how attrib
 	if !r.dress(pol, p, c.ProjectID, r.ranIn(c, p, how), how) {
 		return
 	}
-	r.enqueue(c, p, nonZeroTime(p.arrived, r.opts.Now()))
+	at := nonZeroTime(p.arrived, r.opts.Now())
+	for _, piece := range fit(p) {
+		r.enqueue(c, piece, at)
+	}
 }
 
 func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how attribution) bool {

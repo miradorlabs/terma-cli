@@ -497,10 +497,11 @@ func TestDoctorReportsOutboxLosses(t *testing.T) {
 	}
 	signedOut := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} },
 		Relay: func() Relay {
-			return Relay{OutboxLosses: map[string]int{"signed_out": 4, "unreadable": 1}, OutboxLossAt: time.Now()}
+			return Relay{OutboxLosses: map[string]int{"signed_out": 4, "unreadable": 1, "too_large": 5}, OutboxLossAt: time.Now()}
 		}})
 	c = check(Run(t.Context(), signedOut, Progress{}), KeyOutbox)
 	if c.Status != Warn || c.Fix != "terma login" || !strings.Contains(c.Detail, "4 collected while signed out") ||
+		!strings.Contains(c.Detail, "5 too large for the server to accept") ||
 		!strings.Contains(c.Detail, "1 collected while the sign-in could not be read") {
 		t.Fatalf("check = %+v", c)
 	}
