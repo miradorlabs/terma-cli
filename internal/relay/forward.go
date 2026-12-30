@@ -36,7 +36,7 @@ type sender struct {
 	keyless bool
 
 	refused  map[string]*refusedEntry
-	lastSent time.Time
+	accepted map[Signal]time.Time
 
 	route route
 
@@ -93,7 +93,7 @@ func (s *sender) busy() bool {
 	defer s.mu.Unlock()
 	now := time.Now()
 	for _, q := range s.queue {
-		if slices.ContainsFunc(q, func(e entry) bool { return !s.waitsLocked(e, now) }) {
+		if slices.ContainsFunc(q, func(e entry) bool { return !s.settledLocked(e, now) }) {
 			return !s.keyless
 		}
 	}
@@ -170,9 +170,9 @@ func (s *sender) loop() {
 			limit = 1
 		}
 		entries, idle := s.nextBatch(limit)
-		entries = s.apart(entries)
+		entries = s.withoutRefused(entries)
 		if len(entries) == 0 {
-			if idle == 0 || s.retryOldestSuspect() {
+			if idle == 0 || idle == idleWait && s.retryOldestRefused() {
 				continue
 			}
 			if stopping() {
@@ -247,9 +247,10 @@ func (s *sender) loop() {
 				s.r.stats.add("upstream_rejected."+string(batch[0].signal), int(rejected))
 			}
 			s.removeFiles(batch)
-			s.delivered()
+			s.delivered(batch[0].signal)
 			single, backoff = false, 0
 			failures, alone = 0, max(0, alone-1)
+			mergeBytes = max(mergeBytes, mergeAfter(size, took))
 		case aborted:
 			continue
 		case refused:
@@ -258,7 +259,9 @@ func (s *sender) loop() {
 				continue
 			}
 			single = false
-			s.setAside(batch[0], detail)
+			s.r.stats.dropped(batch[0].signal, "upstream_"+detail, batch[0].records)
+			s.r.warnf("upstream %s refused %d %s: %s", s.name, batch[0].records, batch[0].signal, detail)
+			s.buryFile(batch[0])
 		case keyless:
 			s.setKeyless(true)
 			backoff = 0
@@ -293,17 +296,17 @@ func (s *sender) loop() {
 				return
 			}
 			if wait == 0 {
-				failures++
-			}
-			if failures >= stuckAttempts && len(batch) > 1 {
-				alone = len(batch)
-			} else if failures >= stuckAttempts || s.wasRefused(batch[0]) {
-				alone = max(0, alone-1)
-				if refusals := s.stepOver(batch[0]); refusals >= maxRefusals {
-					s.setAside(batch[0], "kept_refusing")
-					continue
-				} else if refusals > 0 {
-					continue
+				before := s.wasRefused(batch[0])
+				if !before {
+					failures++
+				}
+				if len(batch) > 1 && failures >= stuckAttempts {
+					alone = len(batch)
+				} else if before || failures >= stuckAttempts {
+					alone = max(0, alone-1)
+					if s.stepAside(batch[0]) {
+						backoff = 0
+					}
 				}
 			}
 			backoff = nextBackoff(backoff, wait)

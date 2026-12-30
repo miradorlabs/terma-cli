@@ -64,7 +64,7 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	switch code := resp.StatusCode; {
 	case code != http.StatusRequestEntityTooLarge && sendas.IsWebPage(resp.Header.Get("Content-Type"), answer):
-		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
+		return retry, max(minBackoff, retryAfter(resp.Header.Get("Retry-After"))), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
 	case code/100 == 2:
 		return sent, 0, "", partialSuccess(answer)
 	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:
@@ -81,7 +81,9 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this project", reason), 0
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
-	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:
+	case code == http.StatusTooManyRequests:
+		return retry, max(minBackoff, retryAfter(resp.Header.Get("Retry-After"))), "HTTP 429", 0
+	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusNotFound || code >= 500:
 		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d", code), 0
 	default:
 		return refused, 0, "refused_" + strconv.Itoa(code), 0

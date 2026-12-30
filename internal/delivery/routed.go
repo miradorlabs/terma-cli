@@ -39,7 +39,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			noDest = append(noDest, e)
 			continue
 		}
-		if !p.force && e.Refusals > 0 && now.Before(e.RefusedAt.Add(refusedRetry)) {
+		if !p.force && now.Before(e.RefusedAt.Add(refusedRetry)) {
 			later = append(later, e)
 			continue
 		}
@@ -109,16 +109,9 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		for i, job := range jobs {
 			out := outcomes[i]
 			held = append(held, out.reheld...)
+			undelivered = append(undelivered, out.undone...)
 			if out.deferred {
-				undelivered = append(undelivered, out.sendRaw...)
 				errs = append(errs, out.err)
-				continue
-			}
-			if !out.sent {
-				continue
-			}
-			undelivered = append(undelivered, p.keepRefused(out.shipped)...)
-			if out.accepted == 0 && out.err == nil {
 				continue
 			}
 			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.accepted, out.err); recErr != nil {
@@ -148,11 +141,9 @@ type parcelJob struct {
 }
 
 type parcelOutcome struct {
-	sent     bool
 	deferred bool
 	project  routing.Project
 	endpoint string
-	sendRaw  []spool.Event
 	reheld   []spool.Event
 	shipped
 }
@@ -175,7 +166,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		headroom := min(maxAckHeadroom, max(minAckHeadroom, rem/5))
 		if rem <= headroom {
 			for i, job := range jobs {
-				outcomes[i] = parcelOutcome{deferred: true, sendRaw: job.pc.raw, shipped: shipped{err: context.DeadlineExceeded}}
+				outcomes[i] = parcelOutcome{deferred: true, shipped: shipped{undone: job.pc.raw, err: context.DeadlineExceeded}}
 			}
 			return outcomes
 		}
@@ -189,20 +180,21 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 	}
 
 	var mu sync.Mutex
-	runOne := func(i int, job parcelJob) {
+	send := func(ctx context.Context, job parcelJob, part shipment, out *parcelOutcome) (int, error) {
 		mu.Lock()
-		project, sendEvents, sendRaw, reheld := p.revalidate(job.pc, lane)
+		pc := *job.pc
+		pc.raw, pc.events = part.raw, part.events
+		project, sendEvents, sendRaw, reheld := p.revalidate(&pc, lane)
 		var sender *otlpSender
 		var wireEvents []spool.Event
-		var endpoint string
 		if len(sendEvents) > 0 {
 			if p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
-				endpoint = p.r.Endpoint(job.cfg, project.ProjectID)
+				out.project, out.endpoint = project, p.r.Endpoint(job.cfg, project.ProjectID)
 				sender = &otlpSender{
-					Endpoint:    endpoint,
+					Endpoint:    out.endpoint,
 					APIKey:      job.key,
 					ProjectID:   project.ProjectID,
 					NameProject: !p.serverKey,
@@ -210,7 +202,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 					HTTP:        p.http,
 				}
 				if !p.serverKey && p.r.EnrolledUser != nil {
-					sender.UserID = p.r.EnrolledUser(job.pc.profile, project, endpoint, p.account)
+					sender.UserID = p.r.EnrolledUser(job.pc.profile, project, out.endpoint, p.account)
 				}
 				wireEvents = wire(sendEvents)
 			}
@@ -220,24 +212,28 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 			sendEvents = nil
 		}
 		mu.Unlock()
-
 		if len(sendEvents) == 0 {
-			outcomes[i] = parcelOutcome{reheld: reheld}
-			return
+			out.reheld = append(out.reheld, reheld...)
+			return 0, nil
 		}
+		if _, err := sender.Send(ctx, wireEvents); err != nil {
+			return 0, err
+		}
+		out.reheld = append(out.reheld, reheld...)
+		return len(sendEvents), nil
+	}
+	runOne := func(i int, job parcelJob) {
 		reqCtx := sendCtx
 		if waveTimeout > 0 {
 			var cancelReq context.CancelFunc
 			reqCtx, cancelReq = context.WithTimeout(sendCtx, waveTimeout)
 			defer cancelReq()
 		}
-		outcomes[i] = parcelOutcome{
-			sent:     true,
-			project:  project,
-			endpoint: endpoint,
-			reheld:   reheld,
-			shipped:  ship(reqCtx, sender.Send, shipment{sendRaw, wireEvents}, !p.s.RetryAt(job.dest).IsZero()),
-		}
+		out := &outcomes[i]
+		failedBefore := !p.s.RetryAt(job.dest).IsZero()
+		out.shipped = ship(func(part shipment) (int, error) {
+			return send(reqCtx, job, part, out)
+		}, shipment{job.pc.raw, job.pc.events}, failedBefore, p.r.currentTime())
 	}
 
 	if len(jobs) == 1 || limit == 1 {

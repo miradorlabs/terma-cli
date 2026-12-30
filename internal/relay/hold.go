@@ -326,7 +326,7 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 				tk := [3]string{pn.q.Enrollment, pn.c.Tool, h.p.account}
 				tr, cached := ready[tk]
 				if !cached {
-					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], true)
+					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], res.Verdict == SendNow)
 					ready[tk] = tr
 				}
 				if tr.ok {

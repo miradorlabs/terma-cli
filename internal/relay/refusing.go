@@ -1,26 +1,37 @@
 package relay
 
-import (
-	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/sendas"
-)
+import "time"
 
 const (
 	stuckAttempts = 5
 	refusedRetry  = time.Hour
-	maxRefusals   = 24
 )
 
 type refusedEntry struct {
-	refusals int
-	tried    time.Time
-	next     time.Time
+	signal      Signal
+	tried, next time.Time
+	alone       bool
+}
+
+func (s *sender) readyLocked(q []entry, limit int, now time.Time) (ready []entry) {
+	for _, e := range q {
+		if len(ready) == limit {
+			break
+		}
+		if !s.waitsLocked(e, now) {
+			ready = append(ready, e)
+		}
+	}
+	return ready
 }
 
 func (s *sender) waitsLocked(e entry, now time.Time) bool {
 	p := s.refused[e.name]
 	return p != nil && now.Before(p.next)
+}
+
+func (s *sender) settledLocked(e entry, now time.Time) bool {
+	return s.waitsLocked(e, now) && s.refused[e.name].alone
 }
 
 func (s *sender) wasRefused(e entry) bool {
@@ -29,7 +40,7 @@ func (s *sender) wasRefused(e entry) bool {
 	return s.refused[e.name] != nil
 }
 
-func (s *sender) apart(entries []entry) []entry {
+func (s *sender) withoutRefused(entries []entry) []entry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, e := range entries {
@@ -40,7 +51,7 @@ func (s *sender) apart(entries []entry) []entry {
 	return entries
 }
 
-func (s *sender) stepOver(e entry) (refusals int) {
+func (s *sender) stepAside(e entry) (alone bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -49,36 +60,37 @@ func (s *sender) stepOver(e entry) (refusals int) {
 		if s.refused == nil {
 			s.refused = map[string]*refusedEntry{}
 		}
-		p = &refusedEntry{}
+		p = &refusedEntry{signal: e.signal}
 		s.refused[e.name] = p
-	} else if s.lastSent.After(p.tried) {
-		p.refusals++
+	} else {
+		p.alone = s.accepted[e.signal].After(p.tried)
 	}
 	p.tried, p.next = now, now.Add(refusedRetry)
-	return p.refusals
+	return p.alone
 }
 
-func (s *sender) delivered() {
+func (s *sender) delivered(sig Signal) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.lastSent = time.Now()
+	if s.accepted == nil {
+		s.accepted = map[Signal]time.Time{}
+	}
+	s.accepted[sig] = time.Now()
 	for _, p := range s.refused {
-		if p.refusals == 0 {
+		if p.signal == sig && !p.alone {
 			p.next = time.Time{}
 		}
 	}
 }
 
-func (s *sender) retryOldestSuspect() bool {
+func (s *sender) retryOldestRefused() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
 	var oldest *refusedEntry
-	for _, q := range s.queue {
-		for _, e := range q {
-			if p := s.refused[e.name]; p != nil && p.refusals == 0 && now.Before(p.next) && (oldest == nil || p.tried.Before(oldest.tried)) {
-				oldest = p
-			}
+	for _, p := range s.refused {
+		if !p.alone && now.Before(p.next) && (oldest == nil || p.tried.Before(oldest.tried)) {
+			oldest = p
 		}
 	}
 	if oldest == nil {
@@ -86,11 +98,4 @@ func (s *sender) retryOldestSuspect() bool {
 	}
 	oldest.next = time.Time{}
 	return true
-}
-
-func (s *sender) setAside(e entry, detail string) {
-	s.r.stats.dropped(e.signal, "upstream_"+detail, e.records)
-	s.r.recordLosses(map[string]int{sendas.LostRefused: e.records}, s.r.opts.Now())
-	s.r.warnf("upstream %s refused %d %s: %s; set aside", s.name, e.records, e.signal, detail)
-	s.buryFile(e)
 }

@@ -15,35 +15,55 @@ import (
 	"testing/synctest"
 	"time"
 
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
-	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 type fakeCloud struct {
 	mu     sync.Mutex
 	answer func(body string) (int, error)
+	header http.Header
 	got    map[string]int
+	bodies []string
+}
+
+func (c *fakeCloud) posts() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.bodies)
+}
+
+func (c *fakeCloud) tries(word string) (n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, b := range c.bodies {
+		if strings.Contains(b, word) {
+			n++
+		}
+	}
+	return n
 }
 
 func (c *fakeCloud) RoundTrip(req *http.Request) (*http.Response, error) {
 	body, _ := io.ReadAll(req.Body)
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.bodies = append(c.bodies, string(body))
 	code, err := c.answer(string(body))
 	if err != nil {
 		return nil, err
 	}
 	if code == http.StatusOK {
 		for _, word := range strings.FieldsFunc(string(body), func(r rune) bool { return r != '-' && (r < 'a' || r > 'z') && (r < '0' || r > '9') }) {
-			if strings.HasPrefix(word, "rec-") {
-				c.got[word]++
-			}
+			c.got[word]++
 		}
 	}
-	return &http.Response{StatusCode: code, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(nil)), Request: req}, nil
+	return &http.Response{StatusCode: code, Header: c.header.Clone(), Body: io.NopCloser(bytes.NewReader(nil)), Request: req}, nil
 }
 
 func (c *fakeCloud) set(answer func(string) (int, error)) {
@@ -125,6 +145,10 @@ func inEveryQueue(t *testing.T, test func(t *testing.T, cloud *fakeCloud, queue 
 					return func(name string) {
 						r.deliverMu.Lock()
 						defer r.deliverMu.Unlock()
+						if name == "metric" {
+							layout.send(r, &part{signal: Metrics, records: 1, account: accountA, msg: oneSessionMetric("s1", name)})
+							return
+						}
 						layout.send(r, &part{signal: Logs, records: 1, account: accountA, msg: oneSessionLog("s1", name)})
 					}, func() { cancel(); <-done }
 				}
@@ -166,50 +190,74 @@ func TestARecordTheServerKeepsRefusingDoesNotBlockTheOthers(t *testing.T) {
 				if missing := cloud.missing(good); len(missing) > 0 {
 					t.Fatalf("%d good records still wait behind the refused ones: %v", len(missing), missing)
 				}
-				if n := countFiles(t, filepath.Join(dir, deadDir)); n != 0 {
-					t.Fatalf("%d records set aside after ten minutes", n)
+				before := cloud.tries("bad-1")
+				for range 48 * 4 {
+					work("live")
+					time.Sleep(15 * time.Minute)
 				}
-				workFor := func(hours int) {
-					for range hours * 4 {
-						work("live")
-						time.Sleep(15 * time.Minute)
-					}
+				if n := cloud.tries("bad-1") - before; n < 40 || n > 60 {
+					t.Errorf("a refused record was tried %d times in two days, want about once an hour", n)
 				}
-				workFor(12)
-				if n := countFiles(t, dir); n != 2 {
-					t.Fatalf("%d records kept after half a day of refusals, want both", n)
+				if n, dead := countFiles(t, dir), countFiles(t, filepath.Join(dir, deadDir)); n != 2 || dead != 0 {
+					t.Fatalf("%d records kept and %d given up after two days of refusals, want both kept", n, dead)
 				}
-				workFor(14)
-				losses, err := ReadOutboxLosses(dir)
-				if err != nil || losses.Counts[sendas.LostRefused] != 2 || countFiles(t, filepath.Join(dir, deadDir)) != 2 || countFiles(t, dir) != 2 {
-					t.Fatalf("losses %+v (%v), %d files of which %d set aside; want both records set aside and counted", losses, err, countFiles(t, dir), countFiles(t, filepath.Join(dir, deadDir)))
+				cloud.set(always(http.StatusOK))
+				time.Sleep(time.Hour + time.Minute)
+				if missing := cloud.missing([]string{"bad-1", "bad-2"}); len(missing) > 0 || countFiles(t, dir) != 0 {
+					t.Fatalf("never delivered: %v; %d files left", missing, countFiles(t, dir))
 				}
 			})
 		})
 	}
 }
 
-func TestARecordAcceptedAfterRefusalsIsNotLost(t *testing.T) {
+func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), dir string) {
 		cloud.answer = func(body string) (int, error) {
-			if strings.Contains(body, "rec-000") {
-				return http.StatusInternalServerError, nil
+			if strings.Contains(body, "rec-") {
+				return http.StatusServiceUnavailable, nil
 			}
 			return http.StatusOK, nil
 		}
-		queue(records(0, 10)...)
+		queue(records(0, 30)...)
 		work, stop := start()
 		defer stop()
-		for range 20 {
-			work("live")
-			time.Sleep(time.Hour)
+		for range 26 * 4 {
+			work("metric")
+			time.Sleep(15 * time.Minute)
+		}
+		if missing := cloud.missing([]string{"metric"}); len(missing) > 0 {
+			t.Fatal("the metrics waited behind the refused logs")
 		}
 		cloud.set(always(http.StatusOK))
-		time.Sleep(time.Hour + time.Minute)
-		if missing := cloud.missing(records(0, 10)); len(missing) > 0 || countFiles(t, dir) != 0 {
-			t.Fatalf("never delivered: %v; %d files left", missing, countFiles(t, dir))
+		time.Sleep(5 * time.Minute)
+		if missing := cloud.missing(records(0, 30)); len(missing) > 0 || countFiles(t, dir) != 0 {
+			t.Fatalf("five minutes after recovery %d logs still wait, %d files left", len(missing), countFiles(t, dir))
 		}
 	})
+}
+
+func TestARateLimitNeverCountsAgainstARecord(t *testing.T) {
+	for name, header := range map[string]http.Header{"429": {}, "429 with a delay": {"Retry-After": {"90"}}} {
+		t.Run(name, func(t *testing.T) {
+			inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), dir string) {
+				cloud.answer, cloud.header = always(http.StatusTooManyRequests), header
+				queue(records(0, 30)...)
+				_, stop := start()
+				defer stop()
+				time.Sleep(6 * time.Hour)
+				limited := cloud.posts()
+				if most := 6 * 60; limited > most {
+					t.Errorf("%d requests in six hours of rate limiting, want at most %d", limited, most)
+				}
+				cloud.set(always(http.StatusOK))
+				time.Sleep(5 * time.Minute)
+				if missing := cloud.missing(records(0, 30)); len(missing) > 0 || cloud.posts() != limited+1 {
+					t.Fatalf("%d records missing after %d more requests, want all in one", len(missing), cloud.posts()-limited)
+				}
+			})
+		})
+	}
 }
 
 func TestALongOutageLosesNothing(t *testing.T) {
@@ -242,4 +290,15 @@ func TestALongOutageLosesNothing(t *testing.T) {
 			})
 		})
 	}
+}
+
+func oneSessionMetric(session, name string) *metricspb.MetricsData {
+	return &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", session)}},
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+			Name: name, Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{DataPoints: []*metricspb.NumberDataPoint{{
+				TimeUnixNano: uint64(time.Now().UnixNano()), Value: &metricspb.NumberDataPoint_AsInt{AsInt: 1},
+			}}}},
+		}}}},
+	}}}
 }

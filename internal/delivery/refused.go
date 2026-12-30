@@ -1,130 +1,122 @@
 package delivery
 
 import (
-	"context"
 	"errors"
-	"math/bits"
 	"net/http"
+	"slices"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 const (
-	refusedRetry = time.Hour
-	maxRefusals  = 24
+	refusedRetry  = time.Hour
+	searchLimit   = 16
+	barrenLimit   = 4
+	barrenHalving = 2
 )
 
-type shipment struct {
-	raw, wire []spool.Event
-}
+type shipment struct{ raw, events []spool.Event }
 
-func (s shipment) cut(lo, hi int) shipment { return shipment{s.raw[lo:hi], s.wire[lo:hi]} }
+func (s shipment) cut(lo, hi int) shipment { return shipment{s.raw[lo:hi], s.events[lo:hi]} }
 
 func (s *shipment) add(o shipment) {
 	s.raw = append(s.raw, o.raw...)
-	s.wire = append(s.wire, o.wire...)
+	s.events = append(s.events, o.events...)
 }
-
-type sendFunc = func(context.Context, []spool.Event) ([]spool.Event, error)
 
 type shipped struct {
 	accepted int
-	unsent   []spool.Event
-	refused  []spool.Event
+	undone   []spool.Event
 	err      error
 }
+
+type sendFunc func(shipment) (sent int, err error)
 
 func refusedContent(err error) bool {
 	ingest, ok := errors.AsType[*IngestError](err)
 	return ok && !ingest.KeyRefused() && !ingest.Retired() && ingest.Status != http.StatusTooManyRequests
 }
 
-func ship(ctx context.Context, send sendFunc, all shipment, failedBefore bool) shipped {
-	var fresh, suspects shipment
+func ship(send sendFunc, all shipment, failedBefore bool, now time.Time) shipped {
+	var fresh, refusedBefore shipment
 	for i, e := range all.raw {
-		if one := all.cut(i, i+1); e.Refusals > 0 {
-			suspects.add(one)
-		} else {
+		if one := all.cut(i, i+1); e.RefusedAt.IsZero() {
 			fresh.add(one)
+		} else {
+			refusedBefore.add(one)
 		}
 	}
 	var out shipped
 	if n := len(fresh.raw); n > 0 {
-		_, out.err = send(ctx, fresh.wire)
+		sent, err := send(fresh)
 		switch {
-		case out.err == nil:
-			out.accepted = n
-		case failedBefore && n > 1 && refusedContent(out.err):
-			out.sendApart(ctx, send, fresh)
+		case err == nil:
+			out.accepted = sent
+		case failedBefore && n > 1 && refusedContent(err):
+			out.search(send, fresh, now)
 		default:
-			out.unsent = fresh.raw
+			out.undone, out.err = fresh.raw, err
 		}
 	}
-	for i, e := range suspects.raw {
-		if out.err != nil {
-			out.unsent = append(out.unsent, e)
-			continue
+	for i, e := range refusedBefore.raw {
+		if out.err != nil || i >= barrenLimit {
+			out.undone = append(out.undone, refusedBefore.raw[i:]...)
+			break
 		}
-		switch _, err := send(ctx, suspects.wire[i:i+1]); {
-		case err == nil:
-			out.accepted++
-		case refusedContent(err):
-			out.refused = append(out.refused, e)
-		default:
-			out.unsent = append(out.unsent, e)
-			out.err = err
+		sent, err := send(refusedBefore.cut(i, i+1))
+		out.accepted += sent
+		if err != nil {
+			e.RefusedAt = now
+			out.undone = append(out.undone, e)
+			if !refusedContent(err) {
+				out.err = err
+			}
 		}
 	}
 	return out
 }
 
-func (o *shipped) sendApart(ctx context.Context, send sendFunc, all shipment) {
-	n := len(all.raw)
-	refusals := 0
-	pending := []shipment{all.cut(0, n/2), all.cut(n/2, n)}
-	for len(pending) > 0 {
+func (o *shipped) search(send sendFunc, all shipment, now time.Time) {
+	half := len(all.raw) / 2
+	pending := []shipment{all.cut(0, half), all.cut(half, len(all.raw))}
+	var refused []spool.Event
+	failures := 0
+	for tries := 0; len(pending) > 0 && tries < searchLimit; tries++ {
 		part := pending[0]
-		_, err := send(ctx, part.wire)
+		pending = pending[1:]
+		if o.accepted == 0 && failures >= barrenHalving && len(part.raw) > 1 {
+			pending = slices.Insert(pending, 0, part.cut(1, len(part.raw)))
+			part = part.cut(0, 1)
+		}
+		sent, err := send(part)
 		if err == nil {
-			o.accepted += len(part.raw)
-			pending = pending[1:]
+			o.accepted += sent
 			continue
 		}
-		if refusals++; !refusedContent(err) || o.accepted == 0 && refusals > bits.Len(uint(n))+1 {
+		o.err = err
+		if n := len(part.raw); n == 1 && refusedContent(err) {
+			refused = append(refused, part.raw[0])
+		} else if refusedContent(err) {
+			pending = slices.Insert(pending, 0, part.cut(0, n/2), part.cut(n/2, n))
+		} else {
+			pending = slices.Insert(pending, 0, part)
 			break
 		}
-		pending = pending[1:]
-		if half := len(part.raw) / 2; half > 0 {
-			pending = append([]shipment{part.cut(0, half), part.cut(half, len(part.raw))}, pending...)
-		} else {
-			o.refused = append(o.refused, part.raw[0])
+		if failures++; o.accepted == 0 && failures >= barrenLimit {
+			break
 		}
 	}
 	for _, part := range pending {
-		o.unsent = append(o.unsent, part.raw...)
+		o.undone = append(o.undone, part.raw...)
 	}
-	if o.accepted == 0 {
-		o.unsent, o.refused = all.raw, nil
-		return
-	}
-	o.err = nil
-}
-
-func (p *pass) keepRefused(out shipped) []spool.Event {
-	now := p.r.currentTime()
-	keep := out.unsent
-	for _, e := range out.refused {
-		if out.accepted > 0 {
-			e.Refusals++
+	if o.accepted > 0 {
+		for i := range refused {
+			refused[i].RefusedAt = now
 		}
-		e.RefusedAt = now
-		if e.Refusals >= maxRefusals && p.s.CountLost(sendas.LostRefused, 1) == nil {
-			p.res.Refused++
-			continue
+		if refusedContent(o.err) {
+			o.err = nil
 		}
-		keep = append(keep, e)
 	}
-	return keep
+	o.undone = append(o.undone, refused...)
 }

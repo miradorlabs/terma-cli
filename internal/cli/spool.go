@@ -172,9 +172,6 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 	if res.Dropped > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("dropped %d unreadable", res.Dropped))
 	}
-	if res.Refused > 0 {
-		undelivered = append(undelivered, fmt.Sprintf("dropped %d the server kept refusing", res.Refused))
-	}
 	if res.Withheld > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("withheld %d by capture policy", res.Withheld))
 	}

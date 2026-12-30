@@ -22,7 +22,6 @@ const (
 	LostAccountConflict = "account_conflict"
 	LostAmbiguousPush   = "ambiguous_push"
 	LostTurnEnded       = "turn_ended"
-	LostRefused         = "refused"
 )
 
 const NoPersonLane = "no_person"

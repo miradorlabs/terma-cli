@@ -42,14 +42,12 @@ func (s *sender) next(limit int) []entry {
 	var head []entry
 	now := time.Now()
 	for _, q := range s.queue {
-		if len(s.refused) > 0 {
-			q = slices.DeleteFunc(slices.Clone(q), func(e entry) bool { return s.waitsLocked(e, now) })
-		}
+		q = s.readyLocked(q, limit, now)
 		if len(q) > 0 && (head == nil || q[0].name < head[0].name) {
 			head = q
 		}
 	}
-	return slices.Clone(head[:min(limit, len(head))])
+	return head
 }
 
 func (s *sender) forget(batch []entry) {
