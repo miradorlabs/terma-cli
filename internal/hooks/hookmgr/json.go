@@ -29,7 +29,7 @@ func anyOwnedCommand(v any) bool {
 	switch t := v.(type) {
 	case map[string]any:
 		for key, value := range t {
-			if key == "command" {
+			if key == "command" || key == "commandWindows" {
 				if s, ok := value.(string); ok && ownedHookCommand(s) {
 					return true
 				}

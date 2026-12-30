@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -100,7 +101,10 @@ func approvalPath(hooksPath string) (string, error) {
 		home = filepath.Join(wd, home)
 	}
 	home, err := filepath.EvalSymlinks(home)
-	return filepath.Join(asOnDisk(home), file), err
+	if runtime.GOOS == "darwin" {
+		home = asOnDisk(home)
+	}
+	return filepath.Join(home, file), err
 }
 
 func asOnDisk(path string) string {
