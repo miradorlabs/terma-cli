@@ -169,10 +169,11 @@ func (s *sender) loop() {
 		if single || alone > 0 {
 			limit = 1
 		}
+		s.retryOldestRefused(probeEvery)
 		entries, idle := s.nextBatch(limit)
 		entries = s.withoutRefused(entries)
 		if len(entries) == 0 {
-			if idle == 0 || idle == idleWait && s.retryOldestRefused() {
+			if idle == 0 || idle == idleWait && s.retryOldestRefused(0) {
 				continue
 			}
 			if stopping() {

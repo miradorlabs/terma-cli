@@ -69,11 +69,16 @@ func newSpoolRun(t *testing.T, answer func(string) int) *spoolRun {
 	return run
 }
 
-func (run *spoolRun) queue(names ...string) {
+func (run *spoolRun) queue(names ...string) { run.queueSized(0, names...) }
+
+func (run *spoolRun) queueSized(size int, names ...string) {
 	for _, name := range names {
 		e := routedEvent(aliceLane, config.DefaultProfile, run.enr, "github.com/acme/app", semconv.TermaToolCallEvent)
 		e.Time = run.now
 		e.SessionID = name
+		if size > 0 {
+			e.Attrs = map[string]any{"terma.tool.output": strings.Repeat("x", size)}
+		}
 		run.m.queueRaw(e)
 	}
 }
@@ -478,5 +483,48 @@ func TestABatchThatWasOnlyTooLargeIsNoFailure(t *testing.T) {
 	res := run.r.Flush(t.Context(), run.m.spool, run.cfg, false, 0)
 	if res.Err != nil || res.Sent != len(names) || run.m.pending() != 0 {
 		t.Errorf("err %v, %d sent, %d pending; want all %d sent", res.Err, res.Sent, run.m.pending(), len(names))
+	}
+}
+
+func TestABatchOverTheServersSizeLimitArrivesInParts(t *testing.T) {
+	const limit = 4 << 20
+	for name, tc := range map[string]struct {
+		events, size int
+		tooLarge     string
+	}{
+		"200 events of 22 KiB":                 {events: 200, size: 22 << 10},
+		"200 events of 60 KiB":                 {events: 200, size: 60 << 10},
+		"one event of 5 MiB among 40 of 1 KiB": {events: 40, size: 1 << 10, tooLarge: "ev-20"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := newSpoolRun(t, func(body string) int {
+				if len(body) > limit {
+					return http.StatusBadRequest
+				}
+				return http.StatusOK
+			})
+			names, want := eventNames(tc.events), 0
+			for _, n := range names {
+				size := tc.size
+				if n == tc.tooLarge {
+					size = 5 << 20
+					want = 1
+				}
+				run.queueSized(size, n)
+			}
+			run.hooks(t, 2*time.Hour, nil)
+			for _, n := range names {
+				sent := 1
+				if n == tc.tooLarge {
+					sent = 0
+				}
+				if got := run.delivered(n); got != sent {
+					t.Errorf("%s arrived %d times, want %d", n, got, sent)
+				}
+			}
+			if got := run.m.pending(); got != want {
+				t.Errorf("%d events wait, want %d", got, want)
+			}
+		})
 	}
 }

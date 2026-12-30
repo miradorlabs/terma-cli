@@ -39,6 +39,10 @@ func (r *Relay) enqueueProject(q Queued, tool string, p *part) {
 	}
 }
 
+func (r *Relay) saveEarly(v verdict, p *part) bool {
+	return !r.dress(v.pol, p, v.q.Project, v.c, v.how) || r.saveProject(*v.q, v.c.Tool, p) == nil
+}
+
 func (r *Relay) saveProject(q Queued, tool string, p *part) error {
 	q.Account = cmp.Or(q.Account, p.account)
 	rt := projectRoute{q.Account, q.Enrollment, cmp.Or(tool, noTool)}

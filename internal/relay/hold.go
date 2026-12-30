@@ -276,6 +276,7 @@ type readyPolicy struct {
 func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 	rcs := map[[2]string]Rechecker{}
 	ready := map[[3]string]readyPolicy{}
+	diskFails := false
 	for _, key := range keys {
 		hold := r.opts.Hold
 		if strings.HasPrefix(key, tracePrefix) || strings.HasPrefix(key, procPrefix) {
@@ -342,7 +343,8 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 						if res.Verdict == SendNow {
 							out = append(out, verdictPart{v, h.p})
 						} else {
-							saved = r.saveEarly(v, h.p)
+							saved = !diskFails && r.saveEarly(v, h.p)
+							diskFails = !saved
 						}
 					}
 				}
@@ -390,10 +392,6 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			r.deliver(rel.v, rel.p)
 		}
 	}
-}
-
-func (r *Relay) saveEarly(v verdict, p *part) bool {
-	return !r.dress(v.pol, p, v.q.Project, v.c, v.how) || r.saveProject(*v.q, v.c.Tool, p) == nil
 }
 
 type verdictPart struct {
