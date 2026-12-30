@@ -158,10 +158,13 @@ func (app *App) checkLegacyState() error {
 			return fmt.Errorf("%s is a link, and 0.3.x terma changes nothing through one: put the folder itself there, then try again", path)
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(app.stateDir, "format")); err == nil {
-		return errNewerState
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+	// A 0.4 server-key setup lets go of the lock with routing written and format not yet.
+	for _, name := range []string{"format", "routing"} {
+		if _, err := os.Lstat(filepath.Join(app.stateDir, name)); err == nil {
+			return errNewerState
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if newer, err := jsonHas(filepath.Join(app.stateDir, daemon.RetiredTokenFile), "account"); newer || err != nil {
 		return cmp.Or(err, errNewerState)

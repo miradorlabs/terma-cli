@@ -386,6 +386,24 @@ func TestCleanupStopsTheRelayWaitingBehindTheFirst(t *testing.T) {
 	}
 }
 
+// A server-key setup of 0.4 lets go of the lock once it has written routing, then writes
+// format and, without the lock, the relay's token.
+func TestNothingTouchesAServerKeySetupUnderWay(t *testing.T) {
+	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
+		srv, _ := failOnAnyBackendRequest(t)
+		_, stateDir := seedActiveSetup(t, srv)
+		releaseVersion(t)
+		writeFiles(t, stateDir, "relay/"+daemon.LockFile, "routing/default.json")
+		before := snapshot(t, stateDir)
+		if out, err := runTerma(t, args...); !errors.Is(err, errNewerState) {
+			t.Errorf("%v = %v, want %v\n%s", args, err, errNewerState, out)
+		}
+		if after := snapshot(t, stateDir); !claim.Enabled(stateDir) || !maps.Equal(before, after) {
+			t.Errorf("%v changed the newer setup's files: %v", args, after)
+		}
+	}
+}
+
 // startRelay stands for a relay: it is recorded with version and holds the lock until the stop
 // file names it. It returns whether it still runs.
 func startRelay(t *testing.T, stateDir, record string) (running func() bool) {
