@@ -145,7 +145,7 @@ func approvalNotice(t *testing.T, name string) string {
 	}
 	cmd.SetErr(&out)
 	cmd.SetContext(t.Context())
-	testApp.tellHookApprovals(cmd, true)
+	testApp.afterCommand(cmd, true)
 	return out.String()
 }
 

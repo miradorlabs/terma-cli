@@ -130,6 +130,7 @@ func TestUserHooksTrustedNeedsEveryEntry(t *testing.T) {
 }
 
 func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
+	runningOnWindows(t, runtime.GOOS == "windows")
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -254,10 +255,10 @@ func TestHooksUnderAnotherPathToTheSameBinaryAwaitApproval(t *testing.T) {
 	if err := errors.Join(os.WriteFile(installed, []byte("terma"), 0o755), os.Link(installed, link), os.WriteFile(other, []byte("other"), 0o755)); err != nil {
 		t.Fatal(err)
 	}
-	userHookedWith(t, hookmgr.UserHookCommand(installed))
-	for terma, want := range map[string]bool{installed: true, link: true, other: false} {
-		if waiting, err := (Agent{}).UserHooksAwaitApproval(terma); err != nil || waiting != want {
-			t.Errorf("run as %s: awaits approval %v (%v), want %v", filepath.Base(terma), waiting, err, want)
+	for recorded, want := range map[string]bool{installed: true, link: true, "terma": true, other: false} {
+		userHookedWith(t, hookmgr.UserHookCommand(recorded))
+		if waiting, err := (Agent{}).UserHooksAwaitApproval(installed); err != nil || waiting != want {
+			t.Errorf("hooks that run %s: awaits approval %v (%v), want %v", filepath.Base(recorded), waiting, err, want)
 		}
 	}
 }
