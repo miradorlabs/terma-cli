@@ -49,6 +49,7 @@ func classifyNotifications(err error) error {
 		fe.Refusal, fe.RetryAfter = notifications.Throttled, apiErr.RetryAfter
 	case isAPI && (apiErr.StatusCode == http.StatusNotFound || apiErr.StatusCode == http.StatusNotImplemented):
 		fe.Refusal = notifications.Unsupported
+	case isAPI && apiErr.WebPage:
 	case isAPI && (apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden),
 		errors.Is(err, ErrServerKeyNotifications),
 		Classify(err) == routing.SignIn:

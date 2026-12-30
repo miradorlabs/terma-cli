@@ -65,9 +65,10 @@ func TestParseHistorySince(t *testing.T) {
 	if err != nil || !got.Equal(now.Add(-time.Duration(36500)*24*time.Hour)) {
 		t.Errorf("36500d = (%v, %v)", got, err)
 	}
-	got, err = parseHistorySince("all", now)
-	if err != nil || !got.IsZero() {
-		t.Errorf("all = (%v, %v)", got, err)
+	for _, spec := range []string{"all", "ALL", " All "} {
+		if got, err := parseHistorySince(spec, now); err != nil || !got.IsZero() {
+			t.Errorf("%q = (%v, %v), want every session", spec, got, err)
+		}
 	}
 	got, err = parseHistorySince("48h", now)
 	if err != nil || !got.Equal(now.Add(-48*time.Hour)) {
@@ -86,7 +87,12 @@ func TestParseHistorySince(t *testing.T) {
 		"0":        `invalid --since "0": duration must be positive`,
 		"-1h":      `invalid --since "-1h": duration must be positive`,
 		"nonsense": `invalid --since "nonsense": use all, a duration like 90d or 48h, or a date like 2026-08-01`,
-		"40000d":   `invalid --since "40000d": exceeds maximum of 36500d; use all for every session`,
+		"36501d":   `invalid --since "36501d": exceeds maximum of 36500d; use all for every session`,
+	}
+	for _, spec := range []string{"200000d", "9999999999d", "900000h"} {
+		if _, err := parseHistorySince(spec, now); err == nil {
+			t.Errorf("parseHistorySince(%q) accepted a window past the maximum", spec)
+		}
 	}
 	for spec, want := range wantErrs {
 		if _, err := parseHistorySince(spec, now); err == nil || err.Error() != want {

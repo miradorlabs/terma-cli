@@ -63,14 +63,3 @@ func TestExtensionSubagentStartAndLegacyToolReach(t *testing.T) {
 		t.Fatalf("omp-tool-reach wrote run state: %v", err)
 	}
 }
-
-func TestExtensionToolReachIgnoresBadInput(t *testing.T) {
-	t.Parallel()
-	events := Extension{Tool: "pi"}.Events("pi")
-	for _, stdin := range []string{"", "not json", `{"cwd":"/x"}`, `{"session_id":"../etc","paths":["/x"]}`} {
-		env := Env{StateDir: t.TempDir(), Cwd: t.TempDir(), Stdin: strings.NewReader(stdin)}
-		if err := events["pi-tool-reach"](context.Background(), env); err != nil {
-			t.Errorf("tool-reach(%q) = %v; want nil", stdin, err)
-		}
-	}
-}

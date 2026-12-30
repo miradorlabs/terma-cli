@@ -210,6 +210,7 @@ func TestRelayOpenCode(t *testing.T) {
 		ProvesAll(t, b, "relay.telemetry")
 		for _, content := range []bool{true, false} {
 			t.Run(relayMode(content), func(t *testing.T) {
+				t.Parallel()
 				Proves(t, b.Harness, b.Version, map[bool]string{true: "relay.content_allowed", false: "relay.content_withheld"}[content])
 				track(t)
 				sb := New(t, Isolated)
@@ -287,6 +288,7 @@ func TestOpenCodeToolsAndEdit(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		for _, content := range []bool{true, false} {
 			t.Run(relayMode(content), func(t *testing.T) {
+				t.Parallel()
 				const file = "TERMA_WRITTEN.txt"
 				sb := openCodeRelay(t, b, content, func(sb *Sandbox) []openCodeStep {
 					return []openCodeStep{

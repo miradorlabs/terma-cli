@@ -14,6 +14,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protowire"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -22,7 +23,11 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	if s.project != nil {
 		account, project, enrollment = s.project.account, first.q.Project, s.project.enrollment
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(pol.Endpoint, "/")+"/v1/"+string(sig), bytes.NewReader(body))
+	endpoint, gzipped := strings.TrimRight(pol.Endpoint, "/"), false
+	if config.IsTermaOTLP(endpoint) {
+		body, gzipped = sendas.GzipBody(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/v1/"+string(sig), bytes.NewReader(body))
 	if err != nil {
 		return refused, 0, "bad_endpoint", 0
 	}
@@ -39,6 +44,9 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 		req.Header.Set(ProjectHeader, project)
 	}
 	req.Header.Set("Content-Type", "application/x-protobuf")
+	if gzipped {
+		req.Header.Set("Content-Encoding", "gzip")
+	}
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("User-Agent", "terma-relay/"+s.r.opts.Version)
 	if fence != nil {

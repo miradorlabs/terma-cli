@@ -95,7 +95,7 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 			case "patch":
 				tag, published = "v1.0.1", time.Now()
 			}
-			binary := []byte("new binary")
+			binary := binaryOf(tag)
 			archive := archiveWith(t, "terma", binary)
 			sum := sha256.Sum256(archive)
 			sums := fmt.Appendf(nil, "%x  %s\n", sum, AssetName(runtime.GOOS, runtime.GOARCH))
@@ -301,7 +301,7 @@ func TestAPulledReleaseIsNeverInstalled(t *testing.T) {
 		t.Skip("in-place updates are Unix-only")
 	}
 	downloads := 0
-	srv := fakeReleases(t, "v1.0.0", []byte("new binary"), &downloads, 0)
+	srv := fakeReleases(t, "v1.0.0", binaryOf("v1.0.0"), &downloads, 0)
 	stateDir := t.TempDir()
 	exe, started := oldBinary(t)
 	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0", Published: time.Now().Add(-2 * SoakTime)})
@@ -326,7 +326,7 @@ func TestAFailedInstallHoldsBackOnlyThatRelease(t *testing.T) {
 	}{{"2.0.0", true}, {"2.0.1", false}} {
 		t.Run(tc.attempted, func(t *testing.T) {
 			downloads := 0
-			srv := fakeReleases(t, "v2.0.1", []byte("new binary"), &downloads, 0)
+			srv := fakeReleases(t, "v2.0.1", binaryOf("v2.0.1"), &downloads, 0)
 			stateDir := t.TempDir()
 			exe, started := oldBinary(t)
 			SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "2.0.0", Latest: "2.0.1",
@@ -431,7 +431,7 @@ func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 		t.Skip("in-place updates are Unix-only")
 	}
 	downloads := 0
-	srv := fakeReleases(t, "v2.0.0", []byte("new binary"), &downloads, 1)
+	srv := fakeReleases(t, "v2.0.0", binaryOf("v2.0.0"), &downloads, 1)
 	stateDir := t.TempDir()
 	exe, started := oldBinary(t)
 	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0", Published: time.Now().Add(-2 * SoakTime)})
@@ -467,8 +467,8 @@ func TestAStaleProcessNeverReplacesTheInstalledBinary(t *testing.T) {
 			configDir, stateDir := t.TempDir(), t.TempDir()
 			exe, started := oldBinary(t)
 			newer, older := 0, 0
-			latest := fakeReleases(t, "v1.0.3", []byte("1.0.3"), &newer, 0)
-			withdrawn := fakeReleases(t, "v1.0.2", []byte("1.0.2"), &older, 0)
+			latest := fakeReleases(t, "v1.0.3", binaryOf("v1.0.3"), &newer, 0)
+			withdrawn := fakeReleases(t, "v1.0.2", binaryOf("v1.0.2"), &older, 0)
 			relay := &Client{ReleaseKeys: testKeys(), BaseURL: latest.URL, HTTP: latest.Client(), Version: "1.0.1", Binary: started}
 			if o := relay.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.3" || newer != 1 {
 				t.Fatalf("the relay's install = %+v after %d downloads", o, newer)
@@ -479,7 +479,7 @@ func TestAStaleProcessNeverReplacesTheInstalledBinary(t *testing.T) {
 			}
 			var out bytes.Buffer
 			stale.Maintain(context.Background(), configDir, stateDir, exe, &out)
-			if got, _ := os.ReadFile(exe); string(got) != "1.0.3" || older != 0 {
+			if got, _ := os.ReadFile(exe); string(got) != string(binaryOf("v1.0.3")) || older != 0 {
 				t.Fatalf("the installed binary is now %q after %d downloads (%s), want 1.0.3 left in place", got, older, &out)
 			}
 			if said := strings.Contains(out.String(), "updated while this command ran"); said != tc.knows {
@@ -498,7 +498,7 @@ func TestAnInstallRefusesABinaryReplacedDuringTheDownload(t *testing.T) {
 		t.Skip("in-place updates are Unix-only")
 	}
 	exe, started := oldBinary(t)
-	archive := archiveWith(t, "terma", []byte("1.0.2"))
+	archive := archiveWith(t, "terma", binaryOf("v1.0.2"))
 	sum := sha256.Sum256(archive)
 	sums := fmt.Appendf(nil, "%x  %s\n", sum, AssetName(runtime.GOOS, runtime.GOARCH))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

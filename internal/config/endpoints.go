@@ -48,6 +48,15 @@ const (
 	DefaultMCPURL  = "https://mcp.terma.ai/mcp"
 )
 
+func IsTermaOTLP(endpoint string) bool {
+	for _, e := range environments {
+		if endpoint == e.OTLPURL {
+			return true
+		}
+	}
+	return false
+}
+
 func EndpointsFor(env string) (Endpoints, error) {
 	if env == "" {
 		env = EnvProd

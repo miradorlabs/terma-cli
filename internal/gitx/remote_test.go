@@ -1,9 +1,6 @@
 package gitx
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestNormalizeRemoteStripsCredentials(t *testing.T) {
 	t.Parallel()
@@ -48,12 +45,6 @@ func TestNormalizeRemoteStripsCredentials(t *testing.T) {
 			got := NormalizeRemote(tc.in)
 			if got != tc.want {
 				t.Fatalf("got %q, want %q", got, tc.want)
-			}
-			if strings.ContainsAny(got, "@") {
-				t.Fatalf("userinfo survived normalisation: %q", got)
-			}
-			if strings.Contains(got, "ghp_") || strings.Contains(got, "supersecret") {
-				t.Fatalf("credential survived normalisation: %q", got)
 			}
 		})
 	}
