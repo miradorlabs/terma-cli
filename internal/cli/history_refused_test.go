@@ -89,6 +89,9 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			if code := supervisedPass(t, fx); code != ExitRetryDeferred {
 				t.Errorf("refused, the worker exited %d, want %d", code, ExitRetryDeferred)
 			}
+			if _, _, err := (termaRun{}).exec(t, "history", "upload"); err == nil {
+				t.Error("a refused foreground upload succeeded")
+			}
 			if n := finished.Load(); n != 0 {
 				t.Errorf("%d projects were told that a refused upload finished", n)
 			}
@@ -389,6 +392,23 @@ func TestARefusalIsShownBesideAProjectThatFails(t *testing.T) {
 		if out, _ := runTerma(t, command); !strings.Contains(out, "will retry") || !strings.Contains(out, "not now") {
 			t.Errorf("%s does not show the refused project:\n%s", command, out)
 		}
+	}
+}
+
+func TestTheStatusLeavesOutAnUploadOfAnotherSetup(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
+	queueHistory(t)
+	supervisedPass(t, fx)
+	if _, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, "default", func(j *backfillmeta.Job, _ bool) error {
+		j.Environment = "another"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := runTerma(t, "history", "status"); strings.Contains(out, "not now") || strings.Contains(out, "resume") || !strings.Contains(out, "No background upload") {
+		t.Errorf("history status shows an upload the relay will not run:\n%s", out)
 	}
 }
 

@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"runtime"
 	"strings"
 	"time"
 	"unicode"
@@ -30,6 +31,9 @@ func quoted(profile string) string {
 	}
 	if strings.TrimFunc(profile, plain) == "" {
 		return profile
+	}
+	if runtime.GOOS == "windows" {
+		return `"` + profile + `"`
 	}
 	return "'" + strings.ReplaceAll(profile, "'", `'\''`) + "'"
 }

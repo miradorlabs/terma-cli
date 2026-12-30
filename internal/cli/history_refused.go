@@ -8,6 +8,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 const (
@@ -21,7 +22,7 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 			if before.Since.IsZero() {
 				before.Since = issue.RefusedAt
 			}
-			before.Reason = issue.ProjectLabel + ": " + issue.Reason
+			before.Reason = output.SanitizeTerminal(issue.ProjectLabel + ": " + issue.Reason)
 			return before, true
 		}
 		complete = complete && !issue.Retryable
@@ -36,6 +37,11 @@ func supervisedStatusOutcome(sum history.Summary, err error, prev backfillmeta.S
 	done, issues = uploadStatusOutcome(sum, err, prev)
 	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
 	return done && !refused, issues
+}
+
+func (app *App) backgroundRefused(cfg *config.Config, lane string) bool {
+	job, found, err := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
+	return err == nil && found && !job.Refused.Since.IsZero() && !jobSetupChanged(job, cfg, lane)
 }
 
 func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool {

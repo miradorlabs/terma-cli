@@ -351,7 +351,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
 		if fullHistorySelection(args.since, since, now) || supervised && args.sup.job.FullWindow {
 			opts.StatusOutcome = uploadStatusOutcome
-			if supervised {
+			if supervised || app.backgroundRefused(cfg, lane) {
 				opts.StatusOutcome = supervisedStatusOutcome
 			}
 			if chosen != nil {

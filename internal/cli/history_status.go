@@ -90,13 +90,11 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	if err != nil {
 		return out, err
 	}
-	if !found {
+	if !found || jobSetupChanged(job, cfg, account) {
 		return out, nil
 	}
 	out.Queued, out.DesiredState, out.Generation = job.DesiredState != backfillmeta.DesiredIdle, job.DesiredState, job.Generation
-	if !jobSetupChanged(job, cfg, account) {
-		out.Refused = job.Refused
-	}
+	out.Refused = job.Refused
 	var prev backfillmeta.Status
 	if path, err := backfillmeta.DBPath(app.stateDir, account, profile); err == nil {
 		rctx, cancel := context.WithTimeout(ctx, historyStatusRead)
@@ -149,7 +147,7 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	if !st.NextAttemptAt.IsZero() {
 		fmt.Fprintf(w, "  Next attempt: %s\n", st.NextAttemptAt.Local().Format(time.RFC1123))
 	}
-	if st.LastError != "" {
+	if st.LastError != "" && st.LastError != st.Refused.Reason {
 		fmt.Fprintf(w, "  Last error: %s\n", st.LastError)
 	}
 	if !st.UpdatedAt.IsZero() {
