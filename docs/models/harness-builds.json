@@ -15802,6 +15802,16 @@
             }
           ]
         },
+        "20.10192.1": {
+          "captured_at": "2026-12-30T01:11:52.612773807Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "claude-haiku-5-5",
+              "role": "default"
+            }
+          ]
+        },
         "20.3155.0": {
           "captured_at": "2026-12-24T17:39:03.135078337Z",
           "captured": true,
