@@ -53,6 +53,9 @@ key itself is revoked in the Terma web app.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if signOut {
 				cfg, err := app.loadConfig()
+				if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
+					return fmt.Errorf("%s cannot be read, so nothing was changed: move it aside, then run `terma teardown --sign-out` again", damaged.Path)
+				}
 				if err != nil {
 					return err
 				}

@@ -247,7 +247,7 @@ func LoadFile(dir string) (*File, error) {
 	}
 	var file File
 	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, &DamagedFileError{Path: path, Err: err}
 	}
 	if file.Profiles == nil {
 		file.Profiles = map[string]*Profile{}
