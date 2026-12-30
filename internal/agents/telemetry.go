@@ -29,6 +29,12 @@ type RelayExporter interface {
 	RelayPointed(addr string) (pointed, known bool)
 }
 
+type ForeignFileError struct{ Path string }
+
+func (e *ForeignFileError) Error() string {
+	return e.Path + " is not terma's, so it was left as it is"
+}
+
 type RelayRefuser interface {
 	RelayExporter
 	RelayRefusal(ctx context.Context) error

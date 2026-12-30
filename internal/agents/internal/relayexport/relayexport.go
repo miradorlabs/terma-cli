@@ -76,8 +76,39 @@ func WithTemplateLock(path string, fn func() error) error {
 	return fn()
 }
 
+const ownHeader = "// Terma "
+
+func Owned(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, config.WrapReadOnly(path, err)
+	}
+	if info.IsDir() {
+		return false, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, config.WrapReadOnly(path, err)
+	}
+	return len(bytes.TrimSpace(data)) == 0 || bytes.HasPrefix(data, []byte(ownHeader)), nil
+}
+
+func RefuseForeign(path string) error {
+	owned, err := Owned(path)
+	if err == nil && !owned {
+		return &agents.ForeignFileError{Path: path}
+	}
+	return err
+}
+
 func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	return WithTemplateLock(path, func() error {
+		if err := RefuseForeign(path); err != nil {
+			return err
+		}
 		writePath, _, err := config.ResolveWritePath(path)
 		if err != nil {
 			return err
@@ -86,43 +117,35 @@ func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	})
 }
 
-func RemoveOwn(path string, lockPaths ...string) (agents.RelayResult, error) {
+func RemoveOwn(path string) (bool, error) {
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-		return agents.RelayResult{}, nil
-	}
-	lockKey := path
-	if len(lockPaths) > 0 && lockPaths[0] != "" {
-		lockKey = lockPaths[0]
+		return false, nil
 	}
 	var removed bool
-	err := WithTemplateLock(lockKey, func() error {
-		info, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
+	err := WithTemplateLock(path, func() error {
+		owned, err := Owned(path)
+		if err != nil || !owned {
+			return err
+		}
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if err != nil {
-			return config.WrapReadOnly(path, err)
-		}
-		if !info.IsDir() {
-			if err := config.RemoveExternalFile(path); err != nil {
-				return err
-			}
-			removed = true
-			return nil
-		}
-		if procinfo.WriteDenied(path) || procinfo.WriteDenied(filepath.Dir(path)) {
-			return &config.ReadOnlyError{Path: path, Err: fs.ErrPermission}
-		}
-		if err := os.RemoveAll(path); err != nil {
-			return config.WrapReadOnly(path, err)
+		if err := config.RemoveExternalFile(path); err != nil {
+			return err
 		}
 		removed = true
 		return nil
 	})
-	if err != nil || !removed {
-		return agents.RelayResult{}, err
-	}
-	return agents.RelayResult{Paths: []string{path}}, nil
+	return removed, err
+}
+
+func RemoveOwnDir(dir, lockPath string) error {
+	return WithTemplateLock(lockPath, func() error {
+		if procinfo.WriteDenied(dir) || procinfo.WriteDenied(filepath.Dir(dir)) {
+			return &config.ReadOnlyError{Path: dir, Err: fs.ErrPermission}
+		}
+		return config.WrapReadOnly(dir, os.RemoveAll(dir))
+	})
 }
 
 func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {

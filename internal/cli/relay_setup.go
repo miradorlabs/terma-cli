@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -98,6 +99,10 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 			return fmt.Errorf("unknown relay exporter %q (choose %v)", name, app.agents.RelayTargets(app.agents.Names()))
 		}
 		result, err := integration.ConfigureRelay(ctx, cfg)
+		if foreign, ok := errors.AsType[*agents.ForeignFileError](err); ok && warn != nil {
+			warn(integration.DisplayName(), foreignFileHint(foreign.Path))
+			continue
+		}
 		ros, readOnly := config.ReadOnlyErrors(err)
 		if err != nil && (!readOnly || warn == nil) {
 			return fmt.Errorf("%s: %w", integration.DisplayName(), err)

@@ -46,7 +46,11 @@ func (Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, erro
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	return relayexport.RemoveOwn(path)
+	removed, err := relayexport.RemoveOwn(path)
+	if err != nil || !removed {
+		return agents.RelayResult{}, err
+	}
+	return agents.RelayResult{Paths: []string{path}}, nil
 }
 
 func (Agent) RelayPointed(addr string) (bool, bool) {

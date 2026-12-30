@@ -239,6 +239,11 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	}
 	cfg := c.config(e)
 	return relayexport.WithTemplateLock(path, func() error {
+		if c.root == "" {
+			if err := relayexport.RefuseForeign(path); err != nil {
+				return err
+			}
+		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 		}
@@ -302,6 +307,11 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	}
 	var removed int
 	err = relayexport.WithTemplateLock(path, func() error {
+		if c.root == "" {
+			if owned, err := relayexport.Owned(path); err != nil || !owned {
+				return err
+			}
+		}
 		data, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil

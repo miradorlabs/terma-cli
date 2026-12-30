@@ -11,6 +11,10 @@ func readOnlySetupHint(path string) string {
 	return "left " + output.TildePath(path) + " as it is: it is read-only. Update it in your config manager, or make it writable and rerun `terma setup`."
 }
 
+func foreignFileHint(path string) string {
+	return "not connected: terma's plugin goes to " + output.TildePath(path) + ", and what is there is not terma's. Move or rename it, then rerun `terma setup`."
+}
+
 func (app *App) readOnlyAgentHint(a agents.Agent, path, addr string) string {
 	if _, ok := a.(agents.Declarative); !ok {
 		return readOnlySetupHint(path)
