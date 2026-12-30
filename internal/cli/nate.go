@@ -111,7 +111,7 @@ func (app *App) nateSignOut(cmd *cobra.Command) {
 	pending := make([]natePendingRevoke, 0, len(profiles))
 	for _, profile := range profiles {
 		if ctx.Err() != nil {
-			fmt.Fprintf(errOut, "Note: could not read the session to revoke it server-side (%v); continuing removal.\n", ctx.Err())
+			fmt.Fprintf(errOut, "Note: could not read the session to revoke it server-side (%v): %s; continuing removal.\n", ctx.Err(), sessionLeftToExpire)
 			break
 		}
 		if item, ok := app.nateCollectSession(ctx, errOut, profile); ok {
@@ -138,7 +138,7 @@ func (app *App) nateSignOut(cmd *cobra.Command) {
 	revoked := false
 	for _, item := range pending {
 		if item.err != nil {
-			fmt.Fprintf(errOut, "Note: could not revoke the session server-side (%v); continuing removal.\n", item.err)
+			fmt.Fprintf(errOut, "Note: could not revoke the session server-side (%v): %s; continuing removal.\n", item.err, sessionLeftToExpire)
 			continue
 		}
 		revoked = true
@@ -181,7 +181,7 @@ func (app *App) nateCollectSession(ctx context.Context, errOut io.Writer, profil
 		return natePendingRevoke{cfg: cfg, cred: cred}, true
 	}
 	if err != nil && !errors.Is(err, auth.ErrNotLoggedIn) {
-		fmt.Fprintf(errOut, "Note: could not read the session to revoke it server-side (%v); continuing removal.\n", err)
+		fmt.Fprintf(errOut, "Note: could not read the session to revoke it server-side (%v): %s; continuing removal.\n", err, sessionLeftToExpire)
 		if ctx.Err() == nil && (secret.IsUnavailable(err) || errors.Is(err, auth.ErrTokensUnreadable)) {
 			_ = auth.DeleteCredentialContext(ctx, app.dir, profile)
 		}

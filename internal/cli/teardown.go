@@ -251,6 +251,11 @@ func (app *App) retireRelayToken(keep bool) error {
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")
 
+const (
+	sessionLeftToExpire = "it is gone from this machine, but may stay valid on the server until it expires"
+	signedOutHereOnly   = "Signed out on this machine only."
+)
+
 func (app *App) signOut(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	cfg, err := app.loadConfig()
@@ -281,9 +286,11 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		}
 		return err
 	})
+	done := "Signed out."
 	if cred != nil {
 		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v).\n", err)
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v): %s.\n", err, sessionLeftToExpire)
+			done = signedOutHereOnly
 		}
 	}
 	legacy := auth.HasLegacySignIns(app.dir)
@@ -300,7 +307,8 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return nil
 	case errors.Is(err, auth.ErrNotLoggedIn):
 	case secret.IsUnavailable(err) || errors.Is(err, auth.ErrTokensUnreadable):
-		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v).\n", err)
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v): %s.\n", err, sessionLeftToExpire)
+		done = signedOutHereOnly
 		if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
 			return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))
 		} else if err != nil {
@@ -310,6 +318,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return err
 	}
 	app.retireLegacySessions(cmd.Context(), cfg.AuthURL)
-	fmt.Fprintln(out, "Signed out.")
+	fmt.Fprintln(out, done)
 	return nil
 }
