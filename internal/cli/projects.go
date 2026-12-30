@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -68,6 +69,9 @@ func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
 		return output.Render(cmd.OutOrStdout(), output.FormatJSON, output.Table{}, v)
 	}
 	v.state = st
+	if signIn, ok := doctor.SignIn(cfg, app.doctorProbes(cfg)); !ok {
+		v.notSending = signIn
+	}
 	renderProjects(cmd.OutOrStdout(), v)
 	return nil
 }
@@ -110,9 +114,12 @@ func renderProjects(w io.Writer, v projectsView) {
 		}
 		dests = append(dests, orgProject{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Projects[t.ProjectID], t.ProjectID), t.Personal})
 	}
-	if len(dests) == 0 {
+	switch {
+	case v.notSending != "":
+		u.Warn("Not sending", v.notSending)
+	case len(dests) == 0:
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")
-	} else {
+	default:
 		u.Summary("Sending to", sendingTo(dests))
 	}
 	for _, o := range v.Organizations {
@@ -128,7 +135,7 @@ func renderProjects(w io.Writer, v projectsView) {
 		u.Caution("Note", "Your organizations could not be listed.")
 	}
 	u.title, u.warnTitle = "All set.", "Your project needs you."
-	if len(dests) == 0 {
+	if v.notSending != "" || len(dests) == 0 {
 		u.warnTitle = "Nothing is sent from this machine."
 	}
 	u.headline()

@@ -33,44 +33,8 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		rep.Rows = append(rep.Rows, Row{label, fmt.Sprintf(format, args...)})
 	}
 	cfg, p := env.Config, env.Probes
-	authOK := true
-	switch {
-	case cfg.APIKey != "":
-		add("Account", "server key (TERMA_API_KEY)")
-	case p.Credential == nil:
-		authOK = false
-		add("Account", "not signed in — run `terma setup`")
-	default:
-		if cred, err := p.Credential(); err == nil && cred.SignInAfterUpdate {
-			authOK = false
-			add("Account", "not signed in — terma was updated and now signs in once per person: run `terma setup`")
-		} else if err == nil && cred.Retired {
-			authOK = false
-			add("Account", "this sign-in is retired — run `%s`", RetiredFix)
-		} else if err == nil && cred.Locked {
-			authOK = false
-			add("Account", "credentials unreadable: the system keychain is locked or unavailable")
-		} else if err != nil && cfg.ServerKeySignIn {
-			authOK = false
-			add("Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`")
-		} else if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
-			authOK = false
-			add("Account", "%v", damaged)
-		} else if err != nil {
-			authOK = false
-			add("Account", "not signed in — run `terma setup`")
-		} else if cred.Interrupted {
-			authOK = false
-			add("Account", "%s, but the sign-in was interrupted and what is collected waits here — run `terma setup`", cmp.Or(cred.Email, "signed in"))
-		} else if cred.ServerKey != "" && cred.OtherEnvironment {
-			authOK = false
-			add("Account", "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`")
-		} else if cred.ServerKey != "" {
-			add("Account", "server key %s in %s", cred.ServerKey, cmp.Or(cfg.OrganizationName, cred.OrganizationID))
-		} else {
-			add("Account", "%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage())
-		}
-	}
+	account, authOK := SignIn(cfg, p)
+	add("Account", "%s", account)
 	rep.Rows = append(rep.Rows, machineRows(cfg, env.Routing != nil)...)
 	now := time.Now()
 	if env.Routing != nil {
@@ -220,6 +184,38 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		rep.Checks = append(rep.Checks, Check{Status: Warn, Fix: "terma doctor"})
 	}
 	return rep, nil
+}
+
+func SignIn(cfg *config.Config, p Probes) (detail string, ok bool) {
+	if cfg.APIKey != "" {
+		return "server key (TERMA_API_KEY)", true
+	}
+	if p.Credential == nil {
+		return "not signed in — run `terma setup`", false
+	}
+	cred, err := p.Credential()
+	damaged, isDamaged := errors.AsType[*config.DamagedFileError](err)
+	switch {
+	case err == nil && cred.SignInAfterUpdate:
+		return "not signed in — terma was updated and now signs in once per person: run `terma setup`", false
+	case err == nil && cred.Retired:
+		return "this sign-in is retired — run `" + RetiredFix + "`", false
+	case err == nil && cred.Locked:
+		return "credentials unreadable: the system keychain is locked or unavailable", false
+	case err != nil && cfg.ServerKeySignIn:
+		return "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`", false
+	case isDamaged:
+		return damaged.Error(), false
+	case err != nil:
+		return "not signed in — run `terma setup`", false
+	case cred.Interrupted:
+		return cmp.Or(cred.Email, "signed in") + ", but the sign-in was interrupted and what is collected waits here — run `terma setup`", false
+	case cred.ServerKey != "" && cred.OtherEnvironment:
+		return "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`", false
+	case cred.ServerKey != "":
+		return "server key " + cred.ServerKey + " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID), true
+	}
+	return fmt.Sprintf("%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage()), true
 }
 
 func heldOrSent(s SpoolState, key string) string {
