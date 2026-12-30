@@ -3,6 +3,33 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2026-12-30T05:52:42.734455874Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+246 −32 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -326,8 +326,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -371,7 +371,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n \n Batch\n@@ -652,8 +653,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -697,7 +698,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n \n Contributor\n",
+          "stats": {
+            "added_chars": 246,
+            "removed_chars": 32
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-29T17:37:11.03382225Z",
       "event": "changed",
       "changes": [
@@ -1744,71 +1771,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-18T22:12:38.632505618Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/knowledge_cutoff",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "knowledge_cutoff"
-          ],
-          "title": "Knowledge cutoff: now 2026-03",
-          "impact": "notable",
-          "before": null,
-          "after": "2026-03",
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "facts/open_weights",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "open_weights"
-          ],
-          "title": "Open weights: now no",
-          "impact": "notable",
-          "before": null,
-          "after": false,
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "facts/sampling_parameters",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "sampling_parameters"
-          ],
-          "title": "Sampling parameters: now yes",
-          "impact": "notable",
-          "before": null,
-          "after": true,
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-18T20:37:18.20454344Z",
-      "last": "2026-11-18T21:12:25.46010765Z",
-      "steps": 2
+      "last": "2026-11-18T22:12:38.632505618Z",
+      "steps": 3
     }
   ]
 }

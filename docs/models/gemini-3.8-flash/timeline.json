@@ -3,6 +3,54 @@
   "id": "gemini-3.8-flash",
   "steps": [
     {
+      "at": "2026-12-30T05:52:42.734455874Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+166 −32 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -313,18 +313,18 @@\n <tr>\n <td>\n \n-Grounding with Google Search\n+Grounding with Google Search*\n \n </td>\n <td>\n \n-Not available\n+Not available**\n \n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -336,7 +336,7 @@\n </td>\n <td>\n \n-Not available\n+Not available**\n \n </td>\n <td>\n@@ -656,8 +656,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -701,7 +701,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n",
+          "stats": {
+            "added_chars": 166,
+            "removed_chars": 32
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+166 −32 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -594,18 +594,18 @@\n <tr>\n <td>\n \n-Grounding with Google Search\n+Grounding with Google Search*\n \n </td>\n <td>\n \n-Not available\n+Not available**\n \n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -617,7 +617,7 @@\n </td>\n <td>\n \n-Not available\n+Not available**\n \n </td>\n <td>\n@@ -937,8 +937,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -982,7 +982,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n",
+          "stats": {
+            "added_chars": 166,
+            "removed_chars": 32
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-23T17:52:24.786114138Z",
       "event": "changed",
       "changes": [
@@ -1511,41 +1559,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-16T03:18:15.820502535Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+85 −85 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -451,8 +451,7 @@\n * **Apply Gemini 3 API parameter changes:** Remove deprecated sampling parameters (`temperature`, `top_p`, `top_k`), `candidate_count` (unsupported in Gemini 3 and later), and prefilled model turns.\n See [Gemini 3.6 API changes and parameter updates](/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates).\n * **Enforce turn validation rules:** Standardize multi-turn conversations on server-side `previous_interaction_id` and remove prefilled model turns.\n-* **Audit function calling:**\n-  * Place multimodal assets inside the response payload.\n+* **Audit function calling:**  * Place multimodal assets inside the response payload.\n   * Format inline instructions using `\\n\\n`.\n   * If you see `Malformed_Function_Call` errors tied to pre-tool text, see [Workarounds for pre-tool text requirements](/docs/function-calling#workarounds-for-pre-tool-text-requirements).\n   * Only if using generateContent API: Ensure all `FunctionResponse` objects include `call_id` and `name`.\n",
-          "stats": {
-            "added_chars": 85,
-            "removed_chars": 85
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-16T02:54:36.450664127Z",
-      "steps": 3
+      "last": "2026-11-16T03:18:15.820502535Z",
+      "steps": 4
     }
   ]
 }

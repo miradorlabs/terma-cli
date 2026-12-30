@@ -3,6 +3,54 @@
   "id": "gemini-3.5-flash-lite",
   "steps": [
     {
+      "at": "2026-12-30T05:52:42.734455874Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+492 −64 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -309,8 +309,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -354,7 +354,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -447,8 +448,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -492,7 +493,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -585,8 +587,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -630,7 +632,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -723,8 +726,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -768,7 +771,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n",
+          "stats": {
+            "added_chars": 492,
+            "removed_chars": 64
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+729 −128 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -372,8 +372,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -507,8 +507,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -642,8 +642,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -777,8 +777,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -822,7 +822,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -916,8 +917,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -961,7 +962,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -1054,8 +1056,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -1099,7 +1101,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -1192,8 +1195,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -1237,7 +1240,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n@@ -1330,8 +1334,8 @@\n </td>\n <td>\n \n-5,000 free search requests per month (shared across all Gemini 3 and newer models),\n-then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+5,000 free search queries per month (shared across all Gemini 3 and newer models),\n+then $14 per 1,000 search queries (subject to a default [daily cap](/docs/pricing#pricing-for-tools) of 1,500 grounded API requests per day).\n \n </td>\n </tr>\n@@ -1375,7 +1379,8 @@\n \n * A customer-submitted request to Gemini may result in one or\n more queries to Google Search. You will be charged for each individual search\n-query performed.\n+query performed. See [Counting billed search\n+queries](/docs/google-search#counting-billed-search-queries).\n \n ** Can be tested in Google AI Studio.\n \n",
+          "stats": {
+            "added_chars": 729,
+            "removed_chars": 128
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": [
@@ -1498,41 +1546,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-12T17:37:10.713435881Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+58 −175 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -5,10 +5,6 @@\n \n # What's new in Gemini 3.6 Flash and 3.5 Flash-Lite\n \n-{% button href=\"/docs/latest-model\" variant=\"ais\" %}Latest model{% /button %}\n-\n-{% button href=\"/docs/whats-new-gemini-3.6#other-models\" variant=\"ais\" %}Other models{% /button %}\n-\n Gemini 3.6 Flash (`gemini-3.6-flash`) and Gemini 3.5 Flash-Lite\n (`gemini-3.5-flash-lite`) are previous-generation releases in the Gemini 3\n series and remain available for production use. For our newest Flash model, see\n@@ -291,6 +287,7 @@\n ## Other models  {% id=\"other-models\" %}\n \n *   [Latest Gemini models](/docs/latest-model)\n+*   [Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen)\n *   [Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon)\n *   [Gemini 4 Argon](/docs/whats-new-gemini-4-argon)\n *   [Gemini 3.8 Flash](/docs/whats-new-gemini-3.8)\n",
-          "stats": {
-            "added_chars": 58,
-            "removed_chars": 175
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-11T14:15:45.0307666Z",
-      "steps": 1
+      "last": "2026-11-12T17:37:10.713435881Z",
+      "steps": 2
     }
   ]
 }
