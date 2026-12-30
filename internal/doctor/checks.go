@@ -243,6 +243,11 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	if !running && relay.LastFailure != "" {
 		return Check{Status: Warn, Detail: "the local relay last failed to start: " + relay.LastFailure, Fix: "terma setup"}
 	}
+	if relay.ServiceInstalled && relay.ServiceUnavailable && (!relay.ServiceCurrent || running && relay.HookStarted) {
+		return Check{Status: Warn,
+			Detail: "the relay service cannot run here, because systemd is not running; a hook starts the relay when an agent needs it",
+			Fix:    "terma setup --relay-service off"}
+	}
 	if relay.ServiceInstalled && !relay.ServiceCurrent {
 		return Check{Status: Warn,
 			Detail: "the relay service was written by an earlier terma, or for another binary or environment, so the system may not start this relay",

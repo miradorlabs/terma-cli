@@ -86,6 +86,7 @@ type Relay struct {
 	Version                          string
 	Earlier                          bool
 	ServiceInstalled, ServiceCurrent bool
+	ServiceUnavailable               bool
 	OutboxLosses                     map[string]int
 	OutboxLossAt                     time.Time
 	Token                            string

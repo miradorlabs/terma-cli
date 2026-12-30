@@ -161,6 +161,7 @@ func (app *App) relayFacts() doctor.Relay {
 	if service.Supported() {
 		state := daemon.CheckService(app.stateDir)
 		r.ServiceInstalled, r.ServiceCurrent = state.Installed, state.Current
+		r.ServiceUnavailable = service.Unavailable()
 	}
 	return r
 }
