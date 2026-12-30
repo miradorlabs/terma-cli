@@ -12,8 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const orgNotAccessibleBody = `{"details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ORG_NOT_ACCESSIBLE"}]}`
@@ -42,6 +46,14 @@ func withStatus(code int) func(http.ResponseWriter) {
 func captivePortal(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("<html>sign in to the network</html>"))
+}
+
+func blockPage(code int) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		w.WriteHeader(code)
+		_, _ = w.Write([]byte("<!DOCTYPE html><html><body>Blocked by your network</body></html>"))
+	}
 }
 
 func sendSequence(t *testing.T, steps ...func(http.ResponseWriter)) error {
@@ -174,6 +186,83 @@ func TestNeutralFailuresNeverStrikeOrQuarantine(t *testing.T) {
 					t.Fatalf("run %d: %v, want a neutral stop", run, err)
 				}
 				assertStillAtTwoStrikes(t, r, run)
+			}
+		})
+	}
+}
+
+func TestBlockPageLeavesEverySessionToUpload(t *testing.T) {
+	t.Parallel()
+	for _, code := range []int{
+		http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound,
+		http.StatusMethodNotAllowed, http.StatusUnavailableForLegalReasons,
+	} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			t.Parallel()
+			r := newPoisonRig(t, 7, 1, func(w http.ResponseWriter, _ string) { blockPage(code)(w) })
+			signIn := &fakeSignIn{account: "acc1", tokens: []string{"t1", "t2"}}
+			r.opts.Transport.SignIn = signIn
+			sum := r.run()
+			if len(sum.Failed) != 0 || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable {
+				t.Errorf("behind the page: failed=%d issues=%+v, want nothing set aside and a retryable stop", len(sum.Failed), sum.ProjectIssues)
+			}
+			if len(signIn.refused) != 0 {
+				t.Errorf("the page had the sign-in's token rotated: %v", signIn.refused)
+			}
+			r.setReply(func(w http.ResponseWriter, _ string) { w.WriteHeader(http.StatusOK) })
+			if sum := r.run(); sum.SentSessions != 7 {
+				t.Errorf("page gone: sent %d of 7 sessions, %d still failed", sum.SentSessions, len(r.state().Failed))
+			}
+		})
+	}
+}
+
+func TestBlockedSessionHoldsUpOnlyItsProjectInTheBackground(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		phase string
+		code  int
+	}{{RetryPhaseUpload, http.StatusForbidden}, {RetryPhaseHoldings, http.StatusForbidden}, {RetryPhaseHoldings, http.StatusUnauthorized}} {
+		t.Run(fmt.Sprint(tc.phase, tc.code), func(t *testing.T) {
+			t.Parallel()
+			var sentB, blocked atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				holdings := r.URL.Path == aiSessionsHoldingsPath
+				project := r.Header.Get(sendas.ProjectHeader)
+				if project == "project-a" && holdings == (tc.phase == RetryPhaseHoldings) {
+					blocked.Add(1)
+					blockPage(tc.code)(w)
+					return
+				}
+				if holdings {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = fmt.Fprintf(w, `{"holdings":[],"project_id":%q}`, project)
+				} else if project == "project-b" {
+					sentB.Add(1)
+				}
+			}))
+			defer srv.Close()
+			src := numberedSessions(initTestGitRepo(t, "https://github.com/org-a/app.git"), 2, poisonNow)
+			repoB := initTestGitRepo(t, "https://github.com/org-b/secret.git")
+			src.segments["s-02"][0].Cwd = repoB
+			opts := uploadOpts(t.TempDir(), twoOrgState(poisonNow, false), srv, poisonNow, src)
+			retry := &testRetryScheduler{}
+			opts.Transport.Retry, opts.Transport.InfiniteOffline = retry, true
+			opts.Transport.Sleep = func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+			holdings := batchChecker(srv)
+			holdings.ClientFor = func(projectID string) (*api.Client, error) {
+				dir := t.TempDir()
+				cred := &auth.Credential{AccessToken: "tok", RefreshToken: "ref", SessionID: "s", AuthURL: srv.URL, ExpiresAt: time.Now().Add(time.Hour)}
+				if _, err := auth.SaveCredential(dir, config.DefaultProfile, cred); err != nil {
+					return nil, err
+				}
+				return api.New(&config.Config{Dir: dir, ProfileName: config.DefaultProfile, APIURL: srv.URL, AuthURL: srv.URL}, api.Options{Version: "1", ProjectID: projectID})
+			}
+			holdings.Retry, holdings.InfiniteOffline = retry, true
+			opts.Holdings = holdings
+			sum, err := Upload(t.Context(), opts)
+			if err != nil || sentB.Load() != 1 || blocked.Load() != 1 || len(sum.Failed) != 0 || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable {
+				t.Fatalf("err=%v project-b posts=%d project-a pages=%d failed=%d issues=%+v, want project-b sent and project-a left to a later run after one page", err, sentB.Load(), blocked.Load(), len(sum.Failed), sum.ProjectIssues)
 			}
 		})
 	}

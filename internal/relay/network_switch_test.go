@@ -58,12 +58,24 @@ func (n *switchableNetwork) switchAway() int {
 }
 
 func TestDeliveryResumesAfterTheMachineChangesNetwork(t *testing.T) {
+	t.Run("between requests", func(t *testing.T) { deliverAcrossANetworkSwitch(t, false) })
+	t.Run("in the middle of a reply", func(t *testing.T) { deliverAcrossANetworkSwitch(t, true) })
+}
+
+func deliverAcrossANetworkSwitch(t *testing.T, duringReply bool) {
 	original := http.DefaultTransport
 	defer func() { http.DefaultTransport = original }()
 	synctest.Test(t, func(t *testing.T) {
 		var delivered atomic.Int32
-		srv := httptest.NewTestServer(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		var stallReply atomic.Bool
+		srv := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			time.Sleep(time.Second)
+			if stallReply.CompareAndSwap(true, false) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_ = http.NewResponseController(w).Flush()
+				<-req.Context().Done()
+				return
+			}
 			delivered.Add(1)
 		}))
 		srv.EnableHTTP2 = true
@@ -71,7 +83,7 @@ func TestDeliveryResumesAfterTheMachineChangesNetwork(t *testing.T) {
 		inMemory := srv.Client().Transport.(*http.Transport)
 		network := &switchableNetwork{dial: inMemory.DialTLSContext}
 		tr := original.(*http.Transport).Clone()
-		tr.DialContext, tr.TLSClientConfig = network.DialContext, inMemory.TLSClientConfig.Clone()
+		tr.Proxy, tr.DialContext, tr.TLSClientConfig = nil, network.DialContext, inMemory.TLSClientConfig.Clone()
 		http.DefaultTransport = tr
 
 		r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, Lookup: newFixture().lookup,
@@ -98,10 +110,17 @@ func TestDeliveryResumesAfterTheMachineChangesNetwork(t *testing.T) {
 		if n := delivered.Load(); n != 2 {
 			t.Fatalf("delivered %d exports before the switch, want 2", n)
 		}
+		if duringReply {
+			stallReply.Store(true)
+			export("A")
+			time.Sleep(3 * time.Second)
+		}
 		if n := network.switchAway(); n != 2 {
 			t.Fatalf("%d connections were open at the switch, want one for each project", n)
 		}
-		export("A")
+		if !duringReply {
+			export("A")
+		}
 		time.Sleep(25 * time.Second)
 		if n := delivered.Load(); n != 3 {
 			t.Fatalf("delivered %d exports 25s after the switch, want 3", n)

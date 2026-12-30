@@ -582,3 +582,26 @@ func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 		t.Errorf("a refused key's fix = %q", key)
 	}
 }
+
+func TestADeliveryThatFailsAfterAnInterruptionKeepsItsOwnFix(t *testing.T) {
+	for want, f := range map[string]Failure{
+		RetiredFix:          {ProjectID: "p1", Endpoint: "https://otel", Err: errors.New("SIGN_IN_RETIRED"), Refused: true, Retired: true},
+		"check the network": {ProjectID: "p1", Endpoint: "https://otel", Err: errors.New("status 503")},
+	} {
+		p := Probes{
+			Keys:       func(string, string) string { return "key" },
+			Credential: func() (Credential, error) { return Credential{Interrupted: true}, nil },
+			Spool:      func() SpoolState { return SpoolState{Open: true} },
+			Deliver: func(context.Context) (Delivery, error) {
+				return Delivery{Err: errors.New("not delivered"), Failures: []Failure{f}}, nil
+			},
+		}
+		rep := Run(t.Context(), env(t, p), Progress{})
+		if c := check(rep, KeyAuth); c.Status != Fail || c.Fix != "terma setup" {
+			t.Errorf("signed in = %+v, want the interruption named", c)
+		}
+		if c := check(rep, KeyBackend); c.Status == Skip || !strings.HasPrefix(c.Fix, want) {
+			t.Errorf("backend fix = %q, want %q", c.Fix, want)
+		}
+	}
+}

@@ -182,7 +182,11 @@ func scoped(goos string, getenv func(string) string, lookPath func(string) (stri
 }
 
 func InstalledVersion(ctx context.Context, path string) (string, error) {
-	got, err := probe(ctx, os.Environ(), path, "version")
+	return versionOf(ctx, os.Environ(), path)
+}
+
+func versionOf(ctx context.Context, env []string, path string) (string, error) {
+	got, err := probe(ctx, env, path, "version")
 	if err != nil {
 		return "", err
 	}

@@ -14,6 +14,7 @@ const (
 	sendTimeout       = 15 * time.Second
 	maxMergeBytes     = 4 << 20
 	maxMergeFiles     = 64
+	mergeStep         = 4
 	minBackoff        = time.Second
 	maxBackoff        = 2 * time.Minute
 	maxRetryAfter     = 10 * time.Minute
@@ -108,6 +109,7 @@ func (s *sender) loop() {
 	ctx := s.r.sendCtx
 	backoff := time.Duration(0)
 	single := false
+	mergeBytes := maxMergeBytes
 	var c claim.Claim
 	if s.project == nil {
 		c = claim.Claim{ProjectID: s.route.project, Tool: s.route.toolLabel(), Repository: s.r.outbox.identity(s.route), Account: s.route.account}
@@ -190,13 +192,14 @@ func (s *sender) loop() {
 			s.removeFiles(entries)
 			continue
 		}
-		batch, body, err := s.take(entries)
+		batch, body, err := s.take(entries, mergeBytes)
 		if err != nil {
 			if !sleep(minBackoff) {
 				return
 			}
 			continue
 		}
+		size := len(body)
 		body, tl := s.r.filterQueued(batch[0].signal, body, pol, s.project)
 		if pol.Signals != nil && !contains(pol.Signals, string(batch[0].signal)) {
 			single = false
@@ -222,7 +225,9 @@ func (s *sender) loop() {
 			s.removeFiles(batch)
 			continue
 		}
+		began := time.Now()
 		out, wait, detail, rejected := s.postBatch(ctx, pol, batch, body)
+		took := time.Since(began)
 		switch out {
 		case sent:
 			s.r.count(batch[0].signal, tl)
@@ -236,6 +241,7 @@ func (s *sender) loop() {
 			}
 			s.removeFiles(batch)
 			single, backoff = false, 0
+			mergeBytes = max(mergeBytes, mergeAfter(size, took))
 		case aborted:
 			continue
 		case refused:
@@ -272,6 +278,9 @@ func (s *sender) loop() {
 				s.buryFile(batch[0])
 				continue
 			}
+			if took >= sendTimeout && len(batch) > 1 {
+				mergeBytes = size / mergeStep
+			}
 			s.r.stats.add("upstream_retries", 1)
 			s.r.warnf("upstream %s: %s; retrying", s.name, detail)
 			if stopping() {
@@ -285,7 +294,12 @@ func (s *sender) loop() {
 	}
 }
 
-func (s *sender) take(entries []entry) ([]entry, []byte, error) {
+func mergeAfter(size int, took time.Duration) int {
+	grow := min(mergeStep, float64(sendTimeout/2)/float64(took))
+	return min(maxMergeBytes, int(float64(size)*grow))
+}
+
+func (s *sender) take(entries []entry, mergeBytes int) ([]entry, []byte, error) {
 	first := entries[0]
 	body, err := s.readFile(first)
 	if err != nil {
@@ -301,7 +315,7 @@ func (s *sender) take(entries []entry) ([]entry, []byte, error) {
 			break
 		}
 		b, err := s.readFile(e)
-		if err != nil || size+len(b) > maxMergeBytes {
+		if err != nil || size+len(b) > mergeBytes {
 			break
 		}
 		batch = append(batch, e)

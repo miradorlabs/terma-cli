@@ -42,9 +42,10 @@ func (c *Client) Auto(ctx context.Context, configDir, stateDir, exe string, prog
 }
 
 const (
-	installTimeout = 2 * time.Minute
-	tapRefreshes   = 3
-	upgradeLogFile = "upgrade.log"
+	commandInstallTimeout = time.Minute
+	relayInstallTimeout   = downloadLimit + time.Minute
+	tapRefreshes          = 3
+	upgradeLogFile        = "upgrade.log"
 )
 
 func (c *Client) auto(ctx context.Context, every time.Duration, configDir, stateDir, exe string, progress io.Writer) Outcome {
@@ -76,9 +77,12 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 		return Outcome{Notice: notice(cache, current, install.Method)}
 	}
 	managed := install.throughHomebrew()
-	timeout := installTimeout
-	if managed {
+	timeout := relayInstallTimeout
+	switch {
+	case managed:
 		timeout = UpgradeTimeout
+	case progress != nil:
+		timeout = commandInstallTimeout
 	}
 	updateCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

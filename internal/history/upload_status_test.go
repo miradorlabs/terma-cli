@@ -16,10 +16,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 func TestFinishDelivery(t *testing.T) {
-	for scenario, want := range map[string]int32{"blocked": 1, "empty": 1, "forbidden": 3, "expired": 0, "switched": 1, "uncollected": 0, "foreign": 0} {
+	for scenario, want := range map[string]int32{"blocked": 1, "empty": 1, "forbidden": 3, "page": 3, "expired": 0, "switched": 1, "uncollected": 0, "foreign": 0} {
 		t.Run(scenario, func(t *testing.T) {
 			var calls atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -28,6 +29,11 @@ func TestFinishDelivery(t *testing.T) {
 					w.WriteHeader(http.StatusForbidden)
 					return
 				}
+				if scenario == "page" && calls.Load() <= 2 {
+					blockPage(http.StatusUnavailableForLegalReasons)(w)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html")
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			defer srv.Close()
@@ -59,9 +65,9 @@ func TestFinishDelivery(t *testing.T) {
 			s := uploadStatus{ID: "upload", Started: now.Add(-8 * 24 * time.Hour)}
 			pending := s.finish(t.Context(), opts, &Summary{}, nil, nil, nil)
 			switched = false
-			if scenario == "forbidden" {
+			if scenario == "forbidden" || scenario == "page" {
 				if !pending || calls.Load() != 2 || len(opts.Transport.SignIn.(*fakeSignIn).refused) != 0 {
-					t.Fatal("dropped finish after reusing the refused token")
+					t.Fatal("dropped the finish, or had the token rotated")
 				}
 			} else if scenario == "uncollected" || scenario == "foreign" {
 				if pending || calls.Load() != 0 {
@@ -86,6 +92,44 @@ func TestFinishDelivery(t *testing.T) {
 				if err != nil || strings.Count(string(output), "dropped pending finish after 7 days") != 1 {
 					t.Fatalf("unexpected log %q, err=%v", output, err)
 				}
+			}
+		})
+	}
+}
+
+func TestFinishRetriesPastAStalledReply(t *testing.T) {
+	for _, stalled := range []int{http.StatusServiceUnavailable, http.StatusUnavailableForLegalReasons} {
+		t.Run(http.StatusText(stalled), func(t *testing.T) {
+			now := storeNow
+			state := twoOrgState(now, false)
+			var stalling, other atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get(sendas.ProjectHeader) != state.Projects[0].ProjectID {
+					if other.Add(1) == 1 {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						return
+					}
+				} else if stalling.Add(1) == 1 {
+					w.Header().Set("Content-Type", "text/html")
+					if stalled/100 == 4 {
+						w.Header().Set("Retry-After", "5")
+					}
+					w.WriteHeader(stalled)
+					_ = http.NewResponseController(w).Flush()
+					<-r.Context().Done()
+					return
+				}
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer srv.Close()
+			opts := uploadOpts(t.TempDir(), state, srv, now)
+			opts.store = openTestStore(t, opts.StateDir)
+			opts.Now = func() time.Time { return now }
+			opts.StatusOutcome = func(Summary, error, backfillmeta.Status) (bool, bool) { return true, false }
+			opts.StatusAuth = func(bool) (routing.State, string, error) { return opts.State, "token", nil }
+			s := uploadStatus{ID: "upload", Started: now}
+			if pending := s.finish(t.Context(), opts, &Summary{}, nil, nil, nil); pending || stalling.Load() != 2 || other.Load() != 2 {
+				t.Fatalf("finish pending=%v after %d and %d posts, want both projects delivered by the second", pending, stalling.Load(), other.Load())
 			}
 		})
 	}

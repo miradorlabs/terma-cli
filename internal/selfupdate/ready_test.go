@@ -29,9 +29,12 @@ type publishing struct {
 	duringArchive   func(r *http.Request)
 	lookups, probes int
 	agents          map[string]bool
+	binary          []byte
 }
 
-func binaryOf(tag string) []byte { return []byte("terma " + tag) }
+func binaryOf(tag string) []byte {
+	return []byte("#!/bin/sh\necho 'terma " + strings.TrimPrefix(tag, "v") + "'\n")
+}
 
 func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Server {
 	t.Helper()
@@ -42,7 +45,11 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 		defer p.mu.Unlock()
 		p.agents[r.Header.Get("User-Agent")] = true
 		base := "http://" + r.Host
-		archive := archiveWith(t, "terma", binaryOf(p.tag))
+		binary := p.binary
+		if binary == nil {
+			binary = binaryOf(p.tag)
+		}
+		archive := archiveWith(t, "terma", binary)
 		sum := sha256.Sum256(archive)
 		sums := fmt.Appendf(nil, "%x  %s\n", sum, archiveName)
 		switch name, download := strings.CutPrefix(r.URL.Path, "/"+Repo+"/releases/download/"+p.tag+"/"); {
@@ -139,14 +146,14 @@ func TestAProcessInstallsTheReleaseAfterTheOneItInstalled(t *testing.T) {
 	configDir, stateDir := t.TempDir(), t.TempDir()
 	exe, started := oldBinary(t)
 	c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
-	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != "terma v1.0.1" {
+	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != string(binaryOf("v1.0.1")) {
 		t.Fatalf("Auto = %+v, binary %q; want 1.0.1 installed", o, installedAt(t, exe))
 	}
 	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o != (Outcome{}) {
 		t.Fatalf("Auto = %+v on the release it installed, want nothing to do", o)
 	}
 	github.change(func(p *publishing) { p.tag = "v1.0.2" })
-	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.2" || installedAt(t, exe) != "terma v1.0.2" {
+	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.2" || installedAt(t, exe) != string(binaryOf("v1.0.2")) {
 		t.Fatalf("Auto = %+v, binary %q; want 1.0.2 installed over the 1.0.1 it installed", o, installedAt(t, exe))
 	}
 	if cache := LoadCache(stateDir); cache.Current != "1.0.2" || cache.Latest != "1.0.2" || cache.AttemptedBy != "1.0.0" {
@@ -204,7 +211,7 @@ func TestAReleaseStillBeingBuiltIsWaitedFor(t *testing.T) {
 		t.Fatalf("commands said %q and made %d download probes of a release that cannot be installed yet", &out, probes-3)
 	}
 	github.change(func(p *publishing) { p.built = true })
-	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != "terma v1.0.1" {
+	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != string(binaryOf("v1.0.1")) {
 		t.Fatalf("Auto = %+v, binary %q; want 1.0.1 installed once it was built", o, installedAt(t, exe))
 	}
 	if lookups, _ := github.asked(); lookups != 1 {
@@ -246,7 +253,7 @@ func TestAReleaseTheAPIStillListsAsUploadingIsWaitedFor(t *testing.T) {
 		t.Fatalf("the check records %+v, want 1.0.1 unbuilt and no attempt", cache)
 	}
 	github.change(func(p *publishing) { p.open = "" })
-	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != "terma v1.0.1" {
+	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != string(binaryOf("v1.0.1")) {
 		t.Fatalf("Auto = %+v, binary %q; want 1.0.1 installed once the API had it whole", o, installedAt(t, exe))
 	}
 }
