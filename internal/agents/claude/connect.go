@@ -171,6 +171,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	var remaining *harness.Journal
 	switch {
 	case j != nil:
+		moved := j.Moved(s.env)
 		result, remaining = j.Apply(s.env)
 		// The helper file goes with its setting: it holds a live key.
 		for key, installed := range j.InstalledSettings {
@@ -188,7 +189,16 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 					return result, err
 				}
 			}
-			if prior := j.PreviousSettings[key]; prior != nil {
+			prior := j.PreviousSettings[key]
+			if prior != nil && moved && key == claudeOtelHeadersHelper {
+				delete(s.root, key)
+				result.Removed++
+				result.Withheld = append(result.Withheld, key)
+				remaining.InstalledSettings[key] = installed
+				remaining.PreviousSettings[key] = harness.CloneString(prior)
+				continue
+			}
+			if prior != nil {
 				encoded, err := hookmgr.MarshalJSON(*prior, "", "")
 				if err != nil {
 					return result, err
@@ -201,6 +211,11 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 			}
 		}
 		for key, value := range j.ClearedSettings {
+			if moved && key == claudeOtelHeadersHelper {
+				result.Withheld = append(result.Withheld, key)
+				remaining.ClearedSettings[key] = value
+				continue
+			}
 			if _, taken := s.root[key]; taken {
 				result.Skipped = append(result.Skipped, key)
 				remaining.ClearedSettings[key] = value
@@ -225,6 +240,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	}
 
 	slices.Sort(result.Skipped)
+	slices.Sort(result.Withheld)
 	defer harness.PruneJournals(c.dir)
 	if result.Removed > 0 || result.Restored > 0 {
 		if err := s.save(false); err != nil {

@@ -286,7 +286,9 @@ func (m Manager) start(ctx context.Context, stopped bool) error {
 	return errUnsupported()
 }
 
-// Remove stops the service and removes its definition, reporting whether there was one.
+// Remove stops the service and removes its definition, reporting whether there was one. One
+// that is not shown to run the relay in RelayDir stays, with ErrNotOurs: setups whose default
+// state directories differ share the name.
 func (m Manager) Remove(ctx context.Context) (bool, error) {
 	path, err := m.Path()
 	if err != nil {
@@ -295,8 +297,15 @@ func (m Manager) Remove(ctx context.Context) (bool, error) {
 	if runtime.GOOS == "windows" {
 		return m.removeWindows(path) // the Run key may outlive its launcher
 	}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	def, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
 		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if dir := stateDirOf(runtime.GOOS, string(def)); dir == "" || !samePath(dir, filepath.Dir(m.RelayDir)) {
+		return false, fmt.Errorf("%s: %w", path, ErrNotOurs)
 	}
 	switch runtime.GOOS {
 	case "darwin":

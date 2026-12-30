@@ -46,8 +46,8 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, stderr io.Writer) {
 	}
 }
 
-// saveRefreshed records the cleanup as done, with the settings it left although they hold the
-// relay's token, which it has named.
+// saveRefreshed records the cleanup as done, with the agents' files it went over and
+// left, which it has named.
 func (app *App) saveRefreshed() error {
-	return selfupdate.SaveRefreshed(app.stateDir, app.version, app.tokenFiles()...)
+	return selfupdate.SaveRefreshed(app.stateDir, app.version, app.agentFiles()...)
 }

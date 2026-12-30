@@ -62,12 +62,20 @@ func (m Manager) installWindows(path string) error {
 }
 
 // removeWindows removes the Run key's value and the launcher, whichever is there, and reports
-// whether either was.
+// whether either was. A value that starts another launcher stays, with ErrNotOurs.
 func (m Manager) removeWindows(path string) (removed bool, err error) {
-	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.QUERY_VALUE|registry.SET_VALUE)
+	var notOurs error
 	if err == nil {
-		err = key.DeleteValue(m.Name)
-		removed = err == nil
+		var value string
+		if value, _, err = key.GetStringValue(m.Name); err == nil {
+			if startsLauncher(value, path) {
+				err = key.DeleteValue(m.Name)
+				removed = err == nil
+			} else {
+				notOurs = fmt.Errorf("the Run key's %s: %w", m.Name, ErrNotOurs)
+			}
+		}
 		_ = key.Close()
 	}
 	if err != nil && !errors.Is(err, registry.ErrNotExist) {
@@ -82,7 +90,7 @@ func (m Manager) removeWindows(path string) (removed bool, err error) {
 	if !waitSupervisorGone(m.RelayDir) && m.StopRelay != nil {
 		m.StopRelay()
 	}
-	return removed, nil
+	return removed, notOurs
 }
 
 // startWindows starts the supervisor the Run key would start at logon, unless one runs.
@@ -94,7 +102,12 @@ func (m Manager) startWindows() error {
 }
 
 func supervisorRunning(dir string) bool {
-	unlock, err := flock.TryLock(filepath.Join(dir, SuperviseLock))
+	path := filepath.Join(dir, SuperviseLock)
+	// Trying the lock makes its file, which teardown has just removed.
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	unlock, err := flock.TryLock(path)
 	if err == nil {
 		unlock()
 		return false

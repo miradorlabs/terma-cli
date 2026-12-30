@@ -83,12 +83,22 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 		}
 		return result, nil
 	}
-	removed, err := removeOwn(dir, append([]string{extensionPath}, legacyPaths...))
-	if err != nil {
-		return agents.RelayResult{Paths: removed}, err
+	var removed, notes []string
+	for _, rel := range append([]string{extensionPath}, legacyPaths...) {
+		if link, linked := relayexport.LinkedFolder(filepath.Join(dir, filepath.Dir(rel))); linked {
+			if note := relayexport.LeaveLinked(link); !slices.Contains(notes, note) {
+				notes = append(notes, note)
+			}
+			continue
+		}
+		one, err := removeOwn(dir, []string{rel})
+		if err != nil {
+			return agents.RelayResult{Paths: removed}, err
+		}
+		removed = append(removed, one...)
 	}
 	result, err := relayexport.Unnative(a.Harness(), token, byHand)
-	result.Paths = append(result.Paths, removed...)
+	result.Paths, result.Notes = append(result.Paths, removed...), append(result.Notes, notes...)
 	return result, err
 }
 

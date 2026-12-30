@@ -10,6 +10,7 @@ import (
 	"os"
 	pathpkg "path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,24 +141,30 @@ func OutboxFolder(path string) bool {
 	return validRoute(rt)
 }
 
-// OutboxFile reports whether the relay gives a file it writes in the outbox this
-// slash-separated path.
-func OutboxFile(path string) bool {
+// entryName is what newEntry names a part.
+var entryName = regexp.MustCompile(`^[0-9]{20}-[0-9]{6}-(logs|metrics|traces)-[0-9]+\.pb$`)
+
+// OutboxFile reports whether the file at the slash-separated path in the outbox dir is one the
+// relay wrote there: a part by its name, and identity.json by holding the repository its folder
+// is a hash of.
+func OutboxFile(dir, path string) bool {
 	folder, name := pathpkg.Split(path)
 	folder = strings.TrimSuffix(folder, "/")
 	if folder == deadDir {
 		// The route it was refused on leads its name.
 		f := strings.Split(name, "-")
 		at := len(f) - 4
-		if at < 3 || !validRepoKey(f[at-1]) {
-			return false
-		}
-		name = strings.Join(f[at:], "-")
-	} else if strings.Count(folder, "/") != 2 || !OutboxFolder(folder) {
+		return at >= 3 && validRepoKey(f[at-1]) && entryName.MatchString(strings.Join(f[at:], "-"))
+	}
+	f := strings.Split(folder, "/")
+	if len(f) != 3 || !OutboxFolder(folder) {
 		return false
 	}
-	_, ok := parseEntry(name)
-	return ok || folder != deadDir && (name == identity || config.TempFile(name))
+	if name == identity {
+		rt := route{project: f[0], tool: f[1], repo: f[2]}
+		return rt.repo != noRepo && repoKey(outbox{dir}.identity(rt)) == rt.repo
+	}
+	return entryName.MatchString(name) || config.TempFile(name)
 }
 
 type outbox struct{ dir string }

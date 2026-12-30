@@ -3,6 +3,8 @@ package cli
 import (
 	"cmp"
 	"errors"
+	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,8 +16,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/spool"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 // TERMA_STATE_DIR and TERMA_CONFIG_DIR can name a folder that holds more than terma's files,
@@ -29,14 +33,12 @@ var (
 	noDirs     = func(string) bool { return false }
 )
 
-// relayOwn reports whether the relay, or a hook that claimed a session, writes a file at path in
+// relayOwn reports whether the relay, or a hook that claimed a session, wrote the file at path in
 // the relay's directory, and relayDir whether either does in a folder there.
-func relayOwn(path string) bool {
+func (app *App) relayOwn(path string) bool {
+	dir := claim.Dir(app.stateDir)
 	rest, queued := strings.CutPrefix(path, relay.OutboxDir+"/")
-	if claim.OwnFolder(path) || path == relay.OutboxDir {
-		return true // no folder itself, so a link in its place
-	}
-	return relayFiles(path) || claim.OwnFile(path) || queued && relay.OutboxFile(rest)
+	return relayFiles(path) || claim.OwnFile(dir, path) || queued && relay.OutboxFile(filepath.Join(dir, relay.OutboxDir), rest)
 }
 
 func relayDir(path string) bool {
@@ -66,8 +68,8 @@ func (app *App) readState(name string) (dir string, entries []os.DirEntry, err e
 
 // ownEntries are the files under the state directory's name that are terma's: those files
 // names, by their slash-separated path in it, and at its top what an interrupted write left. It
-// looks only in the folders dirs names, which it returns too, parents first. A link is itself
-// at any of those names, never what it points at.
+// looks only in the folders dirs names, which it returns too, parents first. A link is nothing
+// 0.3.x wrote, whatever its name.
 func (app *App) ownEntries(name string, files, dirs func(path string) bool) (own, folders []string, err error) {
 	root, _, err := app.readState(name)
 	if err != nil {
@@ -90,7 +92,7 @@ func (app *App) ownEntries(name string, files, dirs func(path string) bool) (own
 			return filepath.SkipDir
 		case d.IsDir():
 			folders = append(folders, path)
-		case files(rel), d.Type().IsRegular() && !strings.Contains(rel, "/") && config.TempFile(rel):
+		case d.Type().IsRegular() && (files(rel) || !strings.Contains(rel, "/") && config.TempFile(rel)):
 			own = append(own, path)
 		}
 		return nil
@@ -128,9 +130,10 @@ func removeEmptyDir(path string) {
 	}
 }
 
-// clearRelayState removes what the relay kept, except its lock, which the caller holds.
+// clearRelayState removes what the relay kept, except its lock, which the caller holds, and its
+// supervisor's, which goes once the service has.
 func (app *App) clearRelayState() (removed bool, err error) {
-	return app.removeOwn(claim.DirName, relayOwn, relayDir)
+	return app.removeOwn(claim.DirName, func(path string) bool { return path != service.SuperviseLock && app.relayOwn(path) }, relayDir)
 }
 
 // clearSpool removes the events that waited to be sent.
@@ -155,34 +158,43 @@ func (app *App) hasRelay() bool {
 }
 
 // hasSetup reports whether 0.3.x was set up in the state directory, also after a cleanup, which
-// leaves the relay's lock. An update's own record says only that some terma ran.
-func (app *App) hasSetup() bool {
-	return app.hasRelay() || app.anyExists("spool/flush.lock", daemon.RetiredTokenFile)
-}
+// leaves the relay's lock, or 0.3.3's own teardown, which leaves the token aside. The spool, which
+// a mere `terma status` makes, and an update's own record say only that some terma ran.
+func (app *App) hasSetup() bool { return app.hasRelay() || app.anyExists(daemon.RetiredTokenFile) }
 
 // hasLeftovers reports whether there is anything cleanup removes: one that failed partway
-// leaves some, and so does a 0.3.3 that ran since. An agent's settings that hold the relay's
-// token count unless the last cleanup went over them: it can have run without the variable that
-// says where that agent keeps them.
+// leaves some, and so does a 0.3.3 that ran since. What agentFiles finds counts unless the last
+// cleanup went over it: that one can have run without the variable that says where an agent is.
 func (app *App) hasLeftovers() bool {
-	relay, _, _ := app.ownEntries(claim.DirName, relayOwn, relayDir)
+	relay, _, _ := app.ownEntries(claim.DirName, app.relayOwn, relayDir)
 	events, _, _ := app.ownEntries(spool.Dir, spoolFiles, noDirs)
 	settled := selfupdate.Settled(app.stateDir)
 	return len(relay)+len(events) > 0 ||
-		slices.ContainsFunc(app.tokenFiles(), func(path string) bool { return !slices.Contains(settled, path) })
+		slices.ContainsFunc(app.agentFiles(), func(path string) bool { return !slices.Contains(settled, path) })
 }
 
-// tokenFiles are the agents' settings, as far as this environment and setup's records say where
-// they are, that hold the token of the relay cleanup stopped.
-func (app *App) tokenFiles() []string {
+// agentFiles are the agents' files, as far as this environment and setup's records say where they
+// are, that hold the token of the relay cleanup stopped or hooks that call this terma.
+func (app *App) agentFiles() []string {
+	files, _ := app.globalMode(app.agents).HookFiles()
 	token, err := daemon.RetiredToken(app.stateDir)
 	if err != nil || token == "" {
-		return nil
+		return files
 	}
-	var files []string
 	for _, e := range app.agents.With[agents.RelayExporter]() {
 		ours, _ := e.RelayFiles(token)
 		files = append(files, ours...)
 	}
 	return files
+}
+
+// sayLeft names the folders of the state directory among names that still hold something other
+// than the relay's locks.
+func (app *App) sayLeft(out io.Writer, names ...string) {
+	for _, name := range names {
+		dir, entries, _ := app.readState(name)
+		if slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() != daemon.LockFile && e.Name() != service.SuperviseLock }) {
+			fmt.Fprintf(out, "Left the rest of %s: nothing shows that terma 0.3.x wrote it.\n", output.TildePath(dir))
+		}
+	}
 }

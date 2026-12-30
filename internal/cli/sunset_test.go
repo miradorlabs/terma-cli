@@ -777,7 +777,7 @@ func TestCleanupRetriesWhenTheServiceCannotBeRemoved(t *testing.T) {
 	}
 }
 
-// writeFiles writes a file at each slash-separated path under dir.
+// writeFiles writes a file at each slash-separated path under dir, which holds nothing of terma's.
 func writeFiles(t *testing.T, dir string, paths ...string) {
 	t.Helper()
 	for _, path := range paths {
@@ -815,7 +815,7 @@ func TestSunsetLeavesAFolderWithoutASetupAlone(t *testing.T) {
 func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 	// What the published 0.3.0 to 0.3.3 write, spelled out so that a name dropped from the lists fails.
 	written := []string{
-		"relay/addr", "relay/claims/s.json", "relay/claims/s.json.lock", "relay/outbox/p/claude/_/00000000000000000001-000001-logs-1.pb", "relay/outbox/p/claude/0123456789abcdef/identity.json", "relay/outbox/.dead/p-claude-_-00000000000000000001-000002-metrics-3.pb",
+		"relay/addr", "relay/claims/s.json", "relay/claims/s.json.lock", "relay/outbox/p/claude/_/00000000000000000001-000001-logs-1.pb", "relay/outbox/p/claude/d4a1e6b82527ab62/identity.json", "relay/outbox/.dead/p-claude-_-00000000000000000001-000002-metrics-3.pb",
 		"relay/stats.json", "relay/stats-prev.json", "relay/last-error", "relay/stop", "relay/replace", "relay/follow.lock",
 		"relay/service-wait.lock", "relay/no-service", "relay/env.json", "relay/daemon.json", "relay/activity.log", "relay/activity.log.1",
 		"relay/supervisor.lock", "relay/daemon.log", "relay/.tmp-1",
@@ -823,6 +823,7 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 		"spool/events.jsonl", "spool/retry.json", "spool/next-attempt", "spool/last-flush", "spool/flush.lock", "spool/delivery.lock", "spool/.tmp-2",
 	}
 	mine := []string{
+		"relay/claims/notes.json", "relay/claims/list.json.lock", "relay/outbox/p/claude/_/1-draft-logs-1.pb", "relay/outbox/p/claude/0123456789abcdef/identity.json",
 		"relay/outbox/letter.txt", "relay/outbox/photos/a.pb", "relay/outbox/p/claude/_/notes.md", "relay/outbox/.dead/list.pb", "relay/claims/notes.md", "relay/claims/old/s.json",
 		"workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/notes.md", "workspaces/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/manifests/list.json",
 		"relay/src/main.c", "relay/.tmp-project/main.go", "relay/.tmp-9/main.go", "relay/.tmp-manual", "relay/keep", "relay/stop.d/x",
@@ -836,6 +837,16 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 				_, _, stateDir, _ := setupEnvironment(t)
 				releaseVersion(t)
 				writeFiles(t, stateDir, append(append([]string{"relay/" + daemon.LockFile}, written...), mine...)...)
+				// These are terma's by what they hold.
+				for path, content := range map[string]string{
+					"claims/s.json":      `{"project_id":"","claimed_at":"2026-12-30T00:00:00Z"}`,
+					"claims/s.json.lock": "",
+					"outbox/p/claude/d4a1e6b82527ab62/identity.json": `{"origin":"github.com/acme/repo"}`,
+				} {
+					if err := os.WriteFile(filepath.Join(claim.Dir(stateDir), filepath.FromSlash(path)), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
 				if token != "missing" {
 					if err := os.WriteFile(claim.TokenPath(stateDir), []byte(token), 0o600); err != nil {
 						t.Fatal(err)
@@ -1133,7 +1144,7 @@ func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
 	releaseVersion(t)
 	prev := testApp.removeRelayService
 	t.Cleanup(func() { testApp.removeRelayService = prev })
-	for _, trace := range []string{daemon.RetiredTokenFile, "spool/flush.lock", "relay/token"} {
+	for _, trace := range []string{daemon.RetiredTokenFile, "relay/daemon.lock", "relay/token"} {
 		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
 			t.Run(strings.Join(args, " ")+" with "+trace, func(t *testing.T) {
 				_, _, stateDir, _ := setupEnvironment(t)
@@ -1283,7 +1294,8 @@ func TestCleanupEntersNoLinkedFolder(t *testing.T) {
 	}
 }
 
-// A link at a name terma uses is removed itself; what it points at is not terma's.
+// A link at a name terma uses is not what terma wrote: it stays, with what it points at, and so
+// does a file in the place of a folder.
 func TestCleanupFollowsNoLink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("links need a privilege there")
@@ -1305,7 +1317,7 @@ func TestCleanupFollowsNoLink(t *testing.T) {
 	if after := snapshot(t, target); !maps.Equal(before, after) {
 		t.Errorf("what the links point at became %v", after)
 	}
-	for link, want := range map[string]bool{"relay/claims": false, "relay/outbox": false, "relay/daemon.log": false, "relay/.tmp-1": true, "spool": true} {
+	for link, want := range map[string]bool{"relay/claims": true, "relay/outbox": true, "relay/daemon.log": true, "relay/.tmp-1": true, "spool": true} {
 		if _, err := os.Lstat(filepath.Join(stateDir, link)); (err == nil) != want {
 			t.Errorf("link %s there = %v, want %v", link, err == nil, want)
 		}
@@ -1317,7 +1329,7 @@ func TestCleanupFollowsNoLink(t *testing.T) {
 func TestARefreshRecordAloneIsNoSetup(t *testing.T) {
 	_, _, stateDir, _ := setupEnvironment(t)
 	releaseVersion(t)
-	writeFiles(t, stateDir, "relay/outbox/letter.txt", "relay/claims/notes.md", "relay/claims/s.json", "spool/events.jsonl")
+	writeFiles(t, stateDir, "relay/outbox/letter.txt", "relay/claims/notes.md", "relay/claims/s.json", "spool/events.jsonl", "spool/flush.lock")
 	if err := selfupdate.SaveRefreshed(stateDir, "0.3.3"); err != nil {
 		t.Fatal(err)
 	}

@@ -303,6 +303,17 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	}
 	result, remaining := j.Apply(current)
 	slices.Sort(result.Skipped)
+	// An exporter the developer pointed elsewhere stays, without the relay's token.
+	for _, key := range result.Skipped {
+		text, changed, err := withoutInstalledKey(current[key], j.Installed[key])
+		if err != nil {
+			return result, fmt.Errorf("%s.%s: %w", otelTable, key, err)
+		}
+		if changed {
+			current[key] = text
+			result.Removed++
+		}
+	}
 
 	defer harness.PruneJournals(c.dir)
 	if result.Removed > 0 || result.Restored > 0 {

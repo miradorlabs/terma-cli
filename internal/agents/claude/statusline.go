@@ -36,6 +36,11 @@ type statusLineRecord struct {
 	Previous json.RawMessage `json:"previous"`
 }
 
+// hasPrevious reports whether rec holds an entry terma replaced.
+func (rec *statusLineRecord) hasPrevious() bool {
+	return rec != nil && len(rec.Previous) > 0 && string(rec.Previous) != "null"
+}
+
 // statusLineCommand is the installed command; previous is its fallback when terma is not installed.
 func statusLineCommand(previous string) string {
 	// /bin/sh by absolute path: the fallback runs precisely when the PATH is not what it was.
@@ -217,30 +222,40 @@ func (c exporter) RemoveStatusLine() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	rec, err := loadStatusLineRecord(c.dir, path)
+	recs, err := loadStatusLineRecords(c.dir)
 	if err != nil {
 		return false, err
+	}
+	var previous json.RawMessage
+	same := harness.SamePaths(recs, path)
+	for _, recorded := range same {
+		if previous == nil && recs[recorded].hasPrevious() {
+			previous = recs[recorded].Previous
+		}
 	}
 	cur, err := parseStatusLine(s.root[claudeStatusLineKey])
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", path, err)
 	}
-	if cur == nil || !isStatusLineOurs(cur.Command) {
-		// A leftover record describes a wrap the user has since undone.
-		return false, deleteStatusLineRecord(c.dir, path)
+	restored := cur != nil && isStatusLineOurs(cur.Command)
+	if restored {
+		if previous == nil {
+			delete(s.root, claudeStatusLineKey)
+		} else {
+			s.root[claudeStatusLineKey] = previous
+		}
+		if err := s.save(false); err != nil {
+			return false, err
+		}
 	}
-	switch {
-	case rec == nil:
-		delete(s.root, claudeStatusLineKey)
-	case string(rec.Previous) == "null" || len(rec.Previous) == 0:
-		delete(s.root, claudeStatusLineKey)
-	default:
-		s.root[claudeStatusLineKey] = rec.Previous
-	}
-	if err := s.save(false); err != nil {
-		return false, err
-	}
-	return true, deleteStatusLineRecord(c.dir, path)
+	// A record of an entry that was not put back stays: nothing else has it.
+	return restored, updateStatusLineRecords(c.dir, func(recs map[string]*statusLineRecord) {
+		for _, recorded := range same {
+			if restored || !recs[recorded].hasPrevious() {
+				delete(recs, recorded)
+			}
+		}
+	})
 }
 
 // StatusLineState reports the status line as terma sees it; cwd names the repository checked for overrides.
@@ -381,8 +396,4 @@ func updateStatusLineRecords(dir string, edit func(map[string]*statusLineRecord)
 
 func saveStatusLineRecord(dir, configPath string, rec *statusLineRecord) error {
 	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { recs[configPath] = rec })
-}
-
-func deleteStatusLineRecord(dir, configPath string) error {
-	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) })
 }

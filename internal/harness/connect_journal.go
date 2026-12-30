@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -104,6 +105,36 @@ func JournaledPaths(dir, harness string) []string {
 	return paths
 }
 
+// SameFile reports whether a and b are paths to one file, such as through a link.
+func SameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
+}
+
+// SamePaths are the keys of records that name the file at path, path itself first. It looks at
+// the disk, which can be slow for another's path, so call it before taking the records' lock.
+func SamePaths[V any](records map[string]V, path string) []string {
+	var same []string
+	info, err := os.Stat(path)
+	for recorded := range records {
+		if recorded == path {
+			same = slices.Insert(same, 0, recorded)
+		} else if err == nil {
+			if other, err := os.Stat(recorded); err == nil && os.SameFile(info, other) {
+				same = append(same, recorded)
+			}
+		}
+	}
+	return same
+}
+
 // Save writes the journal under dir, private to this user: it can hold a previous credential.
 func (j *Journal) Save(dir string) error {
 	return config.WriteJSON(JournalPath(dir, j.Harness, j.ConfigPath), j, SettingsMode)
@@ -195,9 +226,37 @@ func CloneString(value *string) *string {
 	return &cloned
 }
 
+const otlpPrefix = "OTEL_EXPORTER_OTLP_"
+
+// isCredential reports whether key holds headers, which authenticate to the endpoint beside them.
+func isCredential(key string) bool {
+	return strings.HasPrefix(key, otlpPrefix) && strings.HasSuffix(key, "HEADERS")
+}
+
+// Moved reports whether env sends anywhere but where the connect pointed it, for all signals or
+// for one: a credential from before the connect belongs to the destination of that time.
+func (j *Journal) Moved(env map[string]string) bool {
+	isDestination := func(key string) bool {
+		return strings.HasPrefix(key, otlpPrefix) && strings.HasSuffix(key, "ENDPOINT")
+	}
+	for key, installed := range j.Installed {
+		if isDestination(key) && env[key] != installed {
+			return true
+		}
+	}
+	for key := range env {
+		if _, installed := j.Installed[key]; isDestination(key) && !installed {
+			return true
+		}
+	}
+	return false
+}
+
 // Apply undoes the connect against env, touching only keys that still hold what Terma installed.
+// Once the export moved, a credential from before is withheld: it stays in the journal.
 func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 	var result DisconnectResult
+	moved := j.Moved(env)
 	remaining := &Journal{
 		Harness:           j.Harness,
 		ConfigPath:        j.ConfigPath,
@@ -219,7 +278,16 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 			continue
 		}
 
-		if prior := j.Previous[key]; prior != nil {
+		prior := j.Previous[key]
+		if prior != nil && moved && isCredential(key) {
+			delete(env, key)
+			result.Removed++
+			result.Withheld = append(result.Withheld, key)
+			remaining.Installed[key] = installed
+			remaining.Previous[key] = CloneString(prior)
+			continue
+		}
+		if prior != nil {
 			env[key] = *prior
 			result.Restored++
 		} else {
@@ -230,6 +298,11 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 
 	// Conflicts --force took away go back only if nothing has claimed the key since.
 	for key, value := range j.Cleared {
+		if moved && isCredential(key) {
+			result.Withheld = append(result.Withheld, key)
+			remaining.Cleared[key] = value
+			continue
+		}
 		if _, taken := env[key]; !taken {
 			env[key] = value
 			result.Restored++

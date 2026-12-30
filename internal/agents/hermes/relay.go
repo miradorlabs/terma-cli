@@ -47,8 +47,8 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 	}
 	// Removing the files stops it either way; disabling keeps Hermes from looking for it.
 	disabled := disablePlugin(ctx)
-	// Only what terma wrote, and Python's cache of it; the file that shows it is terma's goes
-	// last, for a run that fails halfway to find it again.
+	// Only what terma wrote, and Python's cache of it, which is named for the file that holds
+	// the token; that one goes last, for a run that fails halfway to find it again.
 	names := []string{manifestFile}
 	stem := strings.TrimSuffix(pluginFile, filepath.Ext(pluginFile))
 	cached, _ := os.ReadDir(filepath.Join(dir, cacheDir))
@@ -57,7 +57,9 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 			names = append(names, cacheDir+"/"+e.Name())
 		}
 	}
-	result, err := relayexport.RemoveNamed(dir, names...)
+	result, err := relayexport.RemoveGenerated(dir, func(file string, data []byte) bool {
+		return file != manifestFile || string(data) == hermesPluginManifest
+	}, names...)
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
@@ -65,7 +67,7 @@ func (Agent) UnconfigureRelay(ctx context.Context, token string) (agents.RelayRe
 		return agents.RelayResult{}, err
 	}
 	result.Paths = []string{dir}
-	if info, err := os.Lstat(dir); err == nil && info.IsDir() {
+	if _, linked := relayexport.LinkedFolder(dir); !linked {
 		_ = os.Remove(dir) // stays when it holds anything else
 	}
 	if disabled != nil {

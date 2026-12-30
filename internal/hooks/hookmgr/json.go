@@ -24,6 +24,35 @@ func CallsTerma(entry json.RawMessage) bool {
 	return anyOwnedCommand(v)
 }
 
+// HookExecutables are the executables terma's own hook commands in the document data run.
+func HookExecutables(data []byte) []string {
+	var v any
+	if json.Unmarshal(data, &v) != nil {
+		return nil
+	}
+	var found []string
+	var walk func(any)
+	walk = func(v any) {
+		switch t := v.(type) {
+		case map[string]any:
+			if s, ok := t["command"].(string); ok {
+				if parts := userHookParts.FindStringSubmatch(strings.TrimSpace(s)); parts != nil {
+					found = append(found, strings.ReplaceAll(parts[1][1:len(parts[1])-1], `'\''`, "'"))
+				}
+			}
+			for _, value := range t {
+				walk(value)
+			}
+		case []any:
+			for _, value := range t {
+				walk(value)
+			}
+		}
+	}
+	walk(v)
+	return found
+}
+
 func anyOwnedCommand(v any) bool {
 	switch t := v.(type) {
 	case map[string]any:

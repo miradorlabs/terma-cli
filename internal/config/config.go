@@ -3,6 +3,7 @@
 package config
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -377,12 +378,29 @@ func Dir() (string, error) {
 // is set, that same directory, so a sandboxed terma keeps everything in one folder; else
 // DefaultStateDir. Only the command line's entry calls it; everything else is handed the result.
 func StateDir() (string, error) {
-	for _, key := range []string{"TERMA_STATE_DIR", "TERMA_CONFIG_DIR"} {
-		if custom := os.Getenv(key); custom != "" {
-			return custom, nil
-		}
+	if custom := customStateDir(os.Getenv); custom != "" {
+		return custom, nil
 	}
 	return DefaultStateDir()
+}
+
+func customStateDir(getenv func(string) string) string {
+	return cmp.Or(getenv("TERMA_STATE_DIR"), getenv("TERMA_CONFIG_DIR"))
+}
+
+// StateDirOf is StateDir for a process with the environment env, as a relay's Unix service has
+// it; empty when env does not say.
+func StateDirOf(env map[string]string) string {
+	getenv := func(key string) string { return env[key] }
+	switch {
+	case customStateDir(getenv) != "":
+		return customStateDir(getenv)
+	case env["XDG_STATE_HOME"] != "":
+		return filepath.Join(env["XDG_STATE_HOME"], dirName)
+	case env["HOME"] != "":
+		return filepath.Join(env["HOME"], ".local", "state", dirName)
+	}
+	return ""
 }
 
 // DefaultStateDir is the state directory when no TERMA_ variable names one:

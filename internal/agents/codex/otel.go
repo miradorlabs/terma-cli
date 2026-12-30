@@ -2,6 +2,7 @@ package codex
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -162,6 +163,30 @@ func codexKeyFromExporter(v any) string {
 		return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "Bearer"))
 	}
 	return ""
+}
+
+// withoutInstalledKey is the exporter value without its Authorization header, when that still
+// is the one in installed, the exporter terma wrote.
+func withoutInstalledKey(value, installed string) (string, bool, error) {
+	if value == "" || installed == "" {
+		return value, false, nil
+	}
+	v, err := parseTOMLValue(value)
+	if err != nil {
+		return value, false, err
+	}
+	was, err := parseTOMLValue(installed)
+	if err != nil {
+		return value, false, err
+	}
+	key := codexKeyFromExporter(was)
+	if key == "" || codexKeyFromExporter(v) != key {
+		return value, false, nil
+	}
+	headers := codexExporterOf(v).Headers
+	maps.DeleteFunc(headers, func(name string, _ any) bool { return strings.EqualFold(name, codexAuthorizationHeader) })
+	out, err := renderTOMLValue(v)
+	return out, err == nil, err
 }
 
 func codexSpanAttribute(otel map[string]any, key string) string {

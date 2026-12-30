@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
@@ -119,6 +120,43 @@ func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, erro
 		changed = append(changed, filepath.Join(dir, file))
 	}
 	return changed, errors.Join(errs...)
+}
+
+// OtherHooks is an agent's machine-wide hooks file whose hooks run another terma.
+type OtherHooks struct {
+	Agent agents.UserHooks
+	Path  string
+	Terma string
+}
+
+// HookFiles sorts the agents' machine-wide hooks files that hold terma's hooks by the terma they
+// run: ours run this one, theirs another that is still there.
+func (m Machine) HookFiles() (ours []string, theirs []OtherHooks) {
+	terma, err := m.Terma()
+	if err != nil {
+		return nil, nil
+	}
+	for _, a := range m.Agents.With[agents.UserHooks]() {
+		path, err := a.UserHooksPath()
+		if err != nil {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		for _, exe := range hookmgr.HookExecutables(data) {
+			if harness.SameFile(exe, terma) {
+				ours = append(ours, path)
+				break
+			}
+			if _, err := os.Stat(exe); err == nil {
+				theirs = append(theirs, OtherHooks{Agent: a, Path: path, Terma: exe})
+				break
+			}
+		}
+	}
+	return ours, theirs
 }
 
 func (m Machine) managedHookFiles(agent string) []string {

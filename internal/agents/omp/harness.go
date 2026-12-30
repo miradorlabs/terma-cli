@@ -239,6 +239,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	after := maps.Clone(before)
 	result, remaining := j.Apply(after)
 	slices.Sort(result.Skipped)
+	slices.Sort(result.Withheld)
 
 	defer harness.PruneJournals(c.dir)
 	if result.Removed+result.Restored > 0 {

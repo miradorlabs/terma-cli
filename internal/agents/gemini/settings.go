@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,8 +85,25 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 	if extension, err = extensionDir(); err != nil {
 		return "", "", err
 	}
+	if err := os.MkdirAll(filepath.Join(extension, "hooks"), 0o700); err != nil {
+		return "", "", err
+	}
+	if err := config.WriteFileAtomic(filepath.Join(extension, manifestFile), extensionManifest(), 0o600); err != nil {
+		return "", "", err
+	}
+	return settings, extension, config.WriteFileAtomic(filepath.Join(extension, hooksFile), extensionHooks(shellQuoteArgs(hookCommand)), 0o600)
+}
+
+const manifestFile, hooksFile = "gemini-extension.json", "hooks/hooks.json"
+
+func extensionManifest() []byte {
+	manifest, _ := json.MarshalIndent(map[string]any{"name": "terma", "version": "1.0.0"}, "", "  ")
+	return append(manifest, '\n')
+}
+
+// extensionHooks are the extension's hooks, which run the shell command line command.
+func extensionHooks(command string) []byte {
 	hooks := map[string]any{}
-	command := shellQuoteArgs(hookCommand)
 	for _, e := range geminiHookEvents {
 		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command + " " + e.terma}}}
 		if e.gemini == "AfterTool" {
@@ -94,14 +112,28 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 		hooks[e.gemini] = []any{entry}
 	}
 	hooksJSON, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
-	manifest, _ := json.MarshalIndent(map[string]any{"name": "terma", "version": "1.0.0"}, "", "  ")
-	if err := os.MkdirAll(filepath.Join(extension, "hooks"), 0o700); err != nil {
-		return "", "", err
+	return append(hooksJSON, '\n')
+}
+
+// isGenerated reports whether data is what terma writes to the extension's file, for hooks
+// whatever terma they run.
+func isGenerated(file string, data []byte) bool {
+	if file == manifestFile {
+		return bytes.Equal(data, extensionManifest())
 	}
-	if err := config.WriteFileAtomic(filepath.Join(extension, "gemini-extension.json"), append(manifest, '\n'), 0o600); err != nil {
-		return "", "", err
+	var doc struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
 	}
-	return settings, extension, config.WriteFileAtomic(filepath.Join(extension, "hooks", "hooks.json"), append(hooksJSON, '\n'), 0o600)
+	first := geminiHookEvents[0]
+	if json.Unmarshal(data, &doc) != nil || len(doc.Hooks[first.gemini]) != 1 || len(doc.Hooks[first.gemini][0].Hooks) != 1 {
+		return false
+	}
+	command, ok := strings.CutSuffix(doc.Hooks[first.gemini][0].Hooks[0].Command, " "+first.terma)
+	return ok && bytes.Equal(data, extensionHooks(command))
 }
 
 // relayTelemetryKeys are the telemetry settings connectRelay writes.
@@ -149,7 +181,7 @@ func disconnectRelay(token string) (agents.RelayResult, error) {
 		return none, err
 	}
 	// The extension first: the settings are what shows it is terma's, should this run again.
-	result, err := relayexport.RemoveNamed(extension, "hooks/hooks.json", "gemini-extension.json")
+	result, err := relayexport.RemoveGenerated(extension, isGenerated, hooksFile, manifestFile)
 	if err != nil {
 		return none, err
 	}

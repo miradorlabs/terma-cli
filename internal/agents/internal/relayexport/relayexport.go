@@ -48,7 +48,7 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 		return agents.RelayResult{}, err
 	}
 	var out agents.RelayResult
-	if result.Removed+result.Restored+len(result.Skipped) == 0 {
+	if result.Removed+result.Restored+len(result.Skipped)+len(result.Withheld) == 0 {
 		if owned {
 			out.Notes = []string{Unrecorded(path, byHand)}
 		}
@@ -59,6 +59,10 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 	}
 	for _, key := range result.Skipped {
 		out.Notes = append(out.Notes, fmt.Sprintf("Did not restore %s in %s: it was changed after setup. Check it holds what you want.",
+			key, output.TildePath(path)))
+	}
+	for _, key := range result.Withheld {
+		out.Notes = append(out.Notes, fmt.Sprintf("Did not put the earlier %s back in %s: the file has an endpoint setup did not write, which would get it. Setup's record in terma's config folder still has it.",
 			key, output.TildePath(path)))
 	}
 	return out, nil
@@ -105,30 +109,57 @@ func Leave(path, byHand string) agents.RelayResult {
 		" as it is: it does not hold this setup's relay token. If terma wrote it, " + byHand + "."}}
 }
 
-// RemoveNamed deletes the files of terma's own that dir, a folder terma made, holds under names,
-// parts of folders below it slash-separated, then the folders that are empty. No name proves
-// whose a file is behind a link in place of a folder, so there they stay, with a note.
-func RemoveNamed(dir string, names ...string) (agents.RelayResult, error) {
-	folders := []string{dir}
-	for _, file := range names {
+// LinkedFolder is the first of folders that is a link in the place of one terma made. No name
+// proves whose a file behind it is.
+func LinkedFolder(folders ...string) (string, bool) {
+	for _, folder := range folders {
+		if info, err := os.Lstat(folder); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return folder, true
+		}
+	}
+	return "", false
+}
+
+// LeaveLinked is the note for the files behind the link at folder.
+func LeaveLinked(folder string) string {
+	return "Left the files in " + output.TildePath(folder) + ": it is a link, so they can be another's. Delete them if terma wrote them."
+}
+
+// RemoveGenerated deletes the files below dir, a folder terma made in one it made too, that own
+// recognises by what they hold, then the folders that are empty. files are their paths,
+// slash-separated. What stays has a note.
+func RemoveGenerated(dir string, own func(file string, data []byte) bool, files ...string) (agents.RelayResult, error) {
+	folders := []string{filepath.Dir(dir), dir}
+	for _, file := range files {
 		if sub := filepath.Join(dir, filepath.Dir(filepath.FromSlash(file))); !slices.Contains(folders, sub) {
 			folders = append(folders, sub)
 		}
 	}
-	for _, folder := range folders {
-		if info, err := os.Lstat(folder); err == nil && !info.IsDir() {
-			return agents.RelayResult{Notes: []string{"Left the files in " + output.TildePath(folder) + ": it is a link, so they can be another's. Delete them if terma wrote them."}}, nil
-		}
+	if link, linked := LinkedFolder(folders...); linked {
+		return agents.RelayResult{Notes: []string{LeaveLinked(link)}}, nil
 	}
-	for _, file := range names {
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(file))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	result := agents.RelayResult{Paths: []string{dir}}
+	for _, file := range files {
+		path := filepath.Join(dir, filepath.FromSlash(file))
+		data, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return agents.RelayResult{}, err
+		}
+		if !own(file, data) {
+			result.Notes = append(result.Notes, "Left "+output.TildePath(path)+" as it is: it was changed after setup. Delete it if you do not need it.")
+			continue
+		}
+		if err := os.Remove(path); err != nil {
 			return agents.RelayResult{}, err
 		}
 	}
-	for _, folder := range slices.Backward(folders) {
+	for _, folder := range slices.Backward(folders[1:]) {
 		_ = os.Remove(folder) // stays when it holds anything else
 	}
-	return agents.RelayResult{Paths: []string{dir}}, nil
+	return result, nil
 }
 
 // Holds reports whether the file at path holds token (HoldsToken).

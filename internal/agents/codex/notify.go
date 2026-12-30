@@ -58,7 +58,7 @@ func (c exporter) notifySetting() (notifyStatus, error) {
 	if err := toml.Unmarshal(data, &doc); err != nil {
 		return st, fmt.Errorf("parse Codex config: %w", err)
 	}
-	st.Terma = slices.Contains(doc.Notify, "terma") && slices.Contains(doc.Notify, "codex-notify")
+	st.Terma = isTermaNotify(doc.Notify)
 	return st, nil
 }
 
@@ -120,8 +120,15 @@ func updateCodexNotifyRecord(dir string, edit func(*codexNotifyRecord)) error {
 }
 
 func clearCodexNotifyChain(dir, configPath string) error {
+	rec, _, err := loadCodexNotifyRecord(dir)
+	if err != nil {
+		return err
+	}
+	same := harness.SamePaths(rec.Chains, configPath)
 	return updateCodexNotifyRecord(dir, func(rec *codexNotifyRecord) {
-		delete(rec.Chains, configPath)
+		for _, recorded := range same {
+			delete(rec.Chains, recorded)
+		}
 	})
 }
 
@@ -159,7 +166,12 @@ func loadCodexNotifyChainFor(dir, configPath string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rec.Chains[configPath], nil
+	for _, recorded := range harness.SamePaths(rec.Chains, configPath) {
+		if chain := rec.Chains[recorded]; len(chain) > 0 {
+			return chain, nil
+		}
+	}
+	return nil, nil
 }
 
 // runPreviousNotify forwards the payload to the notifier preserved under dir, best effort.
