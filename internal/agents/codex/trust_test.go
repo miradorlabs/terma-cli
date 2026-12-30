@@ -131,6 +131,10 @@ func TestUserHooksTrustedNeedsEveryEntry(t *testing.T) {
 
 func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 	runningOnWindows(t, runtime.GOOS == "windows")
+	terma := "/opt/terma/bin/terma"
+	if runtime.GOOS == "windows" {
+		terma = `C:\terma\terma.exe`
+	}
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +143,7 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 	if err := os.Mkdir(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := planUserHooks(home, hookmgr.UserHookCommand("/opt/terma/bin/terma"), true)
+	plan, err := planUserHooks(home, hookmgr.UserHookCommand(terma), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +195,7 @@ func TestApprovalsAreReadUnderTheKeyCodexUses(t *testing.T) {
 			if _, trusted, err := (Agent{}).UserHooksTrusted(); err != nil || trusted != want {
 				t.Errorf("CODEX_HOME=%q approved under %s: trusted %v (%v), want %v", tc.codexHome, approved, trusted, err, want)
 			}
-			if waiting, err := (Agent{}).UserHooksAwaitApproval("/opt/terma/bin/terma"); err != nil || waiting == want {
+			if waiting, err := (Agent{}).UserHooksAwaitApproval(terma); err != nil || waiting == want {
 				t.Errorf("CODEX_HOME=%q approved under %s: awaits approval %v (%v), want %v", tc.codexHome, approved, waiting, err, !want)
 			}
 		}
@@ -251,14 +255,14 @@ func TestOnlyAHookTermaWroteAwaitsApproval(t *testing.T) {
 
 func TestHooksUnderAnotherPathToTheSameBinaryAwaitApproval(t *testing.T) {
 	dir := t.TempDir()
-	installed, link, other := filepath.Join(dir, "terma.exe"), filepath.Join(dir, "link.exe"), filepath.Join(dir, "other.exe")
+	installed, link, other := filepath.Join(dir, "terma.exe"), filepath.Join(dir, "link.exe"), filepath.Join(t.TempDir(), "terma.exe")
 	if err := errors.Join(os.WriteFile(installed, []byte("terma"), 0o755), os.Link(installed, link), os.WriteFile(other, []byte("other"), 0o755)); err != nil {
 		t.Fatal(err)
 	}
 	for recorded, want := range map[string]bool{installed: true, link: true, "terma": true, other: false} {
 		userHookedWith(t, hookmgr.UserHookCommand(recorded))
 		if waiting, err := (Agent{}).UserHooksAwaitApproval(installed); err != nil || waiting != want {
-			t.Errorf("hooks that run %s: awaits approval %v (%v), want %v", filepath.Base(recorded), waiting, err, want)
+			t.Errorf("hooks that run %s: awaits approval %v (%v), want %v", recorded, waiting, err, want)
 		}
 	}
 }

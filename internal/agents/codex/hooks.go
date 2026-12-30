@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -130,8 +129,8 @@ func entriesOf(path, terma string) ([]Entry, error) {
 	}
 	var out []Entry
 	for _, recorded := range hookmgr.TermaPaths(data) {
-		named := strings.TrimSuffix(filepath.Base(recorded), ".exe") == "terma"
-		if !named && recorded != terma && !procinfo.SameBinary(recorded, terma) {
+		onPath := recorded == "terma" || recorded == "terma.exe"
+		if !onPath && recorded != terma && !procinfo.SameBinary(recorded, terma) {
 			continue
 		}
 		entries, err := ownEntries(path, hookmgr.UserHookCommand(recorded))
