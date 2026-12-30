@@ -19,6 +19,7 @@ import (
 
 var gitHookEvents = map[string]agents.Event{
 	"prepare-commit-msg": {Handler: hookrun.PrepareCommitMsg},
+	"commit-msg":         {Handler: hookrun.CommitMsg},
 	"post-commit":        {Handler: hookrun.PostCommit, Flush: true},
 	"pre-push":           {Handler: hookrun.PrePush},
 }

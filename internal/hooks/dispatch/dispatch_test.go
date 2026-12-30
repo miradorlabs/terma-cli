@@ -405,7 +405,7 @@ func TestRunGitHooksIgnoreTheMark(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.deps.Agents = nil
-	for _, event := range []string{"prepare-commit-msg", "post-commit", "pre-push"} {
+	for _, event := range []string{"prepare-commit-msg", "commit-msg", "post-commit", "pre-push"} {
 		r := request(event)
 		r.Cwd, r.Getenv = t.TempDir(), marked
 		if got := Run(context.Background(), h.deps, r); got != 0 {

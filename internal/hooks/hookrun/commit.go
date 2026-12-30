@@ -23,26 +23,37 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if len(env.Args) > 1 {
 		source = env.Args[1]
 	}
-	switch source {
-	case "merge", "squash":
-		return nil
-	}
 	r, err := env.resolve(ctx)
 	if err != nil || r.GitDir == "" {
 		return nil
 	}
-	if env.Routing != nil && !env.Routing.stampsCommits(r.dest.d) {
+	_, _ = env.takeDraft(r)
+	switch source {
+	case "merge", "squash":
 		return nil
 	}
+	if !env.mayStamp(r) || env.leftToEditor(r, msgPath, source) {
+		return nil
+	}
+	return stampMessage(ctx, env, r, msgPath, source)
+}
+
+func (e Env) manifestCutoff() time.Time { return e.Time().Add(-ManifestRetention) }
+
+func (e Env) mayStamp(r *Repo) bool {
+	if e.Routing != nil && !e.Routing.stampsCommits(r.dest.d) {
+		return false
+	}
+	cutoff := e.manifestCutoff()
+	if wall := time.Now().Add(-ManifestRetention); wall.Before(cutoff) {
+		cutoff = wall
+	}
+	return r.Store.HasManifestsSince(cutoff)
+}
+
+func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string) error {
 	env.Cwd = ""
-	cutoff := env.Time().Add(-ManifestRetention)
-	mtimeCutoff := cutoff
-	if wall := time.Now().Add(-ManifestRetention); wall.Before(mtimeCutoff) {
-		mtimeCutoff = wall
-	}
-	if !r.Store.HasManifestsSince(mtimeCutoff) {
-		return nil
-	}
+	cutoff := env.manifestCutoff()
 	type stagedResult struct {
 		files []gitx.StagedFile
 		err   error

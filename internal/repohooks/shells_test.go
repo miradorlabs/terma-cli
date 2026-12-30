@@ -63,6 +63,7 @@ func TestGitHookScriptsRunUnderPOSIXShells(t *testing.T) {
 						if tc.replaying != "" {
 							writeExec(t, filepath.Join(gitDir, tc.replaying), "")
 						}
+						writeExec(t, DraftPath(gitDir), "")
 						env := append(os.Environ(), "GIT_DIR="+gitDir)
 						if tc.gitfile {
 							if err := os.WriteFile(filepath.Join(work, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o644); err != nil {
@@ -100,6 +101,48 @@ func TestGitHookScriptsRunUnderPOSIXShells(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestCommitMsgStartsTermaOnlyForADraft(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake terma is an sh script")
+	}
+	root, gitDir := scratch(t)
+	log := filepath.Join(t.TempDir(), "log")
+	terma := filepath.Join(t.TempDir(), "terma")
+	writeExec(t, terma, "#!/bin/sh\n[ \"$2\" = commit-msg ] && echo ran >> '"+log+"'\nexit 0\n")
+	if _, err := Install(t.TempDir(), terma, gitDir); err != nil {
+		t.Fatal(err)
+	}
+	git(t, root, "commit", "-q", "--allow-empty", "-m", "no draft")
+	if _, err := os.Stat(log); err == nil {
+		t.Fatal("terma was started for a commit with nothing left to stamp")
+	}
+	writeExec(t, DraftPath(gitDir), "")
+	git(t, root, "commit", "-q", "--allow-empty", "-m", "a draft")
+	if got := readFile(t, log); got != "ran\n" {
+		t.Fatalf("terma ran %q, want once", got)
+	}
+}
+
+func TestReinstallingPreCommitsCommitMsgHookRefusesNoCommit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake terma and hook manager are sh scripts")
+	}
+	root, gitDir := scratch(t)
+	hook := strings.NewReplacer("RUNNING_LEGACY", "PRE_COMMIT_RUNNING_LEGACY", "prepare-commit-msg", commitMsg).Replace(preCommitHook)
+	path := hookPath(gitDir, commitMsg)
+	writeExec(t, path, hook)
+	terma := filepath.Join(t.TempDir(), "terma")
+	writeExec(t, terma, "#!/bin/sh\nexit 0\n")
+	if _, err := Install(t.TempDir(), terma, gitDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, path+legacySuffix); err != nil {
+		t.Fatal(err)
+	}
+	writeExec(t, path, hook)
+	git(t, root, "commit", "-q", "--allow-empty", "-m", "after pre-commit install")
 }
 
 func TestGitNamesALinkedWorktreesOwnGitDirToItsHooks(t *testing.T) {

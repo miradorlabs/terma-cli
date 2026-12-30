@@ -29,8 +29,12 @@ const (
 )
 
 func JudgeCommitHooks(gitDir string, policy config.Policy, now time.Time) CommitHooks {
-	wanted := policy.Validated() && !policy.Expired(now) && policy.GitHooks
+	wanted := stampsCommits(policy, now)
 	return judgeCommitHooks(gitDir, wanted, wanted && policy.Admits(config.Repository{Origin: gitx.RepositoryFS(gitDir)}))
+}
+
+func stampsCommits(policy config.Policy, now time.Time) bool {
+	return policy.Validated() && !policy.Expired(now) && policy.GitHooks
 }
 
 func judgeCommitHooks(gitDir string, wanted, admitted bool) CommitHooks {
@@ -56,6 +60,20 @@ func judgeCommitHooks(gitDir string, wanted, admitted bool) CommitHooks {
 		return CommitHooksTaken
 	}
 	return CommitHooksNotYet
+}
+
+func commitsClearEdits(env Env, now time.Time) bool {
+	pol := env.Config.Policy.InForce(env.Config.OrganizationID, env.Config.AuthURL)
+	stamped := stampsCommits(pol, now) && pol.Admits(config.Repository{Origin: gitx.RepositoryFS(env.GitDir)})
+	if env.Routing != nil {
+		_, project := RoutedRepository(*env.Routing, env.GitDir, env.RepoErr, now)
+		stamped = project != nil && project.Policy.GitHooks
+	}
+	if env.GitDir == "" || !stamped {
+		return false
+	}
+	verdict := judgeCommitHooks(env.GitDir, true, true)
+	return verdict == CommitHooksInstalled || verdict == CommitHooksChained
 }
 
 type StatusLineCapture int

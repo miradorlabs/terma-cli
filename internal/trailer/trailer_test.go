@@ -181,3 +181,19 @@ func TestStampSkipsWhitespaceOnlySessionID(t *testing.T) {
 		}
 	}
 }
+
+func TestContentIsWhatGitWouldCommit(t *testing.T) {
+	for name, tc := range map[string]struct{ message, commentChar, want string }{
+		"nothing":            {"", "", ""},
+		"git's own hints":    {"\n# Please enter the commit message\n#\n", "", ""},
+		"another prefix":     {"\n// Please enter the commit message\n", "//", ""},
+		"a sign-off alone":   {"\n\nSigned-off-by: Dev <dev@example.com>\n\n# hints\n", "", ""},
+		"a diff alone":       {"\n# ------------------------ >8 ------------------------\ndiff --git a/a b/a\n+x\n", "", ""},
+		"comments around it": {"# say why\n\nsubject  \n\n# more\nbody\n", "", "subject\nbody"},
+		"another co-author":  {"\nCo-authored-by: Pat <pat@example.com>\n", "", "Co-authored-by: Pat <pat@example.com>"},
+	} {
+		if got := Content(tc.message, tc.commentChar); got != tc.want {
+			t.Errorf("%s: Content = %q, want %q", name, got, tc.want)
+		}
+	}
+}

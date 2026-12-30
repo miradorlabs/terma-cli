@@ -106,6 +106,27 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 	return b.String(), true
 }
 
+const signOff = "Signed-off-by: "
+
+func Content(message, commentChar string) string {
+	if commentChar == "" {
+		commentChar = "#"
+	}
+	var kept []string
+	for line := range strings.SplitSeq(message, "\n") {
+		if strings.HasPrefix(line, commentChar) {
+			if strings.Contains(line, scissors) {
+				break
+			}
+			continue
+		}
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, signOff) {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
 func splitComments(message, commentChar string) (body, tail string) {
 	if commentChar == "" {
 		commentChar = "#"

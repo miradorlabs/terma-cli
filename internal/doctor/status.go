@@ -61,7 +61,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				add("Hooks", "%s", hooks.Detail)
 			}
 			if admission.Status == Pass {
-				work, err := workRows(env.StateDir, root, gitDir)
+				work, err := workRows(env, now)
 				if err != nil {
 					return LocalReport{}, err
 				}
@@ -90,7 +90,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			add("Hooks", "%s", hooks.Detail)
 		}
 		if admission.Status == Pass {
-			work, err := workRows(env.StateDir, root, gitDir)
+			work, err := workRows(env, now)
 			if err != nil {
 				return LocalReport{}, err
 			}
@@ -250,14 +250,14 @@ func machineRows(cfg *config.Config, routed bool) []Row {
 	return rows
 }
 
-func workRows(stateDir, root, gitDir string) ([]Row, error) {
-	storeDir, err := termaproject.StoreDir(stateDir, root, gitDir)
+func workRows(env Env, now time.Time) ([]Row, error) {
+	storeDir, err := termaproject.StoreDir(env.StateDir, env.Root, env.GitDir)
 	if err != nil {
 		return nil, err
 	}
 	var rows []Row
 	store := session.Open(storeDir)
-	if active, fresh := store.Active(time.Now(), 4*time.Hour); active != nil && fresh {
+	if active, fresh := store.Active(now, 4*time.Hour); active != nil && fresh {
 		rows = append(rows, Row{"Session", cmp.Or(active.ToolLabel(), "an agent") + " session active"})
 	}
 	if manifests, _ := store.Manifests(); len(manifests) > 0 {
@@ -268,7 +268,7 @@ func workRows(stateDir, root, gitDir string) ([]Row, error) {
 				sessions++
 			}
 		}
-		if pending > 0 {
+		if pending > 0 && commitsClearEdits(env, now) {
 			rows = append(rows, Row{"Uncommitted", fmt.Sprintf("%d %s edited by agents in %d %s", pending, pick(pending == 1, "file", "files"), sessions, pick(sessions == 1, "session", "sessions"))})
 		}
 	}
