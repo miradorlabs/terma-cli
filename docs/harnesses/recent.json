@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T05:19:36.522163869Z",
+  "generated_at": "2026-12-30T07:28:17.394729165Z",
   "versions": [
     {
       "harness": "antigravity",
@@ -64,8 +64,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-30T01:11:52.612773807Z",
-      "attempts": 1
+      "attempted_at": "2026-12-30T07:28:17.394729165Z",
+      "attempts": 2
     },
     {
       "harness": "dsh",
