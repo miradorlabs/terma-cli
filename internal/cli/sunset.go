@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +37,10 @@ func upgradeCommand(exe, version, goos string) string {
 		case "npm":
 			if m.Project != "" {
 				return "npm install --prefix " + quoteArg(m.Project, goos) + " @miradorlabs/terma@latest"
+			}
+			// npm's current prefix may be another than the one this copy is in.
+			if i := slices.Index(m.Argv, "--prefix"); i >= 0 {
+				return "npm install -g --prefix " + quoteArg(m.Argv[i+1], goos) + " @miradorlabs/terma@latest"
 			}
 			return "npm install -g @miradorlabs/terma@latest"
 		}

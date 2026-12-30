@@ -568,6 +568,35 @@ func TestTeardownSignOutMakesNoBackendCalls(t *testing.T) {
 	}
 }
 
+// npm installs globally into its current prefix, which may not be the one this copy is in.
+func TestUpgradeCommandKeepsTheNpmPrefix(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("terma does not tell npm's layouts apart on Windows")
+	}
+	prefix, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := filepath.Join(prefix, "lib", "node_modules", "@miradorlabs", "terma", "bin")
+	for _, dir := range []string{pkg, filepath.Join(prefix, "bin")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{filepath.Join(pkg, "terma"), filepath.Join(pkg, "terma.js"), filepath.Join(prefix, "bin", "npm")} {
+		if err := os.WriteFile(f, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(pkg, "terma.js"), filepath.Join(prefix, "bin", "terma")); err != nil {
+		t.Fatal(err)
+	}
+	want := "npm install -g --prefix '" + prefix + "' @miradorlabs/terma@latest"
+	if got := upgradeCommand(filepath.Join(pkg, "terma"), "0.3.4", runtime.GOOS); got != want {
+		t.Errorf("upgradeCommand = %q, want %q", got, want)
+	}
+}
+
 func TestUpgradeCommandByInstallMethod(t *testing.T) {
 	cases := []struct {
 		name, exe, goos, want string
