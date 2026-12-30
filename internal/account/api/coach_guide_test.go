@@ -57,7 +57,7 @@ func TestNotModifiedRequiresConditionalGet(t *testing.T) {
 	if err := c.Get(t.Context(), "/v1/coach/guide", nil, &out); err == nil {
 		t.Error("unconditional GET accepted 304")
 	}
-	if _, err := c.Put(t.Context(), "/item", Precondition{CreateOnly: true}, nil, &out); err == nil {
+	if _, err := c.do(t.Context(), dataHost, http.MethodPut, "/item", nil, http.Header{"If-None-Match": []string{"*"}}, nil, &out); err == nil {
 		t.Error("conditional PUT accepted 304")
 	}
 	if _, notModified, err := c.GetCoachGuide(t.Context(), `"cached"`); err != nil || !notModified {

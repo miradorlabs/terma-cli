@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,31 +25,12 @@ func detect(ctx context.Context) harness.Detection {
 }
 
 func tooOld(version string) bool {
-	found, ok := parseVersion(version)
+	found, ok := harness.ParseVersion(version)
 	if !ok {
 		return false
 	}
-	minimum, _ := parseVersion(minimumVersion)
+	minimum, _ := harness.ParseVersion(minimumVersion)
 	return slices.Compare(found, minimum) < 0
-}
-
-func parseVersion(v string) ([]int, bool) {
-	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
-	if i := strings.IndexAny(v, "-+ "); i >= 0 {
-		v = v[:i]
-	}
-	parts := make([]int, 3)
-	for i, s := range strings.SplitN(v, ".", 3) {
-		n, err := strconv.Atoi(s)
-		if err != nil {
-			if i == 0 {
-				return nil, false
-			}
-			break
-		}
-		parts[i] = n
-	}
-	return parts, true
 }
 
 func sessionsRoot(getenv func(string) string) (string, bool) {

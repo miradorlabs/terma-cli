@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -23,15 +22,12 @@ func backend(dir string) store {
 	case slow:
 		return failingStore{err: &UnavailableError{Err: errors.New("no answer"), TimedOut: true}}
 	}
-	if d := memory.delays[dir]; d > 0 {
-		return delayedStore{store: &memory, delay: d}
-	}
 	return &memory
 }
 
 var useSystemInTests bool
 
-var memory = memoryStore{items: map[string]string{}, failing: map[string]failure{}, delays: map[string]time.Duration{}}
+var memory = memoryStore{items: map[string]string{}, failing: map[string]failure{}}
 
 var errRefused = errors.New("the keychain refused the item")
 
@@ -46,7 +42,6 @@ type memoryStore struct {
 	mu       sync.Mutex
 	items    map[string]string
 	failing  map[string]failure
-	delays   map[string]time.Duration
 	refusing []string
 	reads    map[string]int
 }
@@ -84,16 +79,6 @@ func (m *memoryStore) Delete(service, user string) error {
 	return nil
 }
 
-type delayedStore struct {
-	store
-	delay time.Duration
-}
-
-func (d delayedStore) Set(service, user, password string) error {
-	time.Sleep(d.delay)
-	return d.store.Set(service, user, password)
-}
-
 type failingStore struct{ err error }
 
 var errLocked = errors.New("the keychain is locked")
@@ -117,17 +102,6 @@ func failFor(t testing.TB, dir string, f failure) (unlock func()) {
 	}
 	t.Cleanup(unlock)
 	return unlock
-}
-
-func DelayForTest(t testing.TB, dir string, d time.Duration) {
-	memory.mu.Lock()
-	memory.delays[dir] = d
-	memory.mu.Unlock()
-	t.Cleanup(func() {
-		memory.mu.Lock()
-		delete(memory.delays, dir)
-		memory.mu.Unlock()
-	})
 }
 
 func RefuseForTest(t testing.TB, dir, prefix string) {

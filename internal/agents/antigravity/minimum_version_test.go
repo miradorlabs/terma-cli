@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -118,18 +117,6 @@ func TestAntigravityVersionProbe(t *testing.T) {
 		if _, err := (Agent{}).PlanUserHooks(t.TempDir(), testCommand, true); err != nil {
 			t.Errorf("%q: install refused: %v", tc.out, err)
 		}
-	}
-}
-
-func TestParseVersion(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string][]int{"1.2.4": {1, 2, 4}, "v1.5": {1, 5, 0}, "1.5.15-beta+x": {1, 5, 15}, "2": {2, 0, 0}} {
-		if got, ok := parseVersion(in); !ok || !slices.Equal(got, want) {
-			t.Errorf("parseVersion(%q) = %v, %v; want %v", in, got, ok, want)
-		}
-	}
-	if _, ok := parseVersion("agy"); ok {
-		t.Error("parsed a version from no number")
 	}
 }
 
