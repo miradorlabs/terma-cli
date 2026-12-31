@@ -79,7 +79,7 @@ func (h stubHoldings) Check(_ context.Context, project routing.Project, sessionI
 	return NewHeldSet(), nil
 }
 
-func initTestGitRepo(t *testing.T, remoteURL string) string {
+func initTestGitRepo(t testing.TB, remoteURL string) string {
 	t.Helper()
 	dir := t.TempDir()
 	runGit := func(args ...string) {

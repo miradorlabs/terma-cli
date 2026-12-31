@@ -163,6 +163,8 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 	claims := make(map[string]worktreeClaim)
 	witnesses := make(map[string][]agents.WorktreeWitness)
 	parents := newParentRoutes(files)
+	measures := dryRunMeasures{slots: make(chan struct{}, p.cache.workerCount())}
+	defer measures.running.Wait()
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
@@ -196,7 +198,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			}
 			continue
 		}
-		anyRouted := false
+		toMeasure := false
 		var unknownCwds map[string]bool
 		for _, rs := range segSums {
 			if !rs.ok {
@@ -211,7 +213,13 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			if f.OutsideSince && !p.resumableByRoute[eid][key] {
 				continue
 			}
-			anyRouted = true
+			if opts.DryRun {
+				if st, ok := p.existingStates[eid]; ok && opts.settled(&st, key) {
+					p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
+				} else {
+					toMeasure = true
+				}
+			}
 			if rs.target.Location.Kind == routing.Unknown {
 				if unknownCwds == nil {
 					unknownCwds = make(map[string]bool)
@@ -238,12 +246,12 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 				}
 			}
 		}
-		if !opts.DryRun || !anyRouted {
-			continue
+		if toMeasure {
+			measures.start(func() dryRunMeasure { return p.measureDryRun(ctx, src, f, key, companions, unknownCwds) })
 		}
-		if err := p.measureDryRun(ctx, src, f, key, companions, unknownCwds); err != nil {
-			return err
-		}
+	}
+	if err := p.planMeasured(src, measures.finish()); err != nil {
+		return err
 	}
 	return opts.applyWorktreeClaims(claims, witnesses)
 }
@@ -285,35 +293,4 @@ func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSumm
 		p.held[eid] = hr
 	}
 	hr.sessions[key] = true
-}
-
-func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySource, f agents.HistoryFile, key string, companions []agents.HistoryFile, unknownCwds map[string]bool) error {
-	sum := p.sum
-	if _, statSkip, serr := statSession(ctx, src, f, companions); serr != nil {
-		sum.Interrupted = true
-		return serr
-	} else if statSkip != "" {
-		sum.addSkippedSession(statSkip, 1)
-		return nil
-	}
-	byRoute, merr := measureDryRunSession(ctx, p.opts, src, f, key, p.resolver, unknownCwds, p.existingStates, p.resumableByRoute, sum)
-	if merr != nil {
-		if errors.Is(merr, context.Canceled) {
-			sum.Interrupted = true
-			return merr
-		}
-		if errors.Is(merr, fs.ErrNotExist) {
-			sum.addSkippedSession(SkipMissingFile, 1)
-		} else {
-			sum.addSkippedSession(SkipUnreadable, 1)
-		}
-		return nil
-	}
-	for eid, est := range byRoute {
-		if p.opts.blockedLegacy[eid] != nil {
-			continue
-		}
-		p.addBucketPlan(eid, est.project, key, f, companions, src, est.records, est.bytes)
-	}
-	return nil
 }
