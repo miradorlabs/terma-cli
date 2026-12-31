@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,9 +67,8 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 		tel = map[string]any{}
 	}
 	// The relay withholds content per project, so the exporter sends it all.
-	for k, v := range map[string]any{"enabled": true, "target": "local", "otlpEndpoint": endpoint, "otlpProtocol": "http", "logPrompts": true, "traces": true} {
-		tel[k] = v
-	}
+	maps.Copy(tel, relayTelemetry)
+	tel["otlpEndpoint"] = endpoint
 	doc["telemetry"] = tel
 	data, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
@@ -136,8 +136,8 @@ func isGenerated(file string, data []byte) bool {
 	return ok && bytes.Equal(data, extensionHooks(command))
 }
 
-// relayTelemetryKeys are the telemetry settings connectRelay writes.
-var relayTelemetryKeys = []string{"enabled", "target", "otlpEndpoint", "otlpProtocol", "logPrompts", "traces"}
+// relayTelemetry are the telemetry settings connectRelay writes beside the endpoint.
+var relayTelemetry = map[string]any{"enabled": true, "target": "local", "otlpProtocol": "http", "logPrompts": true, "traces": true}
 
 // disconnectRelay removes terma's extension and the telemetry settings, when those settings
 // send to the relay with token: the extension itself names no relay.
@@ -169,9 +169,12 @@ func disconnectRelay(token string) (agents.RelayResult, error) {
 		}
 		return none, nil
 	}
-	// Gemini's earlier values were not kept, so terma's keys go.
-	for _, k := range relayTelemetryKeys {
-		delete(tel, k)
+	// Gemini's earlier values were not kept, so terma's go, but not one changed since.
+	delete(tel, "otlpEndpoint")
+	for k, v := range relayTelemetry {
+		if tel[k] == v {
+			delete(tel, k)
+		}
 	}
 	if len(tel) == 0 {
 		delete(doc, "telemetry")

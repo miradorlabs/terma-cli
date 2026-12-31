@@ -2,6 +2,7 @@ package service
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -20,3 +21,8 @@ func Windows(exe string, env map[string]string) string {
 	b.WriteString("shell.Run " + q(`"`+exe+`" relay supervise`) + ", 0, False\r\n")
 	return b.String()
 }
+
+// isLauncher reports whether data is a script Windows rendered, for whatever terma.
+var isLauncher = regexp.MustCompile(`^' terma's relay at logon: [^\r\n]*\r\nSet shell = CreateObject\("WScript\.Shell"\)\r\n` +
+	`Set env = shell\.Environment\("Process"\)\r\n(?:env\("[^\r\n]*"\) = "[^\r\n]*"\r\n)*` +
+	`shell\.Run """[^\r\n]+"" relay supervise", 0, False\r\n$`).Match

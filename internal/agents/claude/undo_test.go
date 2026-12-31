@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -109,10 +110,55 @@ func TestDisconnectWithholdsACredentialFromAnotherEndpoint(t *testing.T) {
 					t.Errorf("withheld = %v", result.Withheld)
 				}
 				j, err := harness.LoadJournal(c.dir, c.Name(), path)
-				if err != nil || (j != nil) == tc.restored {
-					t.Errorf("journal kept = %t (%v), want %t", j != nil, err, !tc.restored)
+				if err != nil || j != nil {
+					t.Errorf("a journal is left, which 0.4 puts back: %v, %v", j, err)
+				}
+				entries, _ := os.ReadDir(result.Record)
+				if len(entries) != 1 {
+					t.Fatalf("%d records, want 1", len(entries))
+				}
+				record := filepath.Join(result.Record, entries[0].Name())
+				if data, err := os.ReadFile(record); err != nil || strings.Contains(string(data), "mine") == tc.restored {
+					t.Errorf("record = %s, %v", data, err)
+				}
+				if info, err := os.Stat(record); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+					t.Errorf("record's mode: %v, %v", info.Mode(), err)
+				}
+				if err := harness.ForgetRestored(c.dir); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(record); (err == nil) == tc.restored {
+					t.Errorf("record kept = %t, want %t", err == nil, !tc.restored)
 				}
 			})
+		}
+	}
+}
+
+// Setup takes a signal's own headers out of the way of its own. They come back beside the
+// endpoint they were for, and to no journal for a newer terma to put beside another.
+func TestDisconnectWithholdsASignalsHeaders(t *testing.T) {
+	const key = "OTEL_EXPORTER_OTLP_LOGS_HEADERS"
+	for _, edited := range []bool{false, true} {
+		c, path := claudeIn(t, `{"env":{"OTEL_EXPORTER_OTLP_ENDPOINT":"https://a.example","`+key+`":"A=mine"}}`)
+		if err := c.Connect(fullExporter(), true); err != nil {
+			t.Fatal(err)
+		}
+		doc := readJSON(t, path)
+		if edited {
+			doc["env"].(map[string]any)[harness.EnvOTLPEndpoint] = "https://b.example"
+		}
+		data, _ := json.Marshal(doc)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Disconnect(); err != nil {
+			t.Fatal(err)
+		}
+		_, back := readJSON(t, path)["env"].(map[string]any)[key]
+		j, err := harness.LoadJournal(c.dir, c.Name(), path)
+		if back == edited || j != nil || err != nil {
+			t.Errorf("edited %t: headers back = %t, journal = %v, %v", edited, back, j, err)
 		}
 	}
 }

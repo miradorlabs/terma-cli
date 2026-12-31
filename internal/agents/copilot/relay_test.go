@@ -100,7 +100,7 @@ func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 		t.Fatalf("unconfigure: %+v, %v", undone, err)
 	}
 	// Teardown takes the function out, not the exporter's undo.
-	if changed, err := shellrc.RemoveLauncher(a.LaunchCommand()); err != nil || holds() || !slices.Contains(changed, rc) {
+	if changed, _, err := shellrc.RemoveLauncher(a.LaunchCommand()); err != nil || holds() || !slices.Contains(changed, rc) {
 		t.Fatalf("remove the launcher: %v, %v", changed, err)
 	}
 }

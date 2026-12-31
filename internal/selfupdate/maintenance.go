@@ -170,6 +170,9 @@ func SaveRefreshed(dir, version string, settled ...string) error {
 	return config.WriteJSON(statePath(dir, refreshedFile), refreshed{Version: version, Settled: settled}, 0600)
 }
 
+// RefreshedPath is SaveRefreshed's record under the state directory dir.
+func RefreshedPath(dir string) string { return statePath(dir, refreshedFile) }
+
 // ForgetRefreshed drops SaveRefreshed's record, so the next command refreshes again.
 func ForgetRefreshed(dir string) error {
 	if err := os.Remove(statePath(dir, refreshedFile)); err != nil && !errors.Is(err, os.ErrNotExist) {

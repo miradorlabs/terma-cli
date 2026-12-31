@@ -88,3 +88,37 @@ func TestDisconnectRelayLeavesSettingsWithoutTheToken(t *testing.T) {
 		t.Fatalf("settings changed:\n%s", data)
 	}
 }
+
+// A value the developer changed since setup is theirs, but the relay's endpoint always goes.
+func TestDisconnectRelayKeepsChangedValues(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+	const token = "0123456789abcdef0123456789abcdef0123456789abcdef"
+	settings, _, err := connectRelay("http://127.0.0.1:43180/"+token, []string{"terma", "hook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["telemetry"]["logPrompts"], doc["telemetry"]["target"], doc["telemetry"]["other"] = false, "gcp", nil
+	data, _ = json.Marshal(doc)
+	if err := os.WriteFile(settings, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := disconnectRelay(token); err != nil {
+		t.Fatal(err)
+	}
+	doc = nil
+	if data, err = os.ReadFile(settings); err != nil || json.Unmarshal(data, &doc) != nil {
+		t.Fatalf("%s, %v", data, err)
+	}
+	tel := doc["telemetry"]
+	if _, null := tel["other"]; !null || len(tel) != 3 || tel["logPrompts"] != false || tel["target"] != "gcp" {
+		t.Errorf("telemetry after undo: %v", tel)
+	}
+}

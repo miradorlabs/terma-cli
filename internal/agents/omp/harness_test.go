@@ -274,6 +274,7 @@ func TestRelayEnvExporterListWithoutOTLP(t *testing.T) {
 	if slices.Contains(st.Signals, harness.SignalTraces) {
 		t.Errorf("traces read as exported though their exporter is console: %v", st.Signals)
 	}
+	write(t, env, "OTEL_EXPORTER_OTLP_ENDPOINT=https://mine.example\nOTEL_TRACES_EXPORTER=console\n", 0o600)
 	if _, err := a.ConfigureRelay(context.Background(), relayConfig()); err != nil {
 		t.Fatal(err)
 	}

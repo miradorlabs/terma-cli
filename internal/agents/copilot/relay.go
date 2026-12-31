@@ -91,7 +91,7 @@ func configureCLI(out *agents.RelayResult) {
 	}
 	quiet := "the " + command + " command exports nothing when you start it yourself"
 	if shellrc.LaunchersOff() {
-		if _, err := shellrc.RemoveLauncher(command); err != nil {
+		if _, _, err := shellrc.RemoveLauncher(command); err != nil {
 			out.Notes = append(out.Notes, err.Error())
 		}
 		out.Notes = append(out.Notes, "TERMA_SHELL_LAUNCHERS=0 keeps terma's "+command+" function out of your shell: "+quiet+".")
@@ -121,7 +121,7 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	var out agents.RelayResult
 	var errs []error
 	for _, path := range a.undoPaths() {
-		changed, stay, skipped, err := a.disconnectVSCode(path, token)
+		changed, stay, result, err := a.disconnectVSCode(path, token)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -131,9 +131,10 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 		}
 		out.Left = out.Left || stay.Left
 		out.Notes = append(out.Notes, stay.Notes...)
-		for _, key := range skipped {
+		for _, key := range result.Skipped {
 			out.Notes = append(out.Notes, fmt.Sprintf("Did not restore %s in %s: it was changed after setup. Check it holds what you want.", key, output.TildePath(path)))
 		}
+		out.Notes = append(out.Notes, relayexport.Withheld(path, result)...)
 	}
 	return out, errors.Join(errs...)
 }

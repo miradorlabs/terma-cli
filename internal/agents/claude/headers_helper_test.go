@@ -2,12 +2,10 @@ package claude
 
 import (
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
@@ -206,42 +204,6 @@ func TestCurrentCredential(t *testing.T) {
 			t.Fatalf("CurrentCredential = (%q, %v), want the inline key", key, ok)
 		}
 	})
-}
-
-// A connect sweeps journals for configs that no longer exist and keeps the live one.
-func TestConnectPrunesStaleJournals(t *testing.T) {
-	termaHome := t.TempDir()
-	c := exporter{dir: termaHome}
-
-	sandbox, err := os.MkdirTemp("", "prune-sandbox-*")
-	if err != nil {
-		t.Fatalf("mkdtemp: %v", err)
-	}
-	t.Setenv("CLAUDE_CONFIG_DIR", sandbox)
-	if err := c.Connect(fullExporter(), false); err != nil {
-		t.Fatalf("connect sandbox: %v", err)
-	}
-	if err := os.RemoveAll(sandbox); err != nil {
-		t.Fatalf("remove sandbox: %v", err)
-	}
-
-	live := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", live)
-	if err := c.Connect(fullExporter(), false); err != nil {
-		t.Fatalf("connect live: %v", err)
-	}
-
-	entries, err := os.ReadDir(filepath.Join(termaHome, config.SetupDir))
-	if err != nil {
-		t.Fatalf("read journal dir: %v", err)
-	}
-	if len(entries) != 1 {
-		names := make([]string, 0, len(entries))
-		for _, e := range entries {
-			names = append(names, e.Name())
-		}
-		t.Fatalf("journal dir holds %v, want exactly the live config's record", names)
-	}
 }
 
 // A reconnect must not record terma's own helper path as the previous value, or disconnect would

@@ -70,20 +70,25 @@ esac`
 	return begin + "\n" + note + "\n" + body + "\n" + end + "\n"
 }
 
+// errEdited means a launcher is not as terma wrote it, so removing it could lose an edit.
+var errEdited = errors.New("changed after setup")
+
 // InstallLauncher writes name's launcher into the login shell's startup files, replacing an
 // earlier one in place, and returns the files it changed.
 func InstallLauncher(name string) ([]string, error) {
-	return editLaunchers(name, true)
+	changed, _, err := editLaunchers(name, true)
+	return changed, err
 }
 
 // RemoveLauncher takes name's launcher out of the login shell's startup files and returns
-// the files it changed; the rest of each file stays as it was.
-func RemoveLauncher(name string) ([]string, error) {
-	changed, err := editLaunchers(name, false)
+// the files it changed; the rest of each file stays as it was. Those in edited keep theirs: it
+// is not as terma wrote it.
+func RemoveLauncher(name string) (changed, edited []string, err error) {
+	changed, edited, err = editLaunchers(name, false)
 	if errors.Is(err, ErrNoShell) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return changed, err
+	return changed, edited, err
 }
 
 // LauncherInstalled reports whether every startup file setup writes defines name's launcher:
@@ -106,25 +111,27 @@ func LauncherInstalled(name string) bool {
 	return true
 }
 
-func editLaunchers(name string, install bool) ([]string, error) {
+func editLaunchers(name string, install bool) (changed, edited []string, err error) {
 	if !launcherName.MatchString(name) {
-		return nil, errors.New("shellrc: " + name + " cannot name a shell function")
+		return nil, nil, errors.New("shellrc: " + name + " cannot name a shell function")
 	}
 	rc, ok := ShellRC()
 	if !ok {
-		return nil, ErrNoShell
+		return nil, nil, ErrNoShell
 	}
-	var changed []string
+	var errs []error
 	for _, path := range rc.Paths {
 		did, err := editLauncher(path, name, rc.LauncherBlock(name), install)
-		if err != nil {
-			return changed, err
-		}
-		if did {
+		switch {
+		case errors.Is(err, errEdited):
+			edited = append(edited, path)
+		case err != nil:
+			errs = append(errs, err)
+		case did:
 			changed = append(changed, path)
 		}
 	}
-	return changed, nil
+	return changed, edited, errors.Join(errs...)
 }
 
 func editLauncher(path, name, block string, install bool) (bool, error) {
@@ -162,6 +169,8 @@ func editLauncher(path, name, block string, install bool) (bool, error) {
 			after += "\n"
 		}
 		after += block
+	case found && before != head+block+tail:
+		return false, errEdited
 	case found:
 		// The blank line InstallLauncher put before the block goes with it.
 		if strings.HasSuffix(head, "\n\n") {

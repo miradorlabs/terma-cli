@@ -311,8 +311,8 @@ func TestCleanupTearsDown(t *testing.T) {
 		t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
 		releaseVersion(t)
 		claude, codex := filepath.Join(home, ".claude", "settings.json"), filepath.Join(home, ".codex", "config.toml")
-		writeFiles(t, home, ".claude/settings.json", ".codex/config.toml", ".zshrc", ".bashrc", ".profile")
-		for path, content := range map[string]string{claude: "{\n  \"model\": \"opus\"\n}\n", codex: "model = \"o\"\n"} {
+		writeFiles(t, home, ".claude/settings.json", ".codex/config.toml", ".bashrc", ".profile")
+		for path, content := range map[string]string{claude: "{\n  \"model\": \"opus\"\n}\n", codex: "model = \"o\"\n", filepath.Join(home, ".zshrc"): "x\n"} {
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -387,7 +387,7 @@ func TestCleanupStopsWhenANewerSetupTakesOver(t *testing.T) {
 	}
 	// The newer setup holds the lock and has written its token, but not its marker yet.
 	writeFiles(t, stateDir, "spool/newer")
-	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("newer-token\n"), 0o600); err != nil {
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte(strings.Repeat("fedcba9876543210", 3)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	before := snapshot(t, stateDir)
@@ -654,21 +654,6 @@ func TestSunsetLeavesATornDownPersonalOrgSetupAlone(t *testing.T) {
 	check("teardown", "--yes")
 }
 
-func TestAnEmptyTokenBlocksNeitherRefreshNorTeardown(t *testing.T) {
-	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
-		srv, _ := failOnAnyBackendRequest(t)
-		_, stateDir := seedActiveSetup(t, srv)
-		releaseVersion(t)
-		if err := os.WriteFile(claim.TokenPath(stateDir), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if out, err := runTerma(t, args...); err != nil {
-			t.Errorf("%v: %v\n%s", args, err, out)
-		}
-		requireOnlyRelayLock(t, stateDir)
-	}
-}
-
 // A token that cannot be set aside leaves the old relay enabled, which cleanup must say.
 func TestCleanupSaysWhenTheRelayIsNotDisabled(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
@@ -777,15 +762,23 @@ func TestCleanupRetriesWhenTheServiceCannotBeRemoved(t *testing.T) {
 	}
 }
 
-// writeFiles writes a file at each slash-separated path under dir, which holds nothing of terma's.
+// writeFiles writes a file at each slash-separated path under dir, which holds nothing of
+// terma's, but for a relay token such as setup writes, or teardown sets aside.
 func writeFiles(t *testing.T, dir string, paths ...string) {
 	t.Helper()
 	for _, path := range paths {
+		content := "x"
+		switch path {
+		case "relay/token":
+			content = strings.Repeat("0123456789abcdef", 3)
+		case daemon.RetiredTokenFile:
+			content = `{"token":"` + strings.Repeat("0123456789abcdef", 3) + `"}`
+		}
 		path = filepath.Join(dir, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -799,19 +792,29 @@ func TestSunsetLeavesAFolderWithoutASetupAlone(t *testing.T) {
 	dir := t.TempDir()
 	useDirs(t, dir, dir)
 	writeFiles(t, dir, "relay/src/main.c", "relay/outbox/letter", "relay/stats.json", "spool/job", "spool/events.jsonl", "agents/a.md", "policies/p.md")
-	before := snapshot(t, dir)
-	for _, args := range [][]string{{"doctor"}, {"status"}, {"config", "show"}, {"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}} {
-		_, _ = runTerma(t, args...)
-		if after := snapshot(t, dir); !maps.Equal(after, before) {
-			t.Fatalf("%v changed the folder:\n%v", args, after)
-		}
-		if _, err := os.Stat(filepath.Join(claim.Dir(dir), daemon.LockFile)); !os.IsNotExist(err) {
-			t.Fatalf("%v left a lock: %v", args, err)
+	requireUntouched := func() {
+		t.Helper()
+		before := snapshot(t, dir)
+		for _, args := range [][]string{{"doctor"}, {"status"}, {"config", "show"}, {"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}} {
+			_, _ = runTerma(t, args...)
+			if after := snapshot(t, dir); !maps.Equal(after, before) {
+				t.Fatalf("%v changed the folder:\n%v", args, after)
+			}
 		}
 	}
+	requireUntouched()
+	if _, err := os.Stat(filepath.Join(claim.Dir(dir), daemon.LockFile)); !os.IsNotExist(err) {
+		t.Fatalf("a lock was left: %v", err)
+	}
+	// 0.3.3's `terma update --refresh` makes these without a setup, and no setup writes this token.
+	writeFiles(t, dir, "relay/"+daemon.LockFile, "relay/token", "update/refreshed.json")
+	if err := os.WriteFile(claim.TokenPath(dir), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requireUntouched()
 }
 
-// A setup is cleaned in full, whatever its token holds, and what is not terma's stays.
+// A setup is cleaned in full, also after its own teardown set the token aside, and what is not terma's stays.
 func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 	// What the published 0.3.0 to 0.3.3 write, spelled out so that a name dropped from the lists fails.
 	written := []string{
@@ -832,8 +835,8 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 		"policies/p.json", "policies/refreshed/p", "workspaces/mine/x", "pushes/a.json",
 	}
 	for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}} {
-		for _, token := range []string{"0123456789abcdef0123456789abcdef0123456789abcdef\n", "", "missing"} {
-			t.Run(args[0]+" with token "+strings.TrimSpace(token), func(t *testing.T) {
+		for _, evidence := range []string{"relay/token", daemon.RetiredTokenFile} {
+			t.Run(args[0]+" with "+evidence, func(t *testing.T) {
 				_, _, stateDir, _ := setupEnvironment(t)
 				releaseVersion(t)
 				writeFiles(t, stateDir, append(append([]string{"relay/" + daemon.LockFile}, written...), mine...)...)
@@ -847,8 +850,9 @@ func TestSunsetRemovesOnlyWhatTermaWrote(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if token != "missing" {
-					if err := os.WriteFile(claim.TokenPath(stateDir), []byte(token), 0o600); err != nil {
+				writeFiles(t, stateDir, "relay/token")
+				if evidence == daemon.RetiredTokenFile {
+					if err := daemon.RetireToken(stateDir, "", ""); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -1144,7 +1148,7 @@ func TestCleanupHoldsTheLockOnAnyTraceOfASetup(t *testing.T) {
 	releaseVersion(t)
 	prev := testApp.removeRelayService
 	t.Cleanup(func() { testApp.removeRelayService = prev })
-	for _, trace := range []string{daemon.RetiredTokenFile, "relay/daemon.lock", "relay/token"} {
+	for _, trace := range []string{daemon.RetiredTokenFile, "relay/token"} {
 		for _, args := range [][]string{{"update", "--refresh"}, {"teardown", "--yes"}, {"teardown", "--yes", "--sign-out"}, {"relay", "daemon", "remove"}} {
 			t.Run(strings.Join(args, " ")+" with "+trace, func(t *testing.T) {
 				_, _, stateDir, _ := setupEnvironment(t)
@@ -1304,7 +1308,7 @@ func TestCleanupFollowsNoLink(t *testing.T) {
 	_, _, stateDir, _ := setupEnvironment(t)
 	target := t.TempDir()
 	writeFiles(t, target, "claims/a", "outbox/b", "log", "tmp")
-	writeFiles(t, stateDir, "relay/"+daemon.LockFile, "update/refreshed.json")
+	writeFiles(t, stateDir, daemon.RetiredTokenFile, "relay/"+daemon.LockFile, "update/refreshed.json")
 	for link, to := range map[string]string{"relay/claims": "claims", "relay/outbox": "outbox", "relay/daemon.log": "log", "relay/.tmp-1": "tmp", "spool": "claims"} {
 		if err := os.Symlink(filepath.Join(target, to), filepath.Join(stateDir, link)); err != nil {
 			t.Fatal(err)

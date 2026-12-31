@@ -258,13 +258,13 @@ func (a Agent) connectVSCode(dir string, cfg agents.RelayConfig) (path string, c
 }
 
 // disconnectVSCode puts back what the settings file at path held before setup, for each
-// member still holding what terma wrote, and names the ones it left because they changed
-// since. stay says why all of them stay: they are another setup's, whose switches read the same,
-// or what they held before is not recorded.
-func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.RelayResult, skipped []string, err error) {
+// member still holding what terma wrote, and names the ones it left or did not put back. stay
+// says why all of them stay: they are another setup's, whose switches read the same, or what
+// they held before is not recorded.
+func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.RelayResult, result harness.DisconnectResult, err error) {
 	j, err := harness.LoadJournal(a.ConfigDir, name, path)
 	if err != nil {
-		return false, stay, nil, err
+		return false, stay, result, err
 	}
 	writePath, _, err := config.ResolveWritePath(path)
 	var data []byte
@@ -272,30 +272,30 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.R
 		data, err = os.ReadFile(writePath)
 	}
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, stay, nil, harness.DeleteJournal(a.ConfigDir, name, path)
+		return false, stay, result, nil // away, not gone: its record is what finds it again
 	}
 	// Settings terma never pointed at the relay are not terma's to read or parse: one it
 	// cannot read is no reason to stop an undo that has nothing recorded there.
 	if err != nil && j == nil {
-		return false, stay, nil, nil
+		return false, stay, result, nil
 	}
 	if err != nil {
-		return false, stay, nil, err
+		return false, stay, result, err
 	}
 	const byHand = "take its chat.agentHost.otel.* settings out"
 	owned := relayexport.HoldsToken(data, token)
-	if !owned && relayexport.Relayed(data) {
-		return false, relayexport.Leave(path, byHand), nil, nil
+	if !owned && harness.Relayed(data) {
+		return false, relayexport.Leave(path, byHand), result, nil
 	}
 	if j == nil {
 		if owned {
 			stay.Notes = []string{relayexport.Unrecorded(path, byHand)}
 		}
-		return false, stay, nil, nil
+		return false, stay, result, nil
 	}
 	doc, err := parseSettings(data)
 	if err != nil {
-		return false, stay, nil, fmt.Errorf("%s does not parse as JSON with comments, so terma leaves it alone: %w", path, err)
+		return false, stay, result, fmt.Errorf("%s does not parse as JSON with comments, so terma leaves it alone: %w", path, err)
 	}
 	// The names terma added to the sync-ignore list come out by name, whatever the
 	// developer has done to the list since.
@@ -312,7 +312,8 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.R
 			delete(j.Previous, key)
 		}
 	}
-	result, remaining := j.Apply(current)
+	var remaining *harness.Journal
+	result, remaining = j.Apply(current)
 	for key := range j.Installed {
 		if raw, ok := current[key]; ok {
 			err = doc.set(key, raw)
@@ -320,10 +321,14 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.R
 			doc.remove(key)
 		}
 		if err != nil {
-			return false, stay, nil, err
+			return false, stay, result, err
 		}
 	}
 	slices.Sort(result.Skipped)
+	slices.Sort(result.Withheld)
+	if result.Record, err = remaining.Retire(a.ConfigDir); err != nil {
+		return false, stay, result, err
+	}
 	out := doc.pack()
 	if changed = !bytes.Equal(out, data); changed {
 		mode := harness.SettingsMode
@@ -331,13 +336,10 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, stay agents.R
 			mode = info.Mode().Perm()
 		}
 		if err := config.WriteFileAtomic(writePath, out, mode); err != nil {
-			return false, stay, nil, err
+			return false, stay, result, err
 		}
 	}
-	if remaining.Empty() {
-		return changed, stay, result.Skipped, harness.DeleteJournal(a.ConfigDir, name, path)
-	}
-	return changed, stay, result.Skipped, remaining.Save(a.ConfigDir)
+	return changed, stay, result, harness.DeleteJournal(a.ConfigDir, name, path)
 }
 
 // vscodePointed reports whether the agent host's exporter in the settings file at path is

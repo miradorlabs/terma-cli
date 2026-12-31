@@ -142,25 +142,16 @@ func (app *App) clearSpool() error {
 	return err
 }
 
-// anyExists reports whether the state directory has any of the slash-separated paths; one it
-// may not look at counts, so what fails on it says so.
-func (app *App) anyExists(paths ...string) bool {
-	return slices.ContainsFunc(paths, func(path string) bool {
-		_, err := os.Lstat(filepath.Join(app.stateDir, filepath.FromSlash(path)))
-		return err == nil || errors.Is(err, os.ErrPermission)
-	})
+// hasSetup reports whether 0.3.x was set up in the state directory: every setup writes the
+// relay's token, and a cleanup, or 0.3.x's own teardown, sets it aside. Every other file there a
+// mere `terma status` or `terma update --refresh` makes too. A token this user may not read
+// counts, so what fails on it says so.
+func (app *App) hasSetup() bool {
+	data, err := os.ReadFile(claim.TokenPath(app.stateDir))
+	retired, retiredErr := daemon.RetiredToken(app.stateDir)
+	return config.ValidRelayToken(strings.TrimSpace(string(data))) || retired != "" ||
+		errors.Is(err, os.ErrPermission) || errors.Is(retiredErr, os.ErrPermission)
 }
-
-// hasRelay reports whether a relay was set up here: setup writes its token, and every relay
-// leaves its lock.
-func (app *App) hasRelay() bool {
-	return app.anyExists("relay/token", "relay/"+daemon.LockFile)
-}
-
-// hasSetup reports whether 0.3.x was set up in the state directory, also after a cleanup, which
-// leaves the relay's lock, or 0.3.3's own teardown, which leaves the token aside. The spool, which
-// a mere `terma status` makes, and an update's own record say only that some terma ran.
-func (app *App) hasSetup() bool { return app.hasRelay() || app.anyExists(daemon.RetiredTokenFile) }
 
 // hasLeftovers reports whether there is anything cleanup removes: one that failed partway
 // leaves some, and so does a 0.3.3 that ran since. What agentFiles finds counts unless the last

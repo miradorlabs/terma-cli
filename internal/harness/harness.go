@@ -126,9 +126,10 @@ type DisconnectResult struct {
 	Restored int
 	// Skipped names keys changed since Terma wrote them, left as someone's deliberate edit.
 	Skipped []string
-	// Withheld names credentials from before the connect that were not put back, since the
-	// endpoint changed; Terma's own are gone, and the journal keeps the earlier ones.
+	// Withheld names settings from before the connect that were not put back (Withholds).
 	Withheld []string
+	// Record is the folder that keeps what was not put back (Retire).
+	Record string
 	// Unjournaled is set when no connect record survived, so keys were removed, not restored.
 	Unjournaled bool
 }

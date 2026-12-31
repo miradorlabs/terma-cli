@@ -10,8 +10,10 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
@@ -90,10 +92,14 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 
 // JournaledPaths are the config paths that harness's journals under dir name.
 func JournaledPaths(dir, harness string) []string {
+	return recordedPaths(filepath.Join(dir, config.SetupDir), harness)
+}
+
+func recordedPaths(folder, harness string) []string {
 	var paths []string
-	entries, _ := os.ReadDir(filepath.Join(dir, config.SetupDir))
+	entries, _ := os.ReadDir(folder)
 	for _, entry := range entries {
-		data, err := os.ReadFile(filepath.Join(dir, config.SetupDir, entry.Name()))
+		data, err := os.ReadFile(filepath.Join(folder, entry.Name()))
 		var j struct {
 			Harness    string `json:"harness"`
 			ConfigPath string `json:"config_path"`
@@ -228,14 +234,15 @@ func CloneString(value *string) *string {
 
 const otlpPrefix = "OTEL_EXPORTER_OTLP_"
 
-// isCredential reports whether key holds headers, which authenticate to the endpoint beside them.
+// isCredential reports whether key holds headers, or the command that prints them, which
+// authenticate to the endpoint beside them.
 func isCredential(key string) bool {
-	return strings.HasPrefix(key, otlpPrefix) && strings.HasSuffix(key, "HEADERS")
+	return key == "otelHeadersHelper" || strings.HasPrefix(key, otlpPrefix) && strings.HasSuffix(key, "HEADERS")
 }
 
-// Moved reports whether env sends anywhere but where the connect pointed it, for all signals or
+// moved reports whether env sends anywhere but where the connect pointed it, for all signals or
 // for one: a credential from before the connect belongs to the destination of that time.
-func (j *Journal) Moved(env map[string]string) bool {
+func (j *Journal) moved(env map[string]string) bool {
 	isDestination := func(key string) bool {
 		return strings.HasPrefix(key, otlpPrefix) && strings.HasSuffix(key, "ENDPOINT")
 	}
@@ -252,11 +259,85 @@ func (j *Journal) Moved(env map[string]string) bool {
 	return false
 }
 
+// Withholds reports whether what key held before the connect stays out of env: a credential once
+// the export moved, and anything of an exporter to a terma relay, which is gone or not ours.
+func (j *Journal) Withholds(env map[string]string) func(key string) bool {
+	moved, relayed := j.moved(env), j.fromRelay()
+	return func(key string) bool { return relayed || moved && isCredential(key) }
+}
+
+// relayAuth is how terma's exporters authenticate to a relay: a token setup generates, in a
+// header or leading the endpoint's path, or the command 0.4 has an agent run for one.
+var relayAuth = regexp.MustCompile(`(?:Bearer |://[^/\s"']+/)[0-9a-f]{48}\b| relay auth-header `)
+
+// Relayed reports whether data authenticates to a terma relay, this setup's or another's; a
+// collector of the developer's own on this machine is not one.
+func Relayed(data []byte) bool { return relayAuth.Match(data) }
+
+var loopback = regexp.MustCompile(`://(?:127\.0\.0\.1|localhost|\[::1\])[:/]`)
+
+// fromRelay reports whether the settings before the connect were a terma relay's: all of them
+// were, since setup writes them together.
+func (j *Journal) fromRelay() bool {
+	var before []byte
+	for _, values := range []map[string]*string{j.Previous, j.PreviousSettings} {
+		for _, value := range values {
+			if value != nil {
+				before = append(append(before, *value...), '\n')
+			}
+		}
+	}
+	for _, values := range []map[string]string{j.Cleared, j.ClearedSettings} {
+		for _, value := range values {
+			before = append(append(before, value...), '\n')
+		}
+	}
+	return Relayed(before) && loopback.Match(before)
+}
+
+// notRestoredDir holds, under terma's config directory, what a disconnect did not put back. No
+// terma reads values from there: a newer one would put back what a journal in SetupDir has.
+const notRestoredDir = "not-restored"
+
+// Retire keeps j, what a disconnect leaves of a journal, out of the journals, and returns the
+// folder it is in. It also says where the config is until ForgetRestored, for a cleanup that
+// has more to undo there and fails.
+func (j *Journal) Retire(dir string) (string, error) {
+	folder := filepath.Join(dir, notRestoredDir)
+	// Its own name each time: one from an earlier setup may be all that has a credential.
+	name := fmt.Sprintf("%d-%s", time.Now().UnixNano(), filepath.Base(JournalPath(dir, j.Harness, j.ConfigPath)))
+	if err := config.WriteJSON(filepath.Join(folder, name), j, SettingsMode); err != nil {
+		return "", err
+	}
+	return folder, nil
+}
+
+// RetiredPaths are the config paths that harness's retired journals under dir name.
+func RetiredPaths(dir, harness string) []string {
+	return recordedPaths(filepath.Join(dir, notRestoredDir), harness)
+}
+
+// ForgetRestored removes the retired journals under dir that had everything put back.
+func ForgetRestored(dir string) error {
+	folder := filepath.Join(dir, notRestoredDir)
+	entries, _ := os.ReadDir(folder)
+	var errs []error
+	for _, entry := range entries {
+		path := filepath.Join(folder, entry.Name())
+		var j Journal
+		if data, err := os.ReadFile(path); err == nil && json.Unmarshal(data, &j) == nil && j.ConfigPath != "" && j.Empty() {
+			errs = append(errs, os.Remove(path))
+		}
+	}
+	_ = os.Remove(folder) // stays while it holds anything
+	return errors.Join(errs...)
+}
+
 // Apply undoes the connect against env, touching only keys that still hold what Terma installed.
-// Once the export moved, a credential from before is withheld: it stays in the journal.
+// What it does not put back stays in remaining.
 func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 	var result DisconnectResult
-	moved := j.Moved(env)
+	withheld := j.Withholds(env)
 	remaining := &Journal{
 		Harness:           j.Harness,
 		ConfigPath:        j.ConfigPath,
@@ -279,7 +360,7 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 		}
 
 		prior := j.Previous[key]
-		if prior != nil && moved && isCredential(key) {
+		if prior != nil && withheld(key) {
 			delete(env, key)
 			result.Removed++
 			result.Withheld = append(result.Withheld, key)
@@ -298,7 +379,7 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 
 	// Conflicts --force took away go back only if nothing has claimed the key since.
 	for key, value := range j.Cleared {
-		if moved && isCredential(key) {
+		if withheld(key) {
 			result.Withheld = append(result.Withheld, key)
 			remaining.Cleared[key] = value
 			continue
@@ -318,32 +399,4 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 func (j *Journal) Empty() bool {
 	return len(j.Installed) == 0 && len(j.Cleared) == 0 && len(j.ClearedSettings) == 0 &&
 		len(j.InstalledSettings) == 0
-}
-
-// PruneJournals removes, best-effort, records whose config file no longer exists.
-func PruneJournals(dir string) {
-	entries, err := os.ReadDir(filepath.Join(dir, config.SetupDir))
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		path := filepath.Join(dir, config.SetupDir, entry.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		var record struct {
-			ConfigPath string `json:"config_path"`
-		}
-		if json.Unmarshal(data, &record) != nil || record.ConfigPath == "" {
-			// Deleting what cannot be read could lose a live config's ownership record.
-			continue
-		}
-		if _, err := os.Stat(record.ConfigPath); errors.Is(err, fs.ErrNotExist) {
-			_ = os.Remove(path)
-		}
-	}
 }

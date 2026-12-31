@@ -40,7 +40,7 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 		return agents.RelayResult{}, err
 	}
 	owned := HoldsToken(data, token)
-	if !owned && Relayed(data) {
+	if !owned && harness.Relayed(data) {
 		return Leave(path, byHand), nil
 	}
 	result, err := h.Disconnect()
@@ -61,20 +61,18 @@ func Unnative(h harness.Harness, token, byHand string) (agents.RelayResult, erro
 		out.Notes = append(out.Notes, fmt.Sprintf("Did not restore %s in %s: it was changed after setup. Check it holds what you want.",
 			key, output.TildePath(path)))
 	}
-	for _, key := range result.Withheld {
-		out.Notes = append(out.Notes, fmt.Sprintf("Did not put the earlier %s back in %s: the file has an endpoint setup did not write, which would get it. Setup's record in terma's config folder still has it.",
-			key, output.TildePath(path)))
-	}
+	out.Notes = append(out.Notes, Withheld(path, result)...)
 	return out, nil
 }
 
-// relayAuth is how terma's exporters authenticate to a relay: a token setup generates, in a
-// header or leading the endpoint's path, or the command 0.4 has Claude Code run for one.
-var relayAuth = regexp.MustCompile(`(?:Bearer |://[^/\s"']+/)[0-9a-f]{48}\b| relay auth-header `)
-
-// Relayed reports whether data authenticates to a terma relay, this setup's or another's; a
-// collector of the developer's own on this machine is not one.
-func Relayed(data []byte) bool { return relayAuth.Match(data) }
+// Withheld is the note for the earlier settings a disconnect of the config at path kept out of it.
+func Withheld(path string, result harness.DisconnectResult) []string {
+	if len(result.Withheld) == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("Did not put the earlier %s back in %s: it would go to an endpoint setup did not write, or to another terma setup's relay. What it held is in %s.",
+		strings.Join(result.Withheld, ", "), output.TildePath(path), output.TildePath(result.Record))}
+}
 
 // Unrecorded is the note for settings that are this setup's while what they were before it is
 // not known any more.
@@ -180,7 +178,7 @@ func Files(token string, paths ...string) (ours, others []string) {
 		case err != nil || slices.Contains(ours, path) || slices.Contains(others, path):
 		case HoldsToken(data, token):
 			ours = append(ours, path)
-		case Relayed(data):
+		case harness.Relayed(data):
 			others = append(others, path)
 		}
 	}

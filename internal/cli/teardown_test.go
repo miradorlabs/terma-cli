@@ -49,7 +49,7 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	if err := os.MkdirAll(relayDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(relayDir, "token"), []byte("t\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(relayDir, "token"), []byte(strings.Repeat("0123456789abcdef", 3)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	credentials := filepath.Join(configDir, "credentials.json")
@@ -144,7 +144,7 @@ func requireOnlyRelayLock(t *testing.T, stateDir string) {
 func TestTeardownStopsWhenAnAgentCannotBeRestored(t *testing.T) {
 	home, _, stateDir, _ := setupEnvironment(t)
 	relayDir := filepath.Join(stateDir, claim.DirName)
-	writeFiles(t, stateDir, "relay/"+daemon.LockFile)
+	writeFiles(t, stateDir, "relay/token")
 	claudeSettings := filepath.Join(home, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(claudeSettings), 0o700); err != nil {
 		t.Fatal(err)
@@ -252,11 +252,11 @@ func TestTeardownLeavesFilesItCannotProveAreIts(t *testing.T) {
 	}
 	// A copy of this setup's token beside the plugin proves nothing about the plugin.
 	stale := filepath.Join(home, ".hermes", "plugins", "terma", "__init__.py.bak")
-	if err := os.WriteFile(stale, []byte("another-setups-token"), 0o600); err != nil {
+	if err := os.WriteFile(stale, []byte(strings.Repeat("0a", 24)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	files = append(files, stale)
-	for _, token := range []string{"another-setups-token\n", ""} {
+	for _, token := range []string{strings.Repeat("0a", 24) + "\n", strings.Repeat("0b", 24)} {
 		if err := os.MkdirAll(claim.Dir(stateDir), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -311,12 +311,12 @@ func TestTeardownStopsWhenItCannotKeepTheToken(t *testing.T) {
 	requireOnlyRelayLock(t, stateDir)
 }
 
-// With a damaged token nothing proves the agents' settings are this setup's: teardown leaves
+// With another token nothing proves the agents' settings are this setup's: teardown leaves
 // them, and says how to undo them by hand or with the latest terma.
 func TestTeardownNamesSettingsItCannotProveAreIts(t *testing.T) {
 	_, _, stateDir, _ := setupEnvironment(t)
 	seedRelayExporters(t, stateDir, "claude", "codex")
-	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("damaged"), 0o600); err != nil {
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte(strings.Repeat("0a", 24)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, err := runTerma(t, "teardown", "--yes")
@@ -371,15 +371,15 @@ func sharedHome(t *testing.T) (home, stateDir string, tokens []string) {
 	return home, dirs[0], tokens
 }
 
-// Whatever its own token says, a setup's cleanup and teardown leave the files of another one
+// Whichever its own token is, a setup's cleanup and teardown leave the files of another one
 // that shares the home as they are, hooks included, and print neither one's token.
 func TestTeardownLeavesAnotherSetupInTheSameHome(t *testing.T) {
-	for _, damage := range []string{"none", "", "e", "damaged"} {
-		t.Run("token "+damage, func(t *testing.T) {
+	for _, other := range []string{"", strings.Repeat("0a", 24)} {
+		t.Run("token "+other, func(t *testing.T) {
 			home, stateDir, tokens := sharedHome(t)
 			releaseVersion(t)
-			if damage != "none" {
-				if err := os.WriteFile(claim.TokenPath(stateDir), []byte(damage), 0o600); err != nil {
+			if other != "" {
+				if err := os.WriteFile(claim.TokenPath(stateDir), []byte(other), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -411,26 +411,6 @@ func TestTeardownLeavesAnotherSetupInTheSameHome(t *testing.T) {
 			}
 			requireOnlyRelayLock(t, stateDir)
 		})
-	}
-}
-
-// A one-character token is in every file, and proves nothing.
-func TestTeardownLeavesAHandWrittenFileWithADamagedToken(t *testing.T) {
-	home, _, stateDir, _ := setupEnvironment(t)
-	writeFiles(t, stateDir, "relay/token")
-	mine := filepath.Join(home, ".pi", "agent", "extensions", "terma.ts")
-	writeFiles(t, home, ".pi/agent/extensions/terma.ts")
-	const content = "export default function example() {}\n"
-	for path, data := range map[string]string{claim.TokenPath(stateDir): "e", mine: content} {
-		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
-		t.Fatalf("teardown: %v\n%s", err, out)
-	}
-	if data, _ := os.ReadFile(mine); string(data) != content {
-		t.Errorf("the hand-written extension became %q", data)
 	}
 }
 

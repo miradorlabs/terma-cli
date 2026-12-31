@@ -57,7 +57,7 @@ func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	if err := os.WriteFile(rc, append(data, "export LATER=1\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	removed, err := RemoveLauncher("agentx")
+	removed, _, err := RemoveLauncher("agentx")
 	if err != nil || !slices.Equal(removed, want) {
 		t.Fatalf("remove changed %v, %v", removed, err)
 	}
@@ -67,7 +67,7 @@ func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(home, ".bash_profile")); string(data) != mine {
 		t.Fatalf(".bash_profile after removal:\n%q", data)
 	}
-	if again, err := RemoveLauncher("agentx"); err != nil || len(again) > 0 {
+	if again, _, err := RemoveLauncher("agentx"); err != nil || len(again) > 0 {
 		t.Fatalf("a second removal changed %v, %v", again, err)
 	}
 }
@@ -117,7 +117,7 @@ func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 	if !strings.HasPrefix(string(data), mine) || strings.Count(string(data), "terma launch agentx --") != 1 {
 		t.Fatalf("after two installs:\n%s", data)
 	}
-	if _, err := RemoveLauncher("agentx"); err != nil {
+	if _, _, err := RemoveLauncher("agentx"); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(rc); string(data) != mine {
@@ -144,7 +144,7 @@ func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 	if !strings.HasPrefix(string(data), stray) || strings.Count(string(data), "terma launch agentx --") != 1 || !LauncherInstalled("agentx") {
 		t.Fatalf("after three installs below a stray end marker:\n%s", data)
 	}
-	if _, err := RemoveLauncher("agentx"); err != nil {
+	if _, _, err := RemoveLauncher("agentx"); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(rc); string(data) != stray {
@@ -158,7 +158,7 @@ func TestLauncherRefusesWhatItCannotWrite(t *testing.T) {
 	if _, err := InstallLauncher("agentx"); err != ErrNoShell {
 		t.Fatalf("an unknown shell: %v", err)
 	}
-	if changed, err := RemoveLauncher("agentx"); err != nil || len(changed) > 0 {
+	if changed, _, err := RemoveLauncher("agentx"); err != nil || len(changed) > 0 {
 		t.Fatalf("removal under an unknown shell: %v, %v", changed, err)
 	}
 	rcSandbox(t, "zsh")

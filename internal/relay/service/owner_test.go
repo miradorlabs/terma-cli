@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -76,5 +77,22 @@ func TestRemoveLeavesAnotherSetupsService(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("its own Remove left the definition: %v", err)
+	}
+}
+
+// Any launcher setup rendered is recognised, for whatever terma and environment, and an edited
+// one is not.
+func TestIsLauncher(t *testing.T) {
+	launcher := Windows(`C:\Program Files\terma\terma.exe`, map[string]string{"TERMA_STATE_DIR": `C:\a "b"`, "TERMA_CONFIG_DIR": `C:\c`})
+	for data, want := range map[string]bool{
+		launcher:                         true,
+		Windows(`C:\terma.exe`, nil):     true,
+		launcher + "MsgBox \"mine\"\r\n": false,
+		strings.Replace(launcher, ", 0, False", ", 1, False", 1): false,
+		"": false,
+	} {
+		if got := isLauncher([]byte(data)); got != want {
+			t.Errorf("isLauncher(%q) = %t, want %t", data, got, want)
+		}
 	}
 }

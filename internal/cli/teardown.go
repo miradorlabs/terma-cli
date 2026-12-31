@@ -19,6 +19,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/globalmode"
+	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -158,6 +159,9 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 		errs = append(errs, app.undoMoved(ctx, out, a, token))
 	}
 	errs = append(errs, app.undoAgents(ctx, out, app.agents, token))
+	if errors.Join(errs...) == nil {
+		errs = append(errs, harness.ForgetRestored(app.dir))
+	}
 	removeEmptyDir(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
 	if removed, err := app.clearRelayState(); err != nil {
 		errs = append(errs, fmt.Errorf("remove the relay's state: %w", err))
@@ -166,11 +170,6 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 	}
 	errs = append(errs, app.removeHookState())
 	app.sayLeft(out, claim.DirName, spool.Dir, termaproject.WorkspacesDir)
-	if !keepToken && errors.Join(errs...) == nil {
-		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
-			errs = append(errs, fmt.Errorf("remove the relay's token: %w", err))
-		}
-	}
 	// Last: this can run inside the service, which its manager then stops whole.
 	if removed, err := app.removeRelayService(ctx, app.stateDir); errors.Is(err, service.ErrNotOurs) {
 		fmt.Fprintf(out, "Left the relay's service: %v.\n", err)
@@ -181,6 +180,12 @@ func (app *App) undoStopped(ctx context.Context, out io.Writer, keepToken bool) 
 	}
 	if _, err := app.removeOwn(claim.DirName, named(service.SuperviseLock), noDirs); err != nil {
 		errs = append(errs, err)
+	}
+	// The token shows that there was a setup, so it goes only once nothing of it is left to undo.
+	if !keepToken && errors.Join(errs...) == nil {
+		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
+			errs = append(errs, fmt.Errorf("remove the relay's token: %w", err))
+		}
 	}
 	return errors.Join(errs...)
 }

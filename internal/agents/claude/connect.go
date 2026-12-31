@@ -130,7 +130,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	}
 	// Tighten the mode only for an inline key; otherwise the user's own mode (a committed 0644) survives.
 	_, inlineKey := env[harness.EnvOTLPHeaders]
-	defer harness.PruneJournals(c.dir)
 	if err := s.save(inlineKey); err != nil {
 		// Restore the previous journal so a failed reconnect keeps the current installation's record.
 		var rollbackErr error
@@ -171,7 +170,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	var remaining *harness.Journal
 	switch {
 	case j != nil:
-		moved := j.Moved(s.env)
+		withheld := j.Withholds(s.env)
 		result, remaining = j.Apply(s.env)
 		// The helper file goes with its setting: it holds a live key.
 		for key, installed := range j.InstalledSettings {
@@ -190,7 +189,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 				}
 			}
 			prior := j.PreviousSettings[key]
-			if prior != nil && moved && key == claudeOtelHeadersHelper {
+			if prior != nil && withheld(key) {
 				delete(s.root, key)
 				result.Removed++
 				result.Withheld = append(result.Withheld, key)
@@ -211,7 +210,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 			}
 		}
 		for key, value := range j.ClearedSettings {
-			if moved && key == claudeOtelHeadersHelper {
+			if withheld(key) {
 				result.Withheld = append(result.Withheld, key)
 				remaining.ClearedSettings[key] = value
 				continue
@@ -241,7 +240,11 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 
 	slices.Sort(result.Skipped)
 	slices.Sort(result.Withheld)
-	defer harness.PruneJournals(c.dir)
+	if j != nil {
+		if result.Record, err = remaining.Retire(c.dir); err != nil {
+			return result, err
+		}
+	}
 	if result.Removed > 0 || result.Restored > 0 {
 		if err := s.save(false); err != nil {
 			return result, err
@@ -250,9 +253,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 
 	if j == nil {
 		return result, nil
-	}
-	if remaining != nil && !remaining.Empty() {
-		return result, remaining.Save(c.dir)
 	}
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }

@@ -62,7 +62,8 @@ func (m Manager) installWindows(path string) error {
 }
 
 // removeWindows removes the Run key's value and the launcher, whichever is there, and reports
-// whether either was. A value that starts another launcher stays, with ErrNotOurs.
+// whether either was. With ErrNotOurs both stay where the value starts another launcher, and
+// the launcher where it was edited.
 func (m Manager) removeWindows(path string) (removed bool, err error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, runKeyPath, registry.QUERY_VALUE|registry.SET_VALUE)
 	var notOurs error
@@ -81,7 +82,12 @@ func (m Manager) removeWindows(path string) (removed bool, err error) {
 	if err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return false, fmt.Errorf("remove the Run key's value: %w", err)
 	}
-	if err := os.Remove(path); err == nil {
+	if notOurs != nil {
+		return false, notOurs
+	}
+	if launcher, err := os.ReadFile(path); err == nil && !isLauncher(launcher) {
+		notOurs = fmt.Errorf("%s: %w", path, ErrNotOurs)
+	} else if err := os.Remove(path); err == nil {
 		removed = true
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return removed, err

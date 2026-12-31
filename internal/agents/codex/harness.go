@@ -267,7 +267,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	if err := j.Save(c.dir); err != nil {
 		return err
 	}
-	defer harness.PruneJournals(c.dir)
 	if err := f.save(e.APIKey != ""); err != nil {
 		var rollbackErr error
 		if previousJournal != nil {
@@ -303,6 +302,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	}
 	result, remaining := j.Apply(current)
 	slices.Sort(result.Skipped)
+	slices.Sort(result.Withheld)
 	// An exporter the developer pointed elsewhere stays, without the relay's token.
 	for _, key := range result.Skipped {
 		text, changed, err := withoutInstalledKey(current[key], j.Installed[key])
@@ -315,7 +315,9 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 		}
 	}
 
-	defer harness.PruneJournals(c.dir)
+	if result.Record, err = remaining.Retire(c.dir); err != nil {
+		return result, err
+	}
 	if result.Removed > 0 || result.Restored > 0 {
 		f.otel, err = otelFromCanonical(current)
 		if err != nil {
@@ -326,9 +328,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 		}
 	}
 
-	if remaining != nil && !remaining.Empty() {
-		return result, remaining.Save(c.dir)
-	}
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }
 

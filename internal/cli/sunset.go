@@ -161,6 +161,11 @@ func (app *App) checkLegacyState() error {
 			return fmt.Errorf("%s is a link, so the relay token there can be another setup's: remove the link, then try again", path)
 		}
 	}
+	for _, path := range []string{filepath.Join(claim.Dir(app.stateDir), daemon.RunFile), selfupdate.RefreshedPath(app.stateDir)} {
+		if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 && app.hasSetup() {
+			return fmt.Errorf("%s is a link, which terma 0.3.x never makes there: remove the link, then try again", path)
+		}
+	}
 	// A 0.4 server-key setup lets go of the lock with routing written and format not yet.
 	for _, name := range []string{"format", "routing"} {
 		if _, err := os.Lstat(filepath.Join(app.stateDir, name)); err == nil {

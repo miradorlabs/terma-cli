@@ -204,7 +204,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	if err := j.Save(c.dir); err != nil {
 		return err
 	}
-	defer harness.PruneJournals(c.dir)
 	if err := f.save(nil); err != nil {
 		var rollbackErr error
 		if rollback != nil {
@@ -241,7 +240,9 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	slices.Sort(result.Skipped)
 	slices.Sort(result.Withheld)
 
-	defer harness.PruneJournals(c.dir)
+	if result.Record, err = remaining.Retire(c.dir); err != nil {
+		return result, err
+	}
 	if result.Removed+result.Restored > 0 {
 		changes := map[string]*string{}
 		for key := range j.Installed {
@@ -266,9 +267,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 		if err := f.save(mode); err != nil {
 			return result, err
 		}
-	}
-	if !remaining.Empty() {
-		return result, remaining.Save(c.dir)
 	}
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }

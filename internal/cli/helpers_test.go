@@ -1,7 +1,11 @@
 package cli
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -32,6 +36,7 @@ func setupEnvironment(t *testing.T) (home, configDir, stateDir, workspace string
 	t.Chdir(workspace)
 	t.Setenv("HOME", home)
 	t.Setenv("SHELL", "/bin/zsh")
+	t.Setenv("ZDOTDIR", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	useDirs(t, configDir, stateDir)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
@@ -39,5 +44,10 @@ func setupEnvironment(t *testing.T) (home, configDir, stateDir, workspace string
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent"))
 	t.Setenv("HERMES_HOME", filepath.Join(home, ".hermes"))
 	t.Setenv("DSH_HOME", filepath.Join(home, ".dsh"))
+	// The developer's own terma is another one than the test's.
+	t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(dir string) bool {
+		_, err := exec.LookPath(filepath.Join(dir, "terma"))
+		return err == nil
+	}), string(os.PathListSeparator)))
 	return home, configDir, stateDir, workspace
 }
