@@ -34,6 +34,11 @@ type sender struct {
 	queue   map[Signal][]entry
 	keyless bool
 
+	refused  map[string]*refusedEntry
+	probed   map[Signal]time.Time
+	paused   map[Signal]time.Time
+	accepted map[Signal]time.Time
+
 	route route
 
 	project     *projectRoute
@@ -109,6 +114,7 @@ func (s *sender) loop() {
 	ctx := s.r.sendCtx
 	backoff := time.Duration(0)
 	single := false
+	failures, alone := map[Signal]int{}, map[Signal]int{}
 	mergeBytes := maxMergeBytes
 	var c claim.Claim
 	if s.project == nil {
@@ -127,6 +133,9 @@ func (s *sender) loop() {
 		s.scanAfter = nil
 		s.scanFound = false
 		s.scanWait = false
+		s.mu.Lock()
+		s.paused = nil
+		s.mu.Unlock()
 	}
 	sleep := func(d time.Duration) bool {
 		t := time.NewTimer(d)
@@ -163,9 +172,11 @@ func (s *sender) loop() {
 		if single {
 			limit = 1
 		}
+		s.retryOldestRefused(probeEvery)
 		entries, idle := s.nextBatch(limit)
+		entries = s.withoutRefused(entries, alone)
 		if len(entries) == 0 {
-			if idle == 0 {
+			if idle == 0 || idle == idleWait && s.retryOldestRefused(s.idleQuiet()) {
 				continue
 			}
 			if stopping() {
@@ -240,7 +251,11 @@ func (s *sender) loop() {
 				s.r.stats.add("upstream_rejected."+string(batch[0].signal), int(rejected))
 			}
 			s.removeFiles(batch)
+			if rejected == 0 {
+				s.delivered(batch[0].signal)
+			}
 			single, backoff = false, 0
+			failures[batch[0].signal], alone[batch[0].signal] = 0, max(0, alone[batch[0].signal]-1)
 			mergeBytes = max(mergeBytes, mergeAfter(size, took))
 		case aborted:
 			continue
@@ -285,6 +300,24 @@ func (s *sender) loop() {
 			s.r.warnf("upstream %s: %s; retrying", s.name, detail)
 			if stopping() {
 				return
+			}
+			if wait == 0 {
+				before := s.wasRefused(batch[0])
+				if s.failing(batch[0].signal) {
+					failures[batch[0].signal] = stuckAttempts
+				} else if !before {
+					failures[batch[0].signal]++
+				}
+				if !time.Now().Before(lastTry(batch[0])) {
+					alone[batch[0].signal] = 0
+				} else if len(batch) > 1 && failures[batch[0].signal] >= stuckAttempts {
+					alone[batch[0].signal] = len(batch)
+				} else if before || failures[batch[0].signal] >= stuckAttempts {
+					alone[batch[0].signal] = max(0, alone[batch[0].signal]-1)
+					if s.stepAside(batch[0]) {
+						backoff = 0
+					}
+				}
 			}
 			backoff = nextBackoff(backoff, wait)
 			if !sleep(jitter(backoff, wait)) {

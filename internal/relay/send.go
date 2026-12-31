@@ -64,7 +64,7 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	switch code := resp.StatusCode; {
 	case code != http.StatusRequestEntityTooLarge && sendas.IsWebPage(resp.Header.Get("Content-Type"), answer):
-		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
+		return retry, max(minBackoff, retryAfter(resp.Header.Get("Retry-After"))), fmt.Sprintf("HTTP %d: %v", code, sendas.ErrWebPage), 0
 	case code/100 == 2:
 		return sent, 0, "", partialSuccess(answer)
 	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:
@@ -81,7 +81,9 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this project", reason), 0
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
-	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:
+	case code == http.StatusTooManyRequests:
+		return retry, max(minBackoff, retryAfter(resp.Header.Get("Retry-After"))), "HTTP 429", 0
+	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusNotFound || code >= 500:
 		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d", code), 0
 	default:
 		return refused, 0, "refused_" + strconv.Itoa(code), 0
@@ -116,17 +118,20 @@ func partialSuccess(body []byte) int64 {
 }
 
 func retryAfter(v string) time.Duration {
-	secs, err := strconv.Atoi(strings.TrimSpace(v))
-	if err != nil || secs <= 0 {
-		return 0
+	v = strings.TrimSpace(v)
+	wait := time.Duration(0)
+	if at, err := http.ParseTime(v); err == nil {
+		wait = time.Until(at)
+	} else if secs, err := strconv.Atoi(v); err == nil {
+		wait = time.Duration(max(0, min(secs, int(maxRetryAfter/time.Second)))) * time.Second
 	}
-	return min(time.Duration(secs)*time.Second, maxRetryAfter)
+	return max(0, min(wait, maxRetryAfter))
 }
 
 func nextBackoff(prev, floor time.Duration) time.Duration {
 	next := max(minBackoff, prev*2, floor)
 	limit := maxBackoff
-	if floor >= refusedBackoff {
+	if floor == refusedBackoff {
 		limit = maxRefusedBackoff
 	}
 	return min(next, max(limit, floor))

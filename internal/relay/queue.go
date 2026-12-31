@@ -3,6 +3,7 @@ package relay
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 func (s *sender) push(e entry) {
@@ -39,12 +40,14 @@ func (s *sender) next(limit int) []entry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var head []entry
+	now := time.Now()
 	for _, q := range s.queue {
+		q = s.readyLocked(q, limit, now)
 		if len(q) > 0 && (head == nil || q[0].name < head[0].name) {
 			head = q
 		}
 	}
-	return slices.Clone(head[:min(limit, len(head))])
+	return head
 }
 
 func (s *sender) forget(batch []entry) {
@@ -56,6 +59,7 @@ func (s *sender) forget(batch []entry) {
 	gone := make(map[string]bool, len(batch))
 	for _, e := range batch {
 		gone[e.name] = true
+		delete(s.refused, e.name)
 	}
 	for sig, q := range s.queue {
 		n := 0

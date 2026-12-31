@@ -86,6 +86,7 @@ func (s *sender) dropMatching(match func(entry) bool, why, blocker string) {
 		s.queue[sig] = slices.DeleteFunc(q, func(e entry) bool {
 			if match(e) {
 				es = append(es, e)
+				delete(s.refused, e.name)
 				s.r.dropStats(e.signal, why, blocker, e.records)
 				return true
 			}
@@ -117,6 +118,7 @@ func entryCmp(e entry, name string) int { return strings.Compare(e.name, name) }
 func (s *sender) nextAfter(after map[Signal]string, only Signal) (best entry, found bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := time.Now()
 	for sig, q := range s.queue {
 		if only != "" && sig != only || len(q) == 0 {
 			continue
@@ -128,6 +130,9 @@ func (s *sender) nextAfter(after map[Signal]string, only Signal) (best entry, fo
 			if eq {
 				i++
 			}
+		}
+		for i < len(q) && s.waitsLocked(q[i], now) {
+			i++
 		}
 		if i < len(q) && (!found || q[i].name < best.name) {
 			best, found = q[i], true
@@ -159,11 +164,14 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 	if s.project == nil {
 		return s.next(limit), idleWait
 	}
+	deferred := s.deferred()
 	if _, has := s.nextAfter(nil, ""); !has {
 		s.scanAfter = nil
 		s.scanFound = false
 		s.scanWait = false
-		return nil, idleWait
+		if len(deferred) == 0 {
+			return nil, idleWait
+		}
 	}
 	if !s.r.projects() || !s.r.laneActive(s.project.account) {
 		s.setKeyless(true)
@@ -177,6 +185,9 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 			return nil, keylessRetry
 		}
 		return nil, idleWait
+	}
+	for _, e := range deferred {
+		s.checkEntry(rc, e)
 	}
 	after := map[Signal]string{}
 	maps.Copy(after, s.scanAfter)

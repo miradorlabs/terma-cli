@@ -32,6 +32,7 @@ type Event struct {
 	Enrollment string            `json:"enrollment,omitempty"`
 	Attrs      map[string]any    `json:"attrs,omitempty"`
 	EnqueuedAt time.Time         `json:"enqueued_at,omitzero"`
+	RefusedAt  time.Time         `json:"refused_at,omitzero"`
 }
 
 func ValidTraceID(id string) bool {

@@ -76,16 +76,19 @@ func (app *App) newSpoolFlushCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "flush",
 		Short: "Deliver queued events to Terma now",
-		Long: `Deliver everything queued, one request per project.
+		Long: `Deliver everything queued, in batches per project. When a project refused the
+last batch, it is split over a few more requests, to find the events it refuses.
 
 The exit status distinguishes the outcomes a script needs apart:
 
   0  everything queued was delivered (including "nothing was queued")
   1  delivery failed for at least one project; its events stay queued and that
-     project backs off on its own, while every other project's are delivered
+     project backs off on its own, while every other project's are delivered.
+     An event refused while others are accepted waits an hour, and the rest of
+     its project goes on
   2  nothing was attempted: an earlier failure's retry window is open (--force overrides)
   3  the pass ran but left work: events held for a sign-in, key, or until their
-     project can send, or waiting out their project's retry window (--force overrides),
+     project can send, or waiting out their own hour or their project's retry window (--force overrides),
      or given up on for age, disk pressure, no destination, or being unreadable
 
 Events dropped by policy are reported but are not a failure: those a project's

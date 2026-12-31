@@ -86,6 +86,7 @@ func (r Router) Flush(ctx context.Context, s *spool.Spool, cfg *config.Config, f
 		r: r, s: s, cfg: cfg, force: force, now: now, res: &res, http: httpClient,
 		serverKey: serverKey, account: account,
 		failed: map[string]bool{}, waiting: map[string]bool{}, accepted: map[string]bool{},
+		extra: map[string]int{}, serverKeys: map[string]string{},
 		routes: routeCache{}, profiles: map[string]*config.Config{},
 	}
 	fr := s.Flush(ctx, spool.SenderFunc(p.routed), spool.FlushOptions{Force: force, MinInterval: minInterval, Now: now})
@@ -113,6 +114,8 @@ type pass struct {
 	serverKey                 bool
 	account                   string
 	failed, waiting, accepted map[string]bool
+	extra                     map[string]int
+	serverKeys                map[string]string
 	routes                    routeCache
 	profiles                  map[string]*config.Config
 	prunedNoDest              bool
@@ -133,20 +136,24 @@ func (p *pass) skipSend(dest, id string) bool {
 }
 
 func (p *pass) recordOutcome(ctx context.Context, dest, id, key, endpoint string, count int, err error) error {
-	if err != nil {
-		p.r.refused(ctx, p.serverKey, key, err)
-		p.failed[dest] = true
-		f := Failure{ProjectID: id, Endpoint: endpoint, Err: err}
-		if ctx.Err() == nil || !isContextErr(err) {
-			f.RetryAt = p.s.DestinationFailed(dest, p.r.currentTime())
-		}
-		p.res.Failures = append(p.res.Failures, f)
-		return fmt.Errorf("%s (%s): %w", id, endpoint, err)
+	if count > 0 {
+		p.accepted[endpoint] = true
+		p.res.Sent += count
 	}
-	p.s.DestinationDelivered(dest, p.r.currentTime())
-	p.accepted[endpoint] = true
-	p.res.Sent += count
-	return nil
+	if err == nil {
+		if count > 0 {
+			p.s.DestinationDelivered(dest, p.r.currentTime())
+		}
+		return nil
+	}
+	p.r.refused(ctx, p.serverKey, key, err)
+	p.failed[dest] = true
+	f := Failure{ProjectID: id, Endpoint: endpoint, Err: err}
+	if ctx.Err() == nil || !isContextErr(err) {
+		f.RetryAt = p.s.DestinationFailed(dest, p.r.currentTime())
+	}
+	p.res.Failures = append(p.res.Failures, f)
+	return fmt.Errorf("%s (%s): %w", id, endpoint, err)
 }
 
 func (p *pass) settle(held, undelivered []spool.Event, errs []error) ([]spool.Event, error) {

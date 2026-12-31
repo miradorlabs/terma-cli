@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -28,7 +29,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		read:     map[string]*profileRoute{},
 	}
 	parcels := map[parcelKey]*parcel{}
-	var held, noDest []spool.Event
+	var held, noDest, later []spool.Event
 
 	for _, e := range events {
 		if !p.inLane(e) {
@@ -40,17 +41,18 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			continue
 		}
 		pr := b.profile(e.Profile)
-		project, out, action := p.admit(e, pr, lane, now)
-		switch action {
-		case admitHold:
+		project, _, action := p.admit(e, pr, lane, now)
+		switch {
+		case action == admitHold:
 			held = append(held, e)
-		case admitSend:
+		case action == admitSend && !p.force && setAside(e, now):
+			later = append(later, e)
+		case action == admitSend:
 			k := parcelKey{profile: e.Profile, enrollment: e.Enrollment}
 			if parcels[k] == nil {
-				parcels[k] = &parcel{profile: e.Profile, enrollment: e.Enrollment, state: pr.state, project: project}
+				parcels[k] = &parcel{profile: e.Profile, enrollment: e.Enrollment, project: project}
 			}
 			parcels[k].raw = append(parcels[k].raw, e)
-			parcels[k].events = append(parcels[k].events, out)
 		}
 	}
 
@@ -60,7 +62,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 	})
 
 	var jobs []parcelJob
-	var undelivered []spool.Event
+	undelivered := later
 	var errs []error
 	var userKey string
 	var userKeyErr error
@@ -81,6 +83,11 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		var err error
 		if p.serverKey {
 			key, err = p.r.credential(ctx, true, p.account, pc.project.ProjectID)
+			if first, read := p.serverKeys[dest]; !read && err == nil {
+				p.serverKeys[dest] = key
+			} else if read && first != key {
+				key = ""
+			}
 		} else {
 			if !userKeyFetched {
 				userKey, userKeyErr = p.r.credential(ctx, false, p.account, pc.project.ProjectID)
@@ -105,17 +112,19 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		for i, job := range jobs {
 			out := outcomes[i]
 			held = append(held, out.reheld...)
+			undelivered = append(undelivered, out.undone...)
 			if out.deferred {
-				undelivered = append(undelivered, out.sendRaw...)
 				errs = append(errs, out.err)
 				continue
 			}
-			if !out.sent {
-				continue
-			}
-			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.sendCount, out.err); recErr != nil {
-				undelivered = append(undelivered, out.sendRaw...)
+			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.accepted, out.err); recErr != nil {
 				errs = append(errs, recErr)
+			}
+			p.extra[job.dest] = out.extra
+			if out.refusal != nil && out.err == nil {
+				p.failed[job.dest] = true
+				p.res.Failures = append(p.res.Failures, Failure{ProjectID: out.project.ProjectID, Endpoint: out.endpoint, Err: out.refusal})
+				errs = append(errs, fmt.Errorf("%s (%s): %w", out.project.ProjectID, out.endpoint, out.refusal))
 			}
 		}
 	}
@@ -141,14 +150,12 @@ type parcelJob struct {
 }
 
 type parcelOutcome struct {
-	sent      bool
-	deferred  bool
-	project   routing.Project
-	endpoint  string
-	sendRaw   []spool.Event
-	sendCount int
-	reheld    []spool.Event
-	err       error
+	deferred bool
+	retried  bool
+	project  routing.Project
+	endpoint string
+	reheld   []spool.Event
+	shipped
 }
 
 const (
@@ -169,7 +176,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		headroom := min(maxAckHeadroom, max(minAckHeadroom, rem/5))
 		if rem <= headroom {
 			for i, job := range jobs {
-				outcomes[i] = parcelOutcome{deferred: true, sendRaw: job.pc.raw, err: context.DeadlineExceeded}
+				outcomes[i] = parcelOutcome{deferred: true, shipped: shipped{undone: job.pc.raw, err: context.DeadlineExceeded}}
 			}
 			return outcomes
 		}
@@ -183,20 +190,24 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 	}
 
 	var mu sync.Mutex
-	runOne := func(i int, job parcelJob) {
+	send := func(ctx context.Context, job parcelJob, part []spool.Event, out *parcelOutcome) ([]spool.Event, error) {
+		recheck := p.serverKey && out.retried
+		keyChanged := recheck && p.serverKeyChanged(job)
 		mu.Lock()
-		project, sendEvents, sendRaw, reheld := p.revalidate(job.pc, lane)
+		project, sendEvents, sendRaw, reheld := p.revalidate(job.pc, part, lane)
 		var sender *otlpSender
 		var wireEvents []spool.Event
-		var endpoint string
 		if len(sendEvents) > 0 {
-			if p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
+			if keyChanged || recheck && p.keySignInChanged(job) || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
-				endpoint = p.r.Endpoint(job.cfg, project.ProjectID)
+				out.project = project
+				if out.endpoint == "" {
+					out.endpoint = p.r.Endpoint(job.cfg, project.ProjectID)
+				}
 				sender = &otlpSender{
-					Endpoint:    endpoint,
+					Endpoint:    out.endpoint,
 					APIKey:      job.key,
 					ProjectID:   project.ProjectID,
 					NameProject: !p.serverKey,
@@ -204,7 +215,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 					HTTP:        p.http,
 				}
 				if !p.serverKey && p.r.EnrolledUser != nil {
-					sender.UserID = p.r.EnrolledUser(job.pc.profile, project, endpoint, p.account)
+					sender.UserID = p.r.EnrolledUser(job.pc.profile, project, out.endpoint, p.account)
 				}
 				wireEvents = wire(sendEvents)
 			}
@@ -214,27 +225,27 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 			sendEvents = nil
 		}
 		mu.Unlock()
-
+		out.reheld = append(out.reheld, reheld...)
 		if len(sendEvents) == 0 {
-			outcomes[i] = parcelOutcome{reheld: reheld}
-			return
+			return nil, nil
 		}
+		_, err := sender.Send(ctx, wireEvents)
+		return sendRaw, err
+	}
+	flushEnd, _ := sendCtx.Deadline()
+	runOne := func(i int, job parcelJob) {
 		reqCtx := sendCtx
 		if waveTimeout > 0 {
 			var cancelReq context.CancelFunc
 			reqCtx, cancelReq = context.WithTimeout(sendCtx, waveTimeout)
 			defer cancelReq()
 		}
-		_, err := sender.Send(reqCtx, wireEvents)
-		outcomes[i] = parcelOutcome{
-			sent:      true,
-			project:   project,
-			endpoint:  endpoint,
-			sendRaw:   sendRaw,
-			sendCount: len(sendEvents),
-			reheld:    reheld,
-			err:       err,
-		}
+		out := &outcomes[i]
+		failedBefore := !p.s.RetryAt(job.dest).IsZero()
+		out.retried = failedBefore || p.extra[job.dest] > 0 || slices.ContainsFunc(job.pc.raw, func(e spool.Event) bool { return !e.RefusedAt.IsZero() })
+		out.shipped = ship(reqCtx, flushEnd, func(ctx context.Context, part []spool.Event) ([]spool.Event, error) {
+			return send(ctx, job, part, out)
+		}, job.pc.raw, failedBefore, p.extra[job.dest], p.r.currentTime())
 	}
 
 	if len(jobs) == 1 || limit == 1 {
@@ -301,6 +312,20 @@ func (p *pass) wrongEnvironment(cfg *config.Config, project routing.Project) boo
 	return false
 }
 
+func (p *pass) serverKeyChanged(job parcelJob) bool {
+	key, err := keystore.Get(p.r.ConfigDir, job.cfg.Project)
+	return err != nil || key != job.key
+}
+
+func (p *pass) keySignInChanged(job parcelJob) bool {
+	file, err := config.LoadFile(p.r.ConfigDir)
+	if err != nil || file.Profiles[job.pc.profile] == nil {
+		return true
+	}
+	saved := file.Profiles[job.pc.profile]
+	return !saved.ServerKeySignIn || saved.Project != job.cfg.Project || !sameHost(saved.ServerKeyAuthURL, job.cfg.ServerKeyAuthURL)
+}
+
 func (p *pass) wrongServerKeyProject(cfg *config.Config, project routing.Project) bool {
 	return p.serverKey && (cfg == nil || !cfg.ServerKeySignIn || cfg.Project == "" || project.ProjectID != cfg.Project)
 }
@@ -312,8 +337,6 @@ type parcelKey struct{ profile, enrollment string }
 type parcel struct {
 	profile    string
 	enrollment string
-	state      routing.State
 	project    routing.Project
 	raw        []spool.Event
-	events     []spool.Event
 }
