@@ -1,12 +1,10 @@
 package daemon
 
 import (
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -61,7 +59,7 @@ func TestARelayGivesUpOnATakenPort(t *testing.T) {
 		c.Addr, c.Launch = holder.Addr().String(), tc.launch
 		began := time.Now()
 		_, err := Run(t.Context(), c)
-		if took := time.Since(began); !errors.Is(err, syscall.EADDRINUSE) || took < tc.least || took > tc.most {
+		if took := time.Since(began); !addrInUse(err) || took < tc.least || took > tc.most {
 			t.Errorf("launched by %s: gave up after %v with %v", tc.launch, took, err)
 		}
 	}

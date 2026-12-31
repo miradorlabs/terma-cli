@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -70,7 +69,7 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	if c.Launch != LaunchHook {
 		return res, err
 	}
-	for deadline := time.Now().Add(portWait); errors.Is(err, syscall.EADDRINUSE) && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(portWait); addrInUse(err) && time.Now().Before(deadline); {
 		select {
 		case <-ctx.Done():
 			return res, err
