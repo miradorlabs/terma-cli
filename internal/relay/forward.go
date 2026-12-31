@@ -36,6 +36,7 @@ type sender struct {
 
 	refused  map[string]*refusedEntry
 	probed   time.Time
+	paused   map[Signal]time.Time
 	accepted map[Signal]time.Time
 
 	route route
@@ -304,7 +305,7 @@ func (s *sender) loop() {
 				}
 				if len(batch) > 1 && failures >= stuckAttempts {
 					alone = len(batch)
-				} else if (before || failures >= stuckAttempts) && !expiresSoon(batch[0]) {
+				} else if (before || failures >= stuckAttempts) && time.Now().Before(lastTry(batch[0])) {
 					alone = max(0, alone-1)
 					if s.stepAside(batch[0]) {
 						backoff = 0

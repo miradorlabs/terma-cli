@@ -148,7 +148,6 @@ type parcelOutcome struct {
 	deferred bool
 	project  routing.Project
 	endpoint string
-	signIn   keySignIn
 	reheld   []spool.Event
 	shipped
 }
@@ -184,6 +183,12 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		}
 	}
 
+	for _, job := range jobs {
+		if _, read := p.signIns[job.pc.profile]; p.serverKey && !read {
+			p.signIns[job.pc.profile] = p.keySignIn(job.pc.profile)
+		}
+	}
+
 	var mu sync.Mutex
 	send := func(ctx context.Context, job parcelJob, part []spool.Event, out *parcelOutcome) ([]spool.Event, error) {
 		mu.Lock()
@@ -191,7 +196,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		var sender *otlpSender
 		var wireEvents []spool.Event
 		if len(sendEvents) > 0 {
-			if p.serverKey && p.keySignIn(job.pc.profile) != out.signIn || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
+			if p.serverKey && p.keySignIn(job.pc.profile) != p.signIns[job.pc.profile] || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
@@ -233,9 +238,6 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 			defer cancelReq()
 		}
 		out := &outcomes[i]
-		if p.serverKey {
-			out.signIn = p.keySignIn(job.pc.profile)
-		}
 		failedBefore := !p.s.RetryAt(job.dest).IsZero()
 		out.shipped = ship(reqCtx, func(ctx context.Context, part []spool.Event) ([]spool.Event, error) {
 			return send(ctx, job, part, out)

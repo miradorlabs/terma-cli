@@ -649,7 +649,7 @@ func TestASplitStopsWhenTheServerKeySignInChanges(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(srv.Close)
-	for _, name := range []string{"one", "two"} {
+	for _, name := range eventNames(201) {
 		e := eventFor(enr["p1"], name, "")
 		e.NoPerson = true
 		m.queueRaw(e)
@@ -658,7 +658,7 @@ func TestASplitStopsWhenTheServerKeySignInChanges(t *testing.T) {
 	for range 2 {
 		r.Flush(t.Context(), m.spool, cfg, true, 0)
 	}
-	if n := posts.Load(); n != 2 || m.pending() != 2 {
+	if n := posts.Load(); n != 2 || m.pending() != 201 {
 		t.Errorf("%d requests, %d pending; want none after the sign-in changed", n, m.pending())
 	}
 }
@@ -676,4 +676,39 @@ func TestASearchCutShortStillReportsTheRefusal(t *testing.T) {
 			t.Errorf("%d accepted, %d kept, refusal %v; want 1, 1 and the first answer", out.accepted, len(out.undone), out.refusal)
 		}
 	})
+}
+
+func TestASignOutDuringASplitStopsTheNextBatchToo(t *testing.T) {
+	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
+	signIn := func(on bool) {
+		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
+			t.Error(err)
+		}
+	}
+	signIn(true)
+	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
+		t.Fatal(err)
+	}
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch posts.Add(1) {
+		case 1, 2:
+			w.WriteHeader(http.StatusInternalServerError)
+		case 4:
+			signIn(false)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	for _, name := range eventNames(201) {
+		e := eventFor(enr["p1"], name, "")
+		e.NoPerson = true
+		m.queueRaw(e)
+	}
+	cfg := &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}
+	for range 2 {
+		r.Flush(t.Context(), m.spool, cfg, true, 0)
+	}
+	if n := posts.Load(); n != 4 || m.pending() != 1 {
+		t.Errorf("%d requests, %d pending; want the last event kept after the sign-out", n, m.pending())
+	}
 }

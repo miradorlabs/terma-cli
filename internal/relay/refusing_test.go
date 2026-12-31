@@ -342,22 +342,22 @@ func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 			}
 			return http.StatusOK, nil
 		}
-		queue(records(0, 30)...)
+		queue(records(0, 100)...)
 		work, stop := start()
 		defer stop()
-		for range 26 * 4 {
+		for range 8 * 4 {
 			work("metric")
 			time.Sleep(15 * time.Minute)
 		}
 		cloud.mu.Lock()
 		n := cloud.got["metric"]
 		cloud.mu.Unlock()
-		if n != 26*4 {
-			t.Fatalf("%d of %d metrics arrived while logs were refused", n, 26*4)
+		if n != 8*4 {
+			t.Fatalf("%d of %d metrics arrived while logs were refused", n, 8*4)
 		}
 		cloud.set(always(http.StatusOK))
 		time.Sleep(5 * time.Minute)
-		if missing := cloud.missing(records(0, 30)); len(missing) > 0 || countFiles(t, dir) != 0 {
+		if missing := cloud.missing(records(0, 100)); len(missing) > 0 || countFiles(t, dir) != 0 {
 			t.Fatalf("five minutes after recovery %d logs still wait, %d files left", len(missing), countFiles(t, dir))
 		}
 	})

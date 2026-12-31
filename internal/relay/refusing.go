@@ -6,6 +6,7 @@ const (
 	stuckAttempts = 5
 	refusedRetry  = time.Hour
 	probeEvery    = 5 * time.Minute
+	pauseAfter    = 3
 )
 
 type refusedEntry struct {
@@ -27,8 +28,10 @@ func (s *sender) readyLocked(q []entry, limit int, now time.Time) (ready []entry
 }
 
 func (s *sender) waitsLocked(e entry, now time.Time) bool {
-	p := s.refused[e.name]
-	return p != nil && now.Before(p.next)
+	if p := s.refused[e.name]; p != nil {
+		return now.Before(p.next)
+	}
+	return now.Before(s.paused[e.signal]) && now.Before(lastTry(e))
 }
 
 func (s *sender) deferred() (waiting []entry) {
@@ -60,10 +63,7 @@ func (s *sender) withoutRefused(entries []entry) []entry {
 	return entries
 }
 
-func expiresSoon(e entry) bool {
-	at := e.received()
-	return !at.IsZero() && time.Since(at) > maxOutboxAge-2*probeEvery
-}
+func lastTry(e entry) time.Time { return e.received().Add(maxOutboxAge - 2*probeEvery) }
 
 func (s *sender) stepAside(e entry) (alone bool) {
 	s.mu.Lock()
@@ -80,8 +80,26 @@ func (s *sender) stepAside(e entry) (alone bool) {
 	} else {
 		p.alone = p.alone || s.accepted[e.signal].After(p.tried)
 	}
-	p.tried, p.next = now, now.Add(refusedRetry)
+	p.tried, p.next = now, lastTry(e)
+	if hourly := now.Add(refusedRetry); p.alone && hourly.Before(p.next) {
+		p.next = hourly
+	}
+	if !p.alone && s.unconfirmedLocked(e.signal) >= pauseAfter {
+		if s.paused == nil {
+			s.paused = map[Signal]time.Time{}
+		}
+		s.paused[e.signal] = now.Add(probeEvery)
+	}
 	return p.alone
+}
+
+func (s *sender) unconfirmedLocked(sig Signal) (n int) {
+	for _, p := range s.refused {
+		if p.signal == sig && !p.alone {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *sender) delivered(sig Signal) {
@@ -91,6 +109,7 @@ func (s *sender) delivered(sig Signal) {
 		s.accepted = map[Signal]time.Time{}
 	}
 	s.accepted[sig] = time.Now()
+	delete(s.paused, sig)
 	for _, p := range s.refused {
 		if p.signal == sig && !p.alone {
 			p.next = time.Time{}
@@ -104,6 +123,10 @@ func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 	now := time.Now()
 	if now.Sub(s.probed) < quiet {
 		return false
+	}
+	if quiet == 0 && len(s.paused) > 0 {
+		s.paused = nil
+		return true
 	}
 	var oldest *refusedEntry
 	for _, p := range s.refused {
