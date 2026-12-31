@@ -13,7 +13,6 @@
       "text",
       "pdf"
     ],
-    "knowledge_cutoff": "2025-03-31",
     "max_output": 8192,
     "name": "Codestral 25.08",
     "open_weights": false,
@@ -22,15 +21,13 @@
     ],
     "reasoning": false,
     "released_at": "2025-07-30",
-    "retires_at": "2026-12-31",
     "sampling_parameters": true,
     "structured_outputs": true,
     "tool_calling": true
   },
   "provenance": {
     "context_window": {
-      "models.dev": 256000,
-      "openrouter": 256000
+      "models.dev": 256000
     },
     "description": {
       "models.dev": "Mistral code model for low-latency completion, fill-in-the-middle, and code generation"
@@ -39,31 +36,19 @@
       "models.dev": [
         "text",
         "pdf"
-      ],
-      "openrouter": [
-        "text",
-        "file"
       ]
     },
-    "knowledge_cutoff": {
-      "openrouter": "2025-03-31"
-    },
     "max_output": {
-      "models.dev": 8192,
-      "openrouter": 204800
+      "models.dev": 8192
     },
     "name": {
-      "models.dev": "Codestral 25.08",
-      "openrouter": "Codestral 2508"
+      "models.dev": "Codestral 25.08"
     },
     "open_weights": {
       "models.dev": false
     },
     "output_modalities": {
       "models.dev": [
-        "text"
-      ],
-      "openrouter": [
         "text"
       ]
     },
@@ -73,9 +58,6 @@
     "released_at": {
       "models.dev": "2025-07-30"
     },
-    "retires_at": {
-      "openrouter": "2026-12-31"
-    },
     "sampling_parameters": {
       "models.dev": true
     },
@@ -83,17 +65,12 @@
       "models.dev": true
     },
     "tool_calling": {
-      "models.dev": true,
-      "openrouter": true
+      "models.dev": true
     }
   },
-  "disagreements": [
-    "name",
-    "max_output"
-  ],
+  "disagreements": [],
   "sources": {
-    "models.dev": "https://models.dev",
-    "openrouter": "https://openrouter.ai/mistralai/codestral-2508"
+    "models.dev": "https://models.dev"
   },
   "docs": {},
   "api": null,

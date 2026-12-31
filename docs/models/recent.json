@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T11:52:34.912728714Z",
+  "generated_at": "2026-12-31T13:12:05.175872106Z",
   "events": [
+    {
+      "at": "2026-12-31T13:12:05.175872106Z",
+      "model": "codestral-2508",
+      "vendor": "mistral",
+      "name": "Codestral 25.08",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Knowledge cutoff: no longer stated (was 2025-03-31)",
+        "Retires: no longer stated (was 2026-12-31)"
+      ]
+    },
     {
       "at": "2026-12-31T11:52:34.912728714Z",
       "model": "deepseek-v4.1-flash-1017",
@@ -1912,15 +1924,6 @@
       "model": "deepseek-v3.2",
       "vendor": "deepseek",
       "name": "DeepSeek V3.2",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v3.1-terminus",
-      "vendor": "deepseek",
-      "name": "DeepSeek V3.1 Terminus",
       "event": "listed",
       "changes": 0,
       "highlights": []
