@@ -62,6 +62,9 @@ func TestActiveAndUnreadableStayScheduled(t *testing.T) {
 
 func TestFailedIdleWriteIsNotSuccess(t *testing.T) {
 	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, config.StateFormatFile), []byte("1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	job, err := backfillmeta.UpdateJob(dir, "acc", "default", func(j *backfillmeta.Job, _ bool) error { j.DesiredState = backfillmeta.DesiredRunning; return nil })
 	if err != nil {
 		t.Fatal(err)

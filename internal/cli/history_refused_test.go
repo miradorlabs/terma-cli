@@ -510,6 +510,7 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer func() { _ = os.Chmod(dir, 0o700) }()
+				on.Store(false)
 				supervisedPass(t, fx)
 				_, _, _ = termaRun{}.exec(t, "history", "upload")
 				if n := finished.Load(); n != 0 {
@@ -532,9 +533,11 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 				if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
 					t.Fatal(err)
 				}
-			} else {
-				supervisedPass(t, fx)
+				if n := finished.Load(); n != 0 {
+					t.Errorf("a manual upload closed the report of the queued one for %d projects", n)
+				}
 			}
+			supervisedPass(t, fx)
 			if n := finished.Load(); n != 2 {
 				t.Errorf("%d of 2 projects were told that the upload finished", n)
 			}
@@ -660,8 +663,31 @@ func TestARefusalWaitingForASignInAsksForIt(t *testing.T) {
 	}
 	for _, args := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
 		out, _ := runTerma(t, args...)
-		if !strings.Contains(out, "not now") || strings.Contains(out, "will retry") || !strings.Contains(out, "terma setup --profile default") && args[0] != "history" {
+		if !strings.Contains(out, "not now") || strings.Contains(out, "will retry") || !strings.Contains(out, "terma setup --profile default") {
 			t.Errorf("%v promises a retry that needs a sign-in:\n%s", args, out)
 		}
+	}
+}
+
+func TestAnUploadFromOtherFoldersLeavesTheRefusedReportOpen(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
+	var finished atomic.Int32
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		if n.Kind == "finished" {
+			finished.Add(1)
+		}
+		return http.StatusNoContent
+	})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if out, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if n := finished.Load(); n != 0 {
+		t.Errorf("%d projects were told that the upload finished from empty folders", n)
 	}
 }

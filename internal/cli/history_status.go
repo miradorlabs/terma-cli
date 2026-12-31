@@ -133,7 +133,7 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 		h := doctor.History{Reason: st.Refused.Reason, Profile: st.Profile, Stopped: st.DesiredState == backfillmeta.DesiredPaused, SignIn: st.State == backfillmeta.StatePausedAuth, NextAttempt: st.NextAttemptAt}
 		check := h.Check()
 		fmt.Fprintf(w, "  Server: %s\n", check.Detail)
-		if h.Stopped {
+		if h.Stopped || h.SignIn {
 			defer fmt.Fprintf(w, "%s.\n", strings.ToUpper(check.Fix[:1])+check.Fix[1:])
 		}
 	}
@@ -161,6 +161,8 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 			fmt.Fprintln(w, "Resume it with `terma history resume`.")
 		}
 	case backfillmeta.StatePausedAuth:
-		fmt.Fprintln(w, "Sign in again with `terma setup` to continue.")
+		if st.Refused.Since.IsZero() {
+			fmt.Fprintln(w, "Sign in again with `terma setup` to continue.")
+		}
 	}
 }

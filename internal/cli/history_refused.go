@@ -3,7 +3,6 @@ package cli
 import (
 	"cmp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -76,12 +75,7 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 			return done, issues
 		}
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-		_, refused := refusal(backfillmeta.Refusal{}, sum, true)
-		left := refused || sum.SkippedSessions[history.SkipActive]+sum.SkippedSessions[history.SkipUnreadable]+sum.UnreadableRoots+sum.RetryableDiscoveryBlocked > 0
-		for reason := range sum.SkippedSegments {
-			left = left || strings.HasPrefix(reason, history.SkipProjectBlockedPrefix)
-		}
-		if left && jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
+		if jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
 			return false, issues
 		}
 		return done, issues
