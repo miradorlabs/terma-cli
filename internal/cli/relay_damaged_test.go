@@ -10,6 +10,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 func TestSetupRepairsADamagedRelayAddress(t *testing.T) {
@@ -141,29 +142,39 @@ func TestSetupReplacesARelayTokenCutShort(t *testing.T) {
 	}
 }
 
-func TestSetupGivesANewTokenOrAddressToEveryRecordedFolder(t *testing.T) {
+func TestSetupNamesTheOtherFoldersAfterTheRelayChanged(t *testing.T) {
 	first, _ := setUpWithCodexHome(t)
-	t.Setenv("CODEX_HOME", t.TempDir())
-	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
-		t.Fatalf("setup: %v\n%s", err, out)
-	}
-	put(t, claim.TokenPath(testApp.stateDir), "short")
-	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
-		t.Fatalf("setup: %v\n%s", err, out)
-	}
-	token, err := daemon.Token(testApp.stateDir)
+	data, err := os.ReadFile(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(first); !strings.Contains(string(data), "Bearer "+token+`"`) {
-		t.Errorf("the first Codex folder was not given the new token:\n%s", data)
+	changed := strings.Replace(string(data), "log_user_prompt = true", "log_user_prompt = false", 1)
+	if changed == string(data) {
+		t.Fatalf("no prompt setting to change:\n%s", data)
 	}
-	addr := freeAddr(t)
-	if out, err := runTerma(t, "setup", "--relay-addr", addr, "--yes"); err != nil {
-		t.Fatalf("setup: %v\n%s", err, out)
+	put(t, first, changed)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	setup := func(args ...string) string {
+		t.Helper()
+		out, err := runTerma(t, append([]string{"setup", "--yes"}, args...)...)
+		if err != nil {
+			t.Fatalf("setup %v: %v\n%s", args, err, out)
+		}
+		return out
 	}
-	if data, _ := os.ReadFile(first); !strings.Contains(string(data), addr) {
-		t.Errorf("the first Codex folder was not given the new address:\n%s", data)
+	advice := "CODEX_HOME=" + output.TildePath(filepath.Dir(first)) + " still have the relay's old address or token"
+	if out := setup("--harness", "codex,claude"); strings.Contains(out, advice) {
+		t.Errorf("nothing changed, but setup says so:\n%s", out)
+	}
+	put(t, claim.TokenPath(testApp.stateDir), "short")
+	if out := setup("--harness", "claude"); !strings.Contains(out, advice) {
+		t.Errorf("a new token: setup does not name the first Codex folder:\n%s", out)
+	}
+	if out := setup("--relay-addr", freeAddr(t)); !strings.Contains(out, advice) {
+		t.Errorf("a new address: setup does not name the first Codex folder:\n%s", out)
+	}
+	if data, _ := os.ReadFile(first); string(data) != changed {
+		t.Errorf("setup elsewhere changed the first Codex folder:\n%s", data)
 	}
 }
 

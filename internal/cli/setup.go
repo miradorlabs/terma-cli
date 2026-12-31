@@ -238,6 +238,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 		ConnectRelay: func(ctx context.Context, names []string) error {
 			phase("Starting the relay…")
+			moved := f.relayAddr != "" && app.relayMoves(f.relayAddr)
 			if f.relayAddr != "" {
 				if err := app.moveRelay(f.relayAddr); err != nil {
 					return err
@@ -254,8 +255,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				warn: func(label, what string) {
 					ui.Warn(label, what)
 				},
-				then:   ui.Then,
-				detail: ui.Detail(),
+				then:       ui.Then,
+				detail:     ui.Detail(),
+				relayMoved: moved,
 			})
 			if err != nil {
 				ui.drop("Agents")

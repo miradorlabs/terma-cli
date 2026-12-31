@@ -83,7 +83,9 @@ func (app *App) readSetupRecords() ([]map[string]string, error) {
 	app.resolveRecords()
 	homes, err := app.recordedAgentHomes()
 	if err = errors.Join(app.recordsErr, err); err != nil {
-		return nil, fmt.Errorf("the record of what setup changed in your agents cannot be read: %w; make it readable, or move it aside, then run this again", err)
+		marker := filepath.Join(app.stateDir, config.RecordsDirFile)
+		return nil, fmt.Errorf("the record of what setup changed in your agents cannot be read: %w; put it back, then run this again (to go on without it, move %s and %s aside: agents set up in another folder then keep terma's settings)",
+			err, output.TildePath(marker), output.TildePath(app.agentHomesPath()))
 	}
 	return homes, nil
 }
@@ -101,33 +103,27 @@ func (app *App) inEveryAgentHome(homes []map[string]string, undo func() error) e
 	return undo()
 }
 
-func (app *App) pointOtherHomes(homes []map[string]string, point func(agent string)) error {
-	_, keys := app.agentHome()
-	done := map[string]bool{}
-	for _, h := range app.agents.Harnesses() {
-		if path, err := h.ConfigPath(); err == nil {
-			done[path] = true
-		}
-	}
+func otherAgentHomes(homes []map[string]string, current map[string]string, keys []string) []string {
+	var others []string
 	for _, home := range homes {
-		err := underEnv(home, keys, func() error {
-			for _, a := range app.agents.With[agents.Exporting]() {
-				path, err := a.Harness().ConfigPath()
-				if err != nil || done[path] {
-					continue
-				}
-				done[path] = true
-				if slices.Contains(harness.JournaledConfigs(app.recordsDir, a.Harness().Name()), path) {
-					point(a.Name())
+		var differs []string
+		for _, key := range keys {
+			dir, now := home[key], current[key]
+			switch {
+			case dir == now || dir != "" && now != "" && config.SamePath(dir, now):
+			case dir == "":
+				differs = append(differs, "no "+key)
+			default:
+				if _, err := os.Stat(dir); err == nil {
+					differs = append(differs, key+"="+output.TildePath(dir))
 				}
 			}
-			return nil
-		})
-		if err != nil {
-			return err
+		}
+		if len(differs) > 0 {
+			others = append(others, strings.Join(differs, " and "))
 		}
 	}
-	return nil
+	return others
 }
 
 func underEnv(env map[string]string, keys []string, fn func() error) error {

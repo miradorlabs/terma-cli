@@ -10,6 +10,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 func setUpWithCodexHome(t *testing.T) (codexConfig, mine string) {
@@ -410,12 +411,19 @@ func TestTeardownStopsWhenItsOwnSetupFolderIsGone(t *testing.T) {
 }
 
 func TestTeardownRestoresAnAgentFolderSetUpThroughALink(t *testing.T) {
+	type step struct {
+		folder  int
+		agents  string
+		address string
+	}
 	const link, folder = 0, 1
-	for name, setups := range map[string][]int{
-		"set up through the link":      {link},
-		"set up through both":          {link, folder},
-		"set up the other way round":   {folder, link},
-		"set up three times over both": {link, folder, link},
+	const both = "claude,codex"
+	for name, setups := range map[string][]step{
+		"set up through the link":          {{link, both, ""}},
+		"set up through both":              {{link, both, ""}, {folder, both, ""}},
+		"set up the other way round":       {{folder, both, ""}, {link, both, ""}},
+		"another agent through the link":   {{link, "codex", ""}, {folder, "claude,codex", ""}},
+		"the relay moved through the link": {{folder, both, ""}, {link, both, ""}, {folder, both, "127.0.0.1:43999"}, {link, both, "127.0.0.1:43998"}},
 	} {
 		for from, tornDown := range map[string]int{"torn down through the link": link, "torn down in the folder": folder} {
 			t.Run(name+", "+from, func(t *testing.T) {
@@ -436,9 +444,14 @@ func TestTeardownRestoresAnAgentFolderSetUpThroughALink(t *testing.T) {
 				put(t, filepath.Join(target.claude, "settings.json"), `{"statusLine":{"type":"command","command":"my-status"}}`)
 				const mine = "model = \"gpt-5\"\n\n[otel]\nenvironment = \"mine\"\n"
 				put(t, filepath.Join(target.codex, "config.toml"), mine)
-				for _, i := range setups {
-					use(i)
-					if out, err := runTerma(t, "setup", "--harness", "claude,codex"); err != nil {
+				for _, s := range setups {
+					use(s.folder)
+					if s.address != "" {
+						if err := testApp.moveRelay(s.address); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if out, err := runTerma(t, "setup", "--harness", s.agents); err != nil {
 						t.Fatalf("setup: %v\n%s", err, out)
 					}
 				}
@@ -454,8 +467,34 @@ func TestTeardownRestoresAnAgentFolderSetUpThroughALink(t *testing.T) {
 				if data, _ := os.ReadFile(filepath.Join(target.codex, "config.toml")); string(data) != mine {
 					t.Errorf("Codex's config was not restored:\n%s", data)
 				}
+				if left, _ := os.ReadDir(filepath.Join(testApp.dir, config.SetupDir)); len(left) > 0 {
+					t.Errorf("teardown left records: %v", left)
+				}
 			})
 		}
+	}
+}
+
+func TestADamagedRecordCanBeMovedAside(t *testing.T) {
+	codexConfig, mine := setUpWithCodexHome(t)
+	put(t, testApp.agentHomesPath(), "{")
+	_, err := runTerma(t, "teardown", "--yes")
+	if err == nil {
+		t.Fatal("teardown went on without the record")
+	}
+	for _, path := range []string{recordsFile(), testApp.agentHomesPath()} {
+		if !strings.Contains(err.Error(), output.TildePath(path)) {
+			t.Errorf("the error does not name %s: %v", path, err)
+		}
+		if err := os.Rename(path, path+".aside"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown after the advice: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("Codex's config was not restored:\n%s", data)
 	}
 }
 
