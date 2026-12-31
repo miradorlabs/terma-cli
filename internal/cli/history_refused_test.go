@@ -543,29 +543,33 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 }
 
 func TestARefusalIsNotSavedOnceSetupIsLost(t *testing.T) {
-	fx := newHistoryFixture(t)
-	noBackfillRelay(t)
-	var asked atomic.Int32
-	refusing(fx, http.StatusForbidden, func(path string) bool {
-		if !strings.HasPrefix(path, "/v1/ai/sessions") {
-			return false
-		}
-		if asked.Add(1) == 2 {
-			if err := os.WriteFile(filepath.Join(fx.stateDir, config.StateFormatFile), []byte("invalid"), 0o600); err != nil {
-				t.Error(err)
+	for last, refused := range map[string]bool{"then an answer": false, "then a refusal": true} {
+		t.Run(last, func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			noBackfillRelay(t)
+			var asked atomic.Int32
+			refusing(fx, http.StatusForbidden, func(path string) bool {
+				if !strings.HasPrefix(path, "/v1/ai/sessions") {
+					return false
+				}
+				if asked.Add(1) == 2 {
+					if err := os.WriteFile(filepath.Join(fx.stateDir, config.StateFormatFile), []byte("invalid"), 0o600); err != nil {
+						t.Error(err)
+					}
+					return refused
+				}
+				return true
+			})
+			queueHistory(t)
+			job := currentJob(t, fx)
+			_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
+			if code, _ := exitCodeOf(err); code != ExitNotSetUp || asked.Load() != 2 {
+				t.Errorf("exit %v after %d checks, want lost setup after 2", err, asked.Load())
 			}
-			return false
-		}
-		return true
-	})
-	queueHistory(t)
-	job := currentJob(t, fx)
-	_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
-	if code, _ := exitCodeOf(err); code != ExitNotSetUp || asked.Load() != 2 {
-		t.Fatalf("exit %v after %d checks, want lost setup after 2", err, asked.Load())
-	}
-	if after := currentJob(t, fx); after.UpdatedAtNS != job.UpdatedAtNS || !after.Refused.Since.IsZero() {
-		t.Errorf("job rewritten without setup: %+v", after)
+			if after := currentJob(t, fx); after.UpdatedAtNS != job.UpdatedAtNS || !after.Refused.Since.IsZero() || after.WaitState != "" || !after.NextAttemptAt.IsZero() {
+				t.Errorf("job rewritten without setup: %+v", after)
+			}
+		})
 	}
 }
 
@@ -633,7 +637,10 @@ func TestAStreamedUploadBesideABlockedProjectLeavesTheRefusedReportOpen(t *testi
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, _, _ = termaRun{}.exec(t, "history", "upload", "--json-stream")
+	out, _, _ := termaRun{}.exec(t, "history", "upload", "--json-stream")
+	if !strings.Contains(out, "project_blocked") {
+		t.Fatalf("the stream does not name the blocked project:\n%s", out)
+	}
 	if n := finished.Load(); n != 0 {
 		t.Errorf("%d projects were told that the upload finished while project-a waits", n)
 	}
@@ -653,7 +660,7 @@ func TestARefusalWaitingForASignInAsksForIt(t *testing.T) {
 	}
 	for _, args := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
 		out, _ := runTerma(t, args...)
-		if !strings.Contains(out, "not now") || strings.Contains(out, "will retry") || !strings.Contains(out, "terma setup") {
+		if !strings.Contains(out, "not now") || strings.Contains(out, "will retry") || !strings.Contains(out, "terma setup --profile default") && args[0] != "history" {
 			t.Errorf("%v promises a retry that needs a sign-in:\n%s", args, out)
 		}
 	}

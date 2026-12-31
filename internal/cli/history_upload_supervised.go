@@ -370,6 +370,12 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	if status == nil {
 		return uploadErr
 	}
+	if !s.app.stateReady() {
+		s.mu.Lock()
+		s.exit, s.exitSet = ExitNotSetUp, true
+		s.mu.Unlock()
+		return uploadErr
+	}
 	next, _ := s.job.Status(prev)
 	if next.StartedAt.IsZero() {
 		next.StartedAt = time.Now().UTC()
@@ -380,7 +386,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.WorkerPID, next.CurrentRateBps = 0, 0
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
-	if err == nil && s.app.stateReady() && (pause || refusal != s.job.Refused) {
+	if err == nil && (pause || refusal != s.job.Refused) {
 		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refusal, pause)
 	}
 	if err == nil {
