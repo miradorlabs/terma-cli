@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,23 +13,30 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-type undelivered struct{ events, records int }
+type undelivered struct {
+	events, records int
+	unread          bool
+}
 
 func (app *App) undelivered() undelivered {
 	var u undelivered
 	if !app.stateReady() {
 		return u
 	}
-	if _, err := os.Stat(filepath.Join(app.stateDir, spool.Dir)); err == nil {
+	var spoolErr, outboxErr error
+	if _, spoolErr = os.Stat(filepath.Join(app.stateDir, spool.Dir)); spoolErr == nil {
 		if s := app.openSpool(); s != nil {
-			u.events, _, _ = s.Pending()
+			u.events, _, spoolErr = s.Pending()
+		} else {
+			u.unread = true
 		}
 	}
-	u.records = relay.PendingRecords(filepath.Join(claim.Dir(app.stateDir), relay.OutboxDir))
+	u.records, outboxErr = relay.PendingRecords(filepath.Join(claim.Dir(app.stateDir), relay.OutboxDir))
+	u.unread = u.unread || outboxErr != nil || spoolErr != nil && !errors.Is(spoolErr, os.ErrNotExist)
 	return u
 }
 
-func (u undelivered) any() bool { return u.events+u.records > 0 }
+func (u undelivered) any() bool { return u.events+u.records > 0 || u.unread }
 
 func (u undelivered) String() string {
 	var parts []string
@@ -38,7 +46,14 @@ func (u undelivered) String() string {
 	if u.records > 0 {
 		parts = append(parts, fmt.Sprintf("%d telemetry record%s", u.records, plural(u.records)))
 	}
-	return strings.Join(parts, " and ")
+	count := strings.Join(parts, " and ")
+	if !u.unread {
+		return count
+	}
+	if count == "" {
+		count = "an unknown number of hook events and telemetry records"
+	}
+	return count + " (part of the queue could not be read, so there may be more)"
 }
 
 func (app *App) warnUndelivered(out io.Writer) {

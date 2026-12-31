@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -11,6 +12,32 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
+
+func TestTeardownSaysWhenItCannotCountWhatIsWaiting(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("the file stays readable here")
+	}
+	for name, unreadable := range map[string]func(stateDir string) string{
+		"hook events": func(stateDir string) string { return filepath.Join(stateDir, spool.Dir, spool.EventsFile) },
+		"records":     func(stateDir string) string { return filepath.Join(claim.Dir(stateDir), relay.OutboxDir, "a") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, _, stateDir, _ := nateTestEnvironment(t)
+			put(t, filepath.Join(stateDir, config.StateFormatFile), "1\n")
+			put(t, filepath.Join(stateDir, spool.Dir, spool.EventsFile), "{}\n")
+			put(t, filepath.Join(claim.Dir(stateDir), relay.OutboxDir, "a", "00000000000000000001-000001-logs-4.pb"), "{}\n")
+			path := unreadable(stateDir)
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(path, 0o700) })
+			out, err := runTerma(t, "teardown")
+			if err == nil || !strings.Contains(out, "Not sent yet: ") || !strings.Contains(out, "could not be read, so there may be more") {
+				t.Fatalf("teardown = %v, and did not say the count is incomplete:\n%s", err, out)
+			}
+		})
+	}
+}
 
 func TestTeardownSaysWhatWasNotSent(t *testing.T) {
 	_, _, stateDir, _ := nateTestEnvironment(t)

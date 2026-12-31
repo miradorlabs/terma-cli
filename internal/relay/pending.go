@@ -1,14 +1,19 @@
 package relay
 
 import (
+	"errors"
 	"io/fs"
 	"path/filepath"
 )
 
-func PendingRecords(dir string) int {
-	total := 0
-	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+func PendingRecords(dir string) (total int, err error) {
+	var unread error
+	err = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
+			unread = err
 			return nil
 		}
 		if d.IsDir() && d.Name() == deadDir {
@@ -19,5 +24,5 @@ func PendingRecords(dir string) int {
 		}
 		return nil
 	})
-	return total
+	return total, errors.Join(err, unread)
 }
