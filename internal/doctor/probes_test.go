@@ -606,3 +606,20 @@ func TestADeliveryThatFailsAfterAnInterruptionKeepsItsOwnFix(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusSaysQueuedEventsWaitForAnInterruptedSignIn(t *testing.T) {
+	t.Parallel()
+	rep, err := Local(t.Context(), env(t, Probes{
+		Credential: func() (Credential, error) { return Credential{Email: "dev@example.com", Interrupted: true}, nil },
+		Keys:       func(string, string) string { return "your sign-in" },
+		Spool:      func() SpoolState { return SpoolState{Open: true, Queued: 2} },
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.Rows, func(r Row) bool {
+		return r.Label == "Spool" && r.Value == "2 event(s) queued, waiting for a working sign-in"
+	}) {
+		t.Fatalf("rows = %v", rep.Rows)
+	}
+}

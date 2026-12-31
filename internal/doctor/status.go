@@ -143,9 +143,14 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				backendOK = false
 			}
 			if projectID != "" {
-				if key := keyOf(p.Keys, projectID); key != "" {
+				key := keyOf(p.Keys, projectID)
+				switch {
+				case key != "" && authOK:
 					line += heldOrSent(s, key)
-				} else {
+				case key != "":
+					line += ", waiting for a working sign-in"
+					backendOK = false
+				default:
 					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
 					backendOK = false
 				}
