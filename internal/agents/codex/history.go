@@ -277,6 +277,10 @@ func mayMoveSession(torn []byte) bool {
 			return true
 		}
 	}
+	var line json.RawMessage
+	if cut, ok := errors.AsType[*json.SyntaxError](json.Unmarshal(torn, &line)); !ok || cut.Offset < int64(len(torn)) || bytes.Count(torn, []byte(`"timestamp"`)) > 1 {
+		return true
+	}
 	dec := json.NewDecoder(bytes.NewReader(torn))
 	if tok, _ := dec.Token(); tok != json.Delim('{') {
 		return true

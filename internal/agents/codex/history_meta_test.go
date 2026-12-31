@@ -151,13 +151,17 @@ func TestCodexTornMoveWithholdsTheThreadTitle(t *testing.T) {
 		`{"type":"event_msg","payload":{"type":"user_message","message":"keep me"}}` + "\n"
 	for torn, withheld := range map[string]bool{
 		"": false,
-		`{"timestamp":"now","ordinal":4,"type":"response_item","payload":{"type":"function_call","na`:       false,
-		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","in`:                         false,
-		`{"timestamp":"now","type":"turn_context","payload":{"cwd":"/priv`:                                  true,
-		`{"timestamp":"now","type":"turn_con`:                                                               true,
-		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_set`:                               true,
-		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_settings_applied","thread_sett`:    true,
-		`{"timestamp":"now","type":"response_item","payload":{"ty{"type":"turn_context","payload":{"cwd":"`: true,
+		`{"timestamp":"now","ordinal":4,"type":"response_item","payload":{"type":"function_call","na`:        false,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","in`:                          false,
+		`{"timestamp":"now","type":"turn_context","payload":{"cwd":"/priv`:                                   true,
+		`{"timestamp":"now","type":"turn_con`:                                                                true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_set`:                                true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_settings_applied","thread_sett`:     true,
+		`{"timestamp":"now","type":"response_item","payload":{"ty{"type":"turn_context","payload":{"cwd":"`:  true,
+		`{"timestamp":"now","type":"response_item","payload":{"ty{"type":"turn_con`:                          true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","in{"timestamp":"now","type"`: true,
+		`{"timestamp":"now","type":"response_item","payload":{"timestamp":"now","type":"turn_con`:            true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","info":{"timestamp":"now","t`: true,
 		"\x00\x00": true,
 	} {
 		for _, scan := range []bool{true, false} {
