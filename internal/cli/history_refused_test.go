@@ -467,6 +467,23 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 	}
 }
 
+func TestAnotherProjectsRejectionsEndTheUpload(t *testing.T) {
+	first := time.Now().Add(-6 * 24 * time.Hour)
+	before := backfillmeta.Refusal{Since: first, Reason: "a: not now"}
+	sum := history.Summary{ProjectIssues: []history.ProjectIssue{
+		{ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}, {ProjectLabel: "b", Rejected: true},
+	}}
+	s := &supervisedRun{job: backfillmeta.Job{Refused: before}}
+	ended := supervisedOutcome{idle: true}
+	if after, pause := s.afterRefusal(&ended, sum, nil, true); !ended.idle || pause || after != (backfillmeta.Refusal{}) {
+		t.Errorf("outcome %+v, refusal %+v, want the upload ended", ended, after)
+	}
+	waiting := supervisedOutcome{state: backfillmeta.StateDeferredRetry}
+	if after, _ := s.afterRefusal(&waiting, sum, nil, true); after != before {
+		t.Errorf("refusal %+v while another project still waits, want its first day kept", after)
+	}
+}
+
 func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := first.Add(time.Hour)
@@ -483,7 +500,6 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new"}},
 		"nothing refused":            {before, nil, true, none},
 		"stopped early":              {before, nil, false, before},
-		"another project rejects":    {before, []history.ProjectIssue{refused, {ProjectLabel: "b", Rejected: true}}, true, none},
 		"no answer from the project": {before, []history.ProjectIssue{busy}, true, before},
 	} {
 		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {

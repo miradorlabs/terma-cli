@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -355,23 +354,11 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
+	wasIdle := out.idle
 	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
-	refusal, refused := refusal(s.job.Refused, sum, complete)
-	if refused {
-		refusal.Whole = s.whole
-	}
-	pause := false
-	switch {
-	case !out.idle:
-	case uploadErr != nil:
-		refusal = backfillmeta.Refusal{}
-	case refused:
-		out.idle, out.lastError = false, cmp.Or(out.lastError, refusal.Reason)
-		if pause = time.Since(refusal.Since) >= refusedFor; pause {
-			out.state = backfillmeta.StatePaused
-		} else {
-			out.state, out.exit, wait = backfillmeta.StateDeferredRetry, ExitRetryDeferred, refusedRetry
-		}
+	refusal, pause := s.afterRefusal(&out, sum, uploadErr, complete)
+	if out.idle != wasIdle && !pause {
+		wait = refusedRetry
 	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}

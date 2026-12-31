@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -18,9 +19,6 @@ const (
 )
 
 func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (after backfillmeta.Refusal, refused bool) {
-	if slices.ContainsFunc(sum.ProjectIssues, func(i history.ProjectIssue) bool { return i.Rejected }) {
-		return backfillmeta.Refusal{}, false
-	}
 	for _, issue := range sum.ProjectIssues {
 		if !issue.RefusedAt.IsZero() {
 			if before.Since.IsZero() {
@@ -37,24 +35,45 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 	return before, false
 }
 
-func statusOutcomeKeptOpen(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
-	done, issues = uploadStatusOutcome(sum, err, prev)
-	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
-	return done && !refused, issues
+func rejected(sum history.Summary) bool {
+	return slices.ContainsFunc(sum.ProjectIssues, func(i history.ProjectIssue) bool { return i.Rejected })
+}
+
+func (s *supervisedRun) afterRefusal(out *supervisedOutcome, sum history.Summary, uploadErr error, complete bool) (after backfillmeta.Refusal, pause bool) {
+	after, refused := refusal(s.job.Refused, sum, complete)
+	if refused {
+		after.Whole = s.whole
+	}
+	switch {
+	case !out.idle:
+		return after, false
+	case uploadErr != nil, rejected(sum):
+		return backfillmeta.Refusal{}, false
+	case !refused:
+		return after, false
+	}
+	out.idle, out.lastError = false, cmp.Or(out.lastError, after.Reason)
+	if time.Since(after.Since) >= refusedFor {
+		out.state = backfillmeta.StatePaused
+		return after, true
+	}
+	out.state, out.exit = backfillmeta.StateDeferredRetry, ExitRetryDeferred
+	return after, false
 }
 
 func (s *supervisedRun) statusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 	s.whole = true
-	return statusOutcomeKeptOpen(sum, err, prev)
+	done, issues = uploadStatusOutcome(sum, err, prev)
+	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
+	return done && (!refused || rejected(sum)), issues
 }
 
 func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {
 	return func(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
+		done, issues = uploadStatusOutcome(sum, err, prev)
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-		if jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
-			return statusOutcomeKeptOpen(sum, err, prev)
-		}
-		return uploadStatusOutcome(sum, err, prev)
+		waits := jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane)
+		return done && !waits, issues
 	}
 }
 
