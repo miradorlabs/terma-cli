@@ -459,7 +459,7 @@ func TestRetryAfterTakesSecondsOrADate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		date := func(d time.Duration) string { return time.Now().Add(d).UTC().Format(http.TimeFormat) }
 		for v, want := range map[string]time.Duration{
-			"90": 90 * time.Second, date(90 * time.Second): 90 * time.Second, date(-time.Minute): 0, "-5": 0, "": 0, "soon": 0,
+			"90": 90 * time.Second, date(90 * time.Second): 90 * time.Second, date(-time.Minute): 0, "-5": 0, "-10000000000": 0, "": 0, "soon": 0,
 			"99999999999": maxRetryAfter, date(1000 * time.Hour): maxRetryAfter,
 		} {
 			if got := retryAfter(v); got != want {

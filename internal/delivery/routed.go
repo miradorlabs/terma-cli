@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -82,12 +83,6 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		var key string
 		var err error
 		if p.serverKey {
-			if _, read := p.keyGens[pc.profile]; !read {
-				p.keyGens[pc.profile] = 0
-				if c := p.savedProfile(pc.profile); c != nil {
-					p.keyGens[pc.profile] = c.ServerKeyGeneration
-				}
-			}
 			key, err = p.r.credential(ctx, true, p.account, pc.project.ProjectID)
 		} else {
 			if !userKeyFetched {
@@ -314,16 +309,16 @@ func (p *pass) keySignInChanged(job parcelJob) bool {
 	if !p.serverKey {
 		return false
 	}
-	c := p.savedProfile(job.pc.profile)
-	return c == nil || !c.ServerKeySignIn || c.Project != job.cfg.Project || c.ServerKeyGeneration != p.keyGens[job.pc.profile]
-}
-
-func (p *pass) savedProfile(name string) *config.Profile {
 	file, err := config.LoadFile(p.r.ConfigDir)
-	if err != nil {
-		return nil
+	if err != nil || file.Profiles[job.pc.profile] == nil {
+		return true
 	}
-	return file.Profiles[name]
+	saved := file.Profiles[job.pc.profile]
+	if !saved.ServerKeySignIn || saved.Project != job.cfg.Project || !sameHost(saved.ServerKeyAuthURL, job.cfg.ServerKeyAuthURL) {
+		return true
+	}
+	key, err := keystore.Get(p.r.ConfigDir, job.cfg.Project)
+	return err != nil || key != job.key
 }
 
 func (p *pass) wrongServerKeyProject(cfg *config.Config, project routing.Project) bool {

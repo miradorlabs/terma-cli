@@ -123,7 +123,7 @@ func retryAfter(v string) time.Duration {
 	if at, err := http.ParseTime(v); err == nil {
 		wait = time.Until(at)
 	} else if secs, err := strconv.Atoi(v); err == nil {
-		wait = time.Duration(min(secs, int(maxRetryAfter/time.Second))) * time.Second
+		wait = time.Duration(max(0, min(secs, int(maxRetryAfter/time.Second)))) * time.Second
 	}
 	return max(0, min(wait, maxRetryAfter))
 }

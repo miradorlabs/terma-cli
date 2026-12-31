@@ -95,7 +95,7 @@ func (o *otlpSender) send(ctx context.Context, events []spool.Event) error {
 		if len(detail) > 512 {
 			detail = detail[:512]
 		}
-		return &IngestError{Status: resp.StatusCode, Detail: string(detail), Reason: sendas.Reason(answer), RetryLater: resp.StatusCode == http.StatusTooManyRequests || resp.Header.Get("Retry-After") != ""}
+		return &IngestError{Status: resp.StatusCode, Detail: string(detail), Reason: sendas.Reason(answer), RetryLater: resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests || resp.Header.Get("Retry-After") != ""}
 	}
 	return nil
 }

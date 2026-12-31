@@ -32,8 +32,7 @@ func refusedContent(err error) bool {
 }
 
 func setAside(e spool.Event, now time.Time) bool {
-	next := e.RefusedAt.Add(refusedRetry)
-	return now.Before(next) && next.Before(lastTry(e))
+	return now.Before(e.RefusedAt.Add(refusedRetry)) && now.Before(lastTry(e))
 }
 
 func lastTry(e spool.Event) time.Time {

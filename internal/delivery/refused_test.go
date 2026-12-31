@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -624,7 +625,7 @@ func TestEventsSetAsideLeaveTimeForOtherProjects(t *testing.T) {
 
 func TestARefusedEventAboutToExpireDoesNotWait(t *testing.T) {
 	now := time.Now()
-	for age, want := range map[time.Duration]bool{time.Hour: true, spool.MaxAge - 30*time.Minute: false} {
+	for age, want := range map[time.Duration]bool{time.Hour: true, spool.MaxAge - 30*time.Minute: true, spool.MaxAge - 5*time.Minute: false} {
 		if got := setAside(spool.Event{EnqueuedAt: now.Add(-age), RefusedAt: now}, now); got != want {
 			t.Errorf("aged %s: set aside %v, want %v", age, got, want)
 		}
@@ -798,22 +799,20 @@ func TestALoneRefusedEventGetsAWholeRequest(t *testing.T) {
 	})
 }
 
-func TestAServerKeySignInReplacedDuringASplitStopsIt(t *testing.T) {
+func TestAServerKeyReplacedDuringASplitStopsIt(t *testing.T) {
 	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
-	signIn := func(on bool) {
-		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
-			t.Error(err)
-		}
+	if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(true, routedAuth); p.Project = "p1" }); err != nil {
+		t.Fatal(err)
 	}
-	signIn(true)
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 	var posts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if posts.Add(1) == 2 {
-			signIn(false)
-			signIn(true)
+			if err := keystore.Set(m.config, "p1", testKey+"2", keystore.Hosts{}); err != nil {
+				t.Error(err)
+			}
 		}
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -828,7 +827,7 @@ func TestAServerKeySignInReplacedDuringASplitStopsIt(t *testing.T) {
 		r.Flush(t.Context(), m.spool, cfg, true, 0)
 	}
 	if n := posts.Load(); n != 2 || m.pending() != 8 {
-		t.Errorf("%d requests, %d pending; want none with the old sign-in", n, m.pending())
+		t.Errorf("%d requests, %d pending; want none with the old key", n, m.pending())
 	}
 }
 
@@ -871,5 +870,14 @@ func TestRefusedEventsAboutToExpireGoTogether(t *testing.T) {
 	soon := spool.Event{EnqueuedAt: now.Add(5*time.Minute - spool.MaxAge), RefusedAt: now.Add(4*time.Minute - refusedRetry)}
 	if setAside(soon, now) {
 		t.Error("an event with five minutes left still waits for its hourly try")
+	}
+}
+
+func TestATimeoutAnswerSaysNothingAboutAnEvent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusRequestTimeout) }))
+	t.Cleanup(srv.Close)
+	_, err := (&otlpSender{Endpoint: srv.URL, APIKey: "k", HTTP: srv.Client()}).Send(t.Context(), []spool.Event{{Name: "a", Time: time.Now()}})
+	if ingest, ok := errors.AsType[*IngestError](err); !ok || ingest.Status != http.StatusRequestTimeout || refusedContent(err) {
+		t.Errorf("408 counts against the event, or did not arrive: %v", err)
 	}
 }
