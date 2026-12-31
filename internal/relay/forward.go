@@ -35,7 +35,7 @@ type sender struct {
 	keyless bool
 
 	refused  map[string]*refusedEntry
-	probed   time.Time
+	probed   map[Signal]time.Time
 	paused   map[Signal]time.Time
 	accepted map[Signal]time.Time
 

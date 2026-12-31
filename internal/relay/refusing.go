@@ -90,8 +90,10 @@ func (s *sender) stepAside(e entry) (alone bool) {
 	p := s.refused[e.name]
 	if p == nil {
 		if s.refused == nil {
-			s.refused = map[string]*refusedEntry{}
-			s.probed = now
+			s.refused, s.probed = map[string]*refusedEntry{}, map[Signal]time.Time{}
+		}
+		if s.probed[e.signal].IsZero() {
+			s.probed[e.signal] = now
 		}
 		p = &refusedEntry{entry: e}
 		s.refused[e.name] = p
@@ -160,18 +162,15 @@ func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 		s.paused = nil
 		return true
 	}
-	if now.Sub(s.probed) < quiet {
-		return false
-	}
 	var oldest *refusedEntry
 	for _, p := range s.refused {
-		if !p.alone && now.Before(p.next) && (oldest == nil || p.tried.Before(oldest.tried)) {
+		if !p.alone && now.Before(p.next) && now.Sub(s.probed[p.signal]) >= quiet && (oldest == nil || p.tried.Before(oldest.tried)) {
 			oldest = p
 		}
 	}
 	if oldest == nil {
 		return false
 	}
-	oldest.next, s.probed = time.Time{}, now
+	oldest.next, s.probed[oldest.signal] = time.Time{}, now
 	return true
 }

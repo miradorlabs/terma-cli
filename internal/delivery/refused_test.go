@@ -597,8 +597,8 @@ func TestASlowSearchLeavesTimeForOtherProjects(t *testing.T) {
 				return events, &IngestError{Status: http.StatusServiceUnavailable}
 			}
 		}, make([]spool.Event, 200), true, 0, time.Now())
-		if end, _ := ctx.Deadline(); time.Until(end) < 7*time.Second || len(out.undone) != 200 || out.err == nil {
-			t.Errorf("%s left, %d kept (%v), want 8 s and all", time.Until(end), len(out.undone), out.err)
+		if end, _ := ctx.Deadline(); time.Until(end) < 15*time.Second || len(out.undone) != 200 || out.err == nil {
+			t.Errorf("%s left, %d kept (%v), want a whole request and all", time.Until(end), len(out.undone), out.err)
 		}
 	})
 }

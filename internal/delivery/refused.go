@@ -50,12 +50,12 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 		}
 	}
 	out := shipped{extra: spent}
-	searchCtx, cancel := withinHalf(ctx)
+	searchCtx, cancel := inSpareTime(ctx)
 	defer func() { cancel() }()
 	if len(fresh) > 0 {
 		allowed, err := send(ctx, fresh)
 		cancel()
-		searchCtx, cancel = withinHalf(ctx)
+		searchCtx, cancel = inSpareTime(ctx)
 		switch {
 		case err == nil:
 			out.accepted = len(allowed)
@@ -98,10 +98,10 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 	return out
 }
 
-func withinHalf(ctx context.Context) (context.Context, context.CancelFunc) {
+func inSpareTime(ctx context.Context) (context.Context, context.CancelFunc) {
 	limit := searchTime
 	if end, ok := ctx.Deadline(); ok {
-		limit = min(limit, time.Until(end)/2)
+		limit = min(limit, time.Until(end)-sendTimeout)
 	}
 	return context.WithTimeout(ctx, limit)
 }

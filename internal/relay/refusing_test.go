@@ -599,3 +599,25 @@ func TestAServersLongDelayIsNotStretched(t *testing.T) {
 		t.Errorf("a server that keeps asking for 8 minutes is tried after %s", wait)
 	}
 }
+
+func TestAKindThatRecoversDoesNotQueueBehindOneThatFails(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		recovers := time.Now().Add(10 * time.Minute)
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, "rec-") && time.Now().After(recovers) {
+				return http.StatusOK, nil
+			}
+			return http.StatusServiceUnavailable, nil
+		}
+		queue(records(0, 1)...)
+		work, stop := start()
+		defer stop()
+		for range 64 {
+			work("metric")
+		}
+		time.Sleep(20 * time.Minute)
+		if len(cloud.missing(records(0, 1))) != 0 {
+			t.Error("the log still waits ten minutes after the server would take it, behind failing metrics")
+		}
+	})
+}
