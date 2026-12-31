@@ -40,7 +40,7 @@ func lastTry(e spool.Event) time.Time {
 	return cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge - lastHours)
 }
 
-func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
+func ship(ctx context.Context, flushEnd time.Time, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
 	var fresh, refusedBefore []spool.Event
 	for _, e := range all {
 		if e.RefusedAt.IsZero() || !now.Before(lastTry(e)) {
@@ -50,12 +50,12 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 		}
 	}
 	out := shipped{extra: spent}
-	searchCtx, cancel := inSpareTime(ctx)
+	searchCtx, cancel := inSpareTime(ctx, flushEnd)
 	defer func() { cancel() }()
 	if len(fresh) > 0 {
 		allowed, err := send(ctx, fresh)
 		cancel()
-		searchCtx, cancel = inSpareTime(ctx)
+		searchCtx, cancel = inSpareTime(ctx, flushEnd)
 		switch {
 		case err == nil:
 			out.accepted = len(allowed)
@@ -69,13 +69,13 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 	goOn := out.err == nil || failedBefore && refusedContent(out.err)
 	var again []spool.Event
 	for i, e := range refusedBefore {
-		if !goOn || len(again) >= barrenLimit || out.spent(searchCtx) {
-			out.undone = append(out.undone, refusedBefore[i:]...)
-			break
-		}
 		reqCtx := searchCtx
 		if i == 0 && len(fresh) == 0 {
 			reqCtx = ctx
+		}
+		if !goOn || len(again) >= barrenLimit || out.spent(reqCtx) {
+			out.undone = append(out.undone, refusedBefore[i:]...)
+			break
 		}
 		allowed, err := out.try(reqCtx, send, refusedBefore[i:i+1])
 		switch {
@@ -98,10 +98,10 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 	return out
 }
 
-func inSpareTime(ctx context.Context) (context.Context, context.CancelFunc) {
+func inSpareTime(ctx context.Context, flushEnd time.Time) (context.Context, context.CancelFunc) {
 	limit := searchTime
-	if end, ok := ctx.Deadline(); ok {
-		limit = min(limit, time.Until(end)-sendTimeout)
+	if !flushEnd.IsZero() {
+		limit = min(limit, time.Until(flushEnd)-sendTimeout)
 	}
 	return context.WithTimeout(ctx, limit)
 }

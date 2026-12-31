@@ -621,3 +621,32 @@ func TestAKindThatRecoversDoesNotQueueBehindOneThatFails(t *testing.T) {
 		}
 	})
 }
+
+func TestAKindSentOneByOneLeavesOthersInBatches(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		logs, metrics := 0, 0
+		cloud.answer = func(body string) (int, error) {
+			if !strings.Contains(body, "rec-") {
+				if logs >= stuckAttempts {
+					metrics++
+				}
+			} else if logs++; logs <= stuckAttempts {
+				return http.StatusServiceUnavailable, nil
+			}
+			return http.StatusOK, nil
+		}
+		queue(records(0, 1)...)
+		work, stop := start()
+		defer stop()
+		for range 64 {
+			work("metric")
+		}
+		for _, name := range records(1, 64) {
+			work(name)
+		}
+		time.Sleep(10 * time.Minute)
+		if len(cloud.missing(records(0, 64))) != 0 || metrics > 2 {
+			t.Errorf("%d logs missing, the waiting metrics took %d requests; want one or two", len(cloud.missing(records(0, 64))), metrics)
+		}
+	})
+}

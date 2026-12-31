@@ -589,7 +589,7 @@ func TestASlowSearchLeavesTimeForOtherProjects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
-		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+		out := shipBy(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 			select {
 			case <-ctx.Done():
 				return events, ctx.Err()
@@ -609,7 +609,7 @@ func TestEventsSetAsideLeaveTimeForOtherProjects(t *testing.T) {
 		defer cancel()
 		aside := spool.Event{Time: time.Now(), RefusedAt: time.Now()}
 		events := []spool.Event{aside, aside, aside}
-		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+		out := shipBy(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 			select {
 			case <-ctx.Done():
 				return events, ctx.Err()
@@ -667,7 +667,7 @@ func TestASplitStopsWhenTheServerKeySignInChanges(t *testing.T) {
 
 func TestASearchCutShortStillReportsTheRefusal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		out := ship(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
+		out := shipBy(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
 			if len(events) == 2 {
 				return events, &IngestError{Status: http.StatusBadRequest}
 			}
@@ -778,12 +778,12 @@ func TestAnEventRateLimitedOnItsHourlyTryRejoinsTheOthers(t *testing.T) {
 		}
 	}
 	old, now := spool.Event{Name: "old", Time: time.Now(), RefusedAt: time.Now().Add(-2 * time.Hour)}, time.Now()
-	out := ship(t.Context(), answer(1), []spool.Event{old, {Name: "new-1"}}, false, 0, now)
+	out := shipBy(t.Context(), answer(1), []spool.Event{old, {Name: "new-1"}}, false, 0, now)
 	if len(out.undone) != 1 || out.undone[0].Name != "old" {
 		t.Fatalf("%+v kept, want the old event", out.undone)
 	}
 	requests = nil
-	out = ship(t.Context(), answer(1), append(out.undone, spool.Event{Name: "new-2"}), true, 0, now.Add(time.Hour))
+	out = shipBy(t.Context(), answer(1), append(out.undone, spool.Event{Name: "new-2"}), true, 0, now.Add(time.Hour))
 	if len(out.undone) != 0 || len(requests) != 1 {
 		t.Errorf("%d requests, %d kept; want the old event sent with the new one", len(requests), len(out.undone))
 	}
@@ -793,7 +793,7 @@ func TestALoneRefusedEventGetsAWholeRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
 		defer cancel()
-		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+		out := shipBy(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 			select {
 			case <-ctx.Done():
 				return events, ctx.Err()
@@ -852,7 +852,7 @@ func TestAnEventThatRunsOutOfTimeRejoinsTheOthers(t *testing.T) {
 		left := []spool.Event{{Name: "old", Time: time.Now(), RefusedAt: time.Now().Add(-2 * time.Hour)}}
 		for range 2 {
 			ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
-			left = ship(ctx, slow, append(left, spool.Event{Name: "new"}), false, 0, time.Now()).undone
+			left = shipBy(ctx, slow, append(left, spool.Event{Name: "new"}), false, 0, time.Now()).undone
 			cancel()
 		}
 		if len(left) != 0 {
@@ -868,7 +868,7 @@ func TestRefusedEventsAboutToExpireGoTogether(t *testing.T) {
 		events[i] = spool.Event{EnqueuedAt: now.Add(time.Minute - spool.MaxAge), RefusedAt: now.Add(-2 * time.Hour)}
 	}
 	requests := 0
-	out := ship(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
+	out := shipBy(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
 		requests++
 		return events, nil
 	}, events, false, 0, now)
@@ -887,5 +887,36 @@ func TestATimeoutAnswerSaysNothingAboutAnEvent(t *testing.T) {
 	_, err := (&otlpSender{Endpoint: srv.URL, APIKey: "k", HTTP: srv.Client()}).Send(t.Context(), []spool.Event{{Name: "a", Time: time.Now()}})
 	if ingest, ok := errors.AsType[*IngestError](err); !ok || ingest.Status != http.StatusRequestTimeout || refusedContent(err) {
 		t.Errorf("408 counts against the event, or did not arrive: %v", err)
+	}
+}
+
+func shipBy(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
+	end, _ := ctx.Deadline()
+	return ship(ctx, end, send, all, failedBefore, spent, now)
+}
+
+func TestARefusedEventIsRetriedBesideManyProjects(t *testing.T) {
+	m := newRoutedMachine(t)
+	var projects []routing.Project
+	for _, n := range []string{"1", "2", "3", "4", "5"} {
+		projects = append(projects, orgProject("org-"+n, "p"+n, "github.com/acme/r"+n))
+	}
+	enr := m.createState(config.DefaultProfile, aliceLane, projects, nil)
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { posts.Add(1) }))
+	t.Cleanup(srv.Close)
+	for _, project := range projects {
+		e := eventFor(enr[project.ProjectID], "ev", aliceLane)
+		e.Repository = config.Repository{Origin: project.Policy.Repositories[0]}
+		e.RefusedAt = time.Now().Add(-2 * time.Hour)
+		m.queueRaw(e)
+	}
+	r := m.router(&fakeSignIn{account: aliceLane, token: "t"})
+	r.OTLPPinned = true
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	r.Flush(ctx, m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
+	if posts.Load() != 5 || m.pending() != 0 {
+		t.Errorf("%d requests, %d pending; want all five projects sent", posts.Load(), m.pending())
 	}
 }
