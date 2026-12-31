@@ -120,7 +120,7 @@ func refreshExtension() (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	return relayexport.RefreshTemplate(path, func(data []byte) ([]byte, bool, error) {
+	return relayexport.RefreshOwn(path, func(data []byte) ([]byte, bool, error) {
 		cfg, ok := readExtensionConfig(data)
 		if !ok {
 			return nil, false, nil

@@ -16,7 +16,7 @@ func TestOwnFilesKeepTheirSymlinks(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte("// Terma old"), 0o644); err != nil {
+	if err := os.WriteFile(target, []byte("// Terma extension for OMP.\nold"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	link := filepath.Join(dir, "agent", "extensions", "terma.ts")
@@ -26,13 +26,13 @@ func TestOwnFilesKeepTheirSymlinks(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteOwn(link, []byte("// Terma new"), 0o644); err != nil {
+	if err := WriteOwn(link, []byte("// Terma extension for OMP.\nnew"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatal("WriteOwn replaced the symlink")
 	}
-	if data, _ := os.ReadFile(target); string(data) != "// Terma new" {
+	if data, _ := os.ReadFile(target); string(data) != "// Terma extension for OMP.\nnew" {
 		t.Fatalf("target holds %q", data)
 	}
 	if err := os.Chmod(target, 0o444); err != nil {

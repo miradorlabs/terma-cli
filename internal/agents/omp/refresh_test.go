@@ -26,10 +26,17 @@ func TestOmpRefreshMachineUpdatesInstalledExtension(t *testing.T) {
 		t.Fatalf("RefreshMachine(inert) = (%v, %v); want (false, nil)", changed, err)
 	}
 
-	old := `// Terma old extension
+	old := `// Terma extension for OMP.
 const CONFIG: TermaConfig | null = {"version":1,"hookCommand":["/custom/terma","hook"],"relay":"http://127.0.0.1:43180"} /* terma:config */
 export default function () {}
 `
+	theirs := strings.Replace(old, "// Terma extension for OMP.", "// Terma integration for our team", 1)
+	if err := os.WriteFile(path, []byte(theirs), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, changed, err := (Agent{}).RefreshMachine(); err != nil || changed {
+		t.Fatalf("RefreshMachine(a person's file) = (%v, %v); want (false, nil)", changed, err)
+	}
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}

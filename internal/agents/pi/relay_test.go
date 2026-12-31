@@ -129,7 +129,7 @@ func TestRelayTokenCurrent(t *testing.T) {
 }
 
 func v1Extension(hook string) string {
-	return "// Terma extension for Pi, wire version 1\n" +
+	return "// Terma extension for Pi (@earendil-works/pi-coding-agent) and omp (oh-my-pi, Pi's fork,\n" +
 		`const CONFIG: TermaConfig | null = {"version":1,"endpoint":"http://127.0.0.1:43180","headers":{"Authorization":"Bearer tok"},"includePrompts":true,"includeToolContent":true,"hookCommand":["` + hook + `","hook"]} /* terma:config */` + "\n" +
 		"export default function (pi: any) {}\n"
 }
@@ -156,6 +156,13 @@ func TestRefreshMachineRewritesTheExtension(t *testing.T) {
 			}
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
+			}
+			theirs := "// Terma integration for our team\n" + v1Extension(c.hook(terma))
+			if err := os.WriteFile(path, []byte(theirs), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, changed, err := (Agent{}).RefreshMachine(); err != nil || changed {
+				t.Fatalf("RefreshMachine(a person's file) = (%v, %v)", changed, err)
 			}
 			if err := os.WriteFile(path, []byte(v1Extension(c.hook(terma))), 0o600); err != nil {
 				t.Fatal(err)

@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -76,7 +78,13 @@ func WithTemplateLock(path string, fn func() error) error {
 	return fn()
 }
 
-const ownHeader = "// Terma "
+var ownHeaders = []string{
+	"// Terma telemetry plugin for OpenCode.",
+	"// Terma extension for Pi (@earendil-works/pi-coding-agent).",
+	"// Terma extension for OMP.",
+	"// Terma extension for Pi (@earendil-works/pi-coding-agent) and omp (oh-my-pi, Pi's fork,",
+	"// Terma telemetry extension for omp.",
+}
 
 func Owned(path string) (bool, error) {
 	info, err := os.Stat(path)
@@ -96,7 +104,10 @@ func Owned(path string) (bool, error) {
 	return len(bytes.TrimSpace(data)) == 0 || HasOwnHeader(data), nil
 }
 
-func HasOwnHeader(data []byte) bool { return bytes.HasPrefix(data, []byte(ownHeader)) }
+func HasOwnHeader(data []byte) bool {
+	first, _, _ := bytes.Cut(data, []byte("\n"))
+	return slices.Contains(ownHeaders, string(bytes.TrimSuffix(first, []byte("\r"))))
+}
 
 func RefuseForeign(path string) error {
 	owned, err := Owned(path)
@@ -141,6 +152,14 @@ func RemoveOwn(path string) (bool, error) {
 	return removed, err
 }
 
+func FileThere(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return false, nil
+	}
+	return err == nil && info.Mode().IsRegular(), err
+}
+
 func RemoveOwnDir(dir, lockPath string) error {
 	return WithTemplateLock(lockPath, func() error {
 		if procinfo.WriteDenied(dir) || procinfo.WriteDenied(filepath.Dir(dir)) {
@@ -150,9 +169,18 @@ func RemoveOwnDir(dir, lockPath string) error {
 	})
 }
 
+func RefreshOwn(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {
+	return RefreshTemplate(path, func(data []byte) ([]byte, bool, error) {
+		if !HasOwnHeader(data) {
+			return nil, false, nil
+		}
+		return render(data)
+	})
+}
+
 func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return path, false, nil
+	if there, err := FileThere(path); err != nil || !there {
+		return path, false, err
 	}
 	var changed bool
 	err := WithTemplateLock(path, func() error {

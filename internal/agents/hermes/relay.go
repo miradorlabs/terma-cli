@@ -2,9 +2,7 @@ package hermes
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,12 +31,15 @@ func (Agent) UnconfigureRelay(ctx context.Context, _ string) (agents.RelayResult
 		return agents.RelayResult{}, err
 	}
 	initPath := filepath.Join(dir, "__init__.py")
-	data, err := os.ReadFile(initPath)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && !strings.Contains(string(data), hermesConfigSuffix) {
-		return agents.RelayResult{}, nil
+	if there, err := relayexport.FileThere(initPath); err != nil || !there {
+		return agents.RelayResult{}, err
 	}
+	data, err := os.ReadFile(initPath)
 	if err != nil {
 		return agents.RelayResult{}, err
+	}
+	if !strings.Contains(string(data), hermesConfigSuffix) {
+		return agents.RelayResult{}, nil
 	}
 	disabled := disablePlugin(ctx)
 	if err := relayexport.RemoveOwnDir(dir, initPath); err != nil {
