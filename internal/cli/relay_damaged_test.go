@@ -51,8 +51,9 @@ func TestDoctorFindsAndSetupRepairsAnUnusableRelayToken(t *testing.T) {
 		return doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "proj_x", "", []string{"codex"}, "terma setup")
 	}
 	for name, damage := range map[string]func(){
-		"empty": func() { put(t, path, "") },
-		"blank": func() { put(t, path, " \n") },
+		"empty":  func() { put(t, path, "") },
+		"zeroed": func() { put(t, path, "\x00\x00\x00") },
+		"blank":  func() { put(t, path, " \n") },
 		"unreadable": func() {
 			if err := os.Chmod(path, 0); err != nil {
 				t.Fatal(err)

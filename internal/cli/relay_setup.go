@@ -136,7 +136,7 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 }
 
 func (app *App) ensureRelayToken() (string, error) {
-	if token, err := daemon.Token(app.stateDir); err == nil && token != "" {
+	if token, err := daemon.Token(app.stateDir); err == nil && validRelayToken(token) {
 		return token, nil
 	}
 	if cfg, err := app.loadConfig(); err == nil {
