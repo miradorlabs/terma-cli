@@ -58,6 +58,7 @@ type Refusal struct {
 	Since  time.Time `json:"since"`
 	Reason string    `json:"reason"`
 	Whole  bool      `json:"whole,omitempty"`
+	By     string    `json:"by,omitempty"`
 }
 
 type savedJob struct {

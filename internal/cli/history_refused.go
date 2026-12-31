@@ -25,10 +25,11 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 			if before.Since.IsZero() {
 				before.Since = issue.RefusedAt
 			}
+			before.By = issue.EnrollmentID
 			before.Reason = output.SanitizeTerminal(issue.ProjectLabel + ": " + issue.Reason)
 			return before, true
 		}
-		complete = complete && !issue.Retryable
+		complete = complete && (!issue.Retryable || issue.EnrollmentID != before.By)
 	}
 	if complete {
 		return backfillmeta.Refusal{Whole: before.Whole}, false

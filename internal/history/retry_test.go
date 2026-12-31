@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -173,5 +174,52 @@ func TestQueuedRetryIncludesOnlyFailuresBeforeEnqueue(t *testing.T) {
 	opts.JobQueuedAt = now.Add(time.Minute)
 	if sum, err := Upload(t.Context(), opts); err != nil || len(sum.Planned) != 1 || sum.Planned[0].Sessions != 2 {
 		t.Fatalf("a new retry request did not include both failures: plan=%v err=%v", sum.Planned, err)
+	}
+}
+
+func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
+	t.Parallel()
+	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	start := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		since   time.Time
+		answers string
+		want    int
+	}{
+		"rejected":                 {start, "xxxx-", 5},
+		"one accepted between":     {start, "xxxx.xxx-", 9},
+		"not a retry":              {time.Time{}, "xxxx-", 9},
+		"rejected by an older job": {start.Add(30 * time.Minute), "xxxx-", 9},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var posts atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				n := int(posts.Add(1))
+				switch (tc.answers + strings.Repeat("x", n))[n-1] {
+				case 'x':
+					w.WriteHeader(http.StatusBadRequest)
+				case '-':
+					w.WriteHeader(http.StatusForbidden)
+				}
+			}))
+			t.Cleanup(srv.Close)
+			stateDir, now := t.TempDir(), start
+			failed := 0
+			for range 2 {
+				opts := uploadOpts(stateDir, singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repo, 20, start))
+				opts.Supervised, opts.CountFailedSince = true, tc.since
+				opts.Now = func() time.Time { now = now.Add(time.Second); return now }
+				sum, err := Upload(t.Context(), opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				failed += len(newlyFailed(sum))
+				now = now.Add(time.Hour)
+			}
+			if failed != tc.want {
+				t.Errorf("%d sessions failed over two passes, want %d", failed, tc.want)
+			}
+		})
 	}
 }

@@ -78,6 +78,8 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 		"upload 404":   {http.StatusNotFound, ingest, nil},
 		"upload 405":   {http.StatusMethodNotAllowed, ingest, nil},
 		"holdings 403": {http.StatusForbidden, holdings, nil},
+		"holdings 404": {http.StatusNotFound, holdings, nil},
+		"holdings 405": {http.StatusMethodNotAllowed, holdings, nil},
 		"both agents":  {http.StatusForbidden, ingest, []string{"--harness", "claude,codex"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -405,6 +407,17 @@ func TestARefusalIsShownBesideAProjectThatFails(t *testing.T) {
 			t.Errorf("%s does not show the refused project:\n%s", command, out)
 		}
 	}
+
+	projectAnswers(fx, map[string]int{"project-b": http.StatusInternalServerError})
+	supervisedPass(t, fx)
+	if fx.receivedBy("project-a") != 1 {
+		t.Fatal("the recovered project got no session")
+	}
+	for _, command := range []string{"status", "doctor"} {
+		if out, _ := runTerma(t, command); strings.Contains(out, "not now") {
+			t.Errorf("%s still shows a refusal by a project that took its history:\n%s", command, out)
+		}
+	}
 }
 
 func TestARefusedPartOfTheHistoryDoesNotKeepAFullUploadOpen(t *testing.T) {
@@ -606,20 +619,22 @@ func TestAnotherProjectsRejectionsEndTheUpload(t *testing.T) {
 func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := first.Add(time.Hour)
-	before, none := backfillmeta.Refusal{Since: first, Reason: "a: old"}, backfillmeta.Refusal{}
-	refused := history.ProjectIssue{ProjectLabel: "a", Reason: "new", RefusedAt: now}
-	busy := history.ProjectIssue{ProjectLabel: "b", Reason: "HTTP 503", Retryable: true}
+	before, none := backfillmeta.Refusal{Since: first, Reason: "a: old", By: "enr-a"}, backfillmeta.Refusal{}
+	refused := history.ProjectIssue{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "new", RefusedAt: now}
+	busy := history.ProjectIssue{EnrollmentID: "enr-b", ProjectLabel: "b", Reason: "HTTP 503", Retryable: true}
+	silent := history.ProjectIssue{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "HTTP 503", Retryable: true}
 	for name, tc := range map[string]struct {
 		before   backfillmeta.Refusal
 		issues   []history.ProjectIssue
 		complete bool
 		want     backfillmeta.Refusal
 	}{
-		"first refusal":              {none, []history.ProjectIssue{busy, refused}, true, backfillmeta.Refusal{Since: now, Reason: "a: new"}},
-		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new"}},
+		"first refusal":              {none, []history.ProjectIssue{busy, refused}, true, backfillmeta.Refusal{Since: now, Reason: "a: new", By: "enr-a"}},
+		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new", By: "enr-a"}},
 		"nothing refused":            {before, nil, true, none},
 		"stopped early":              {before, nil, false, before},
-		"no answer from the project": {before, []history.ProjectIssue{busy}, true, before},
+		"no answer from the project": {before, []history.ProjectIssue{silent}, true, before},
+		"another project fails":      {before, []history.ProjectIssue{busy}, true, none},
 	} {
 		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)

@@ -205,6 +205,9 @@ func (s *supervisedRun) apply(opts *history.Options) {
 	opts.JobGeneration = s.job.Generation
 	opts.FirstGeneration = s.job.FirstGeneration
 	opts.JobQueuedAt = s.job.QueuedAt
+	if !s.job.Refused.Since.IsZero() {
+		opts.CountFailedSince = s.job.QueuedAt
+	}
 	opts.InfiniteOffline = true
 	opts.InfiniteThrottle = true
 	opts.DiscoverWorkers = 1

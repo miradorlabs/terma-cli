@@ -342,6 +342,24 @@ func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, re
 	}
 }
 
+func (s *RouteState) failedInARow(since time.Time) int {
+	if since.IsZero() {
+		return 0
+	}
+	for _, rec := range s.Done {
+		if rec.UpdatedAt.After(since) {
+			since = rec.UpdatedAt
+		}
+	}
+	n := 0
+	for _, f := range s.Failed {
+		if !f.FailedAt.Before(since) {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *RouteState) resumeModTime(key string) time.Time {
 	if rec, ok := s.InProgress[key]; ok && !rec.SourceModTime.IsZero() {
 		return rec.SourceModTime
