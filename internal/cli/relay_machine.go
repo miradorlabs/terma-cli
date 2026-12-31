@@ -36,6 +36,9 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	if err := app.recordAgentHome(); err != nil {
 		return fmt.Errorf("record the agents' folders: %w", err)
 	}
+	if err := app.recordSetupDir(); err != nil {
+		return fmt.Errorf("record terma's config folder: %w", err)
+	}
 	dir, err := daemon.Dir(app.stateDir)
 	if err != nil {
 		return err

@@ -107,16 +107,24 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
 	restore := app.newAgentRestore(out)
-	if err := app.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
-		return err
+	for _, at := range app.setupsNewestFirst() {
+		restore.app = at
+		if err := at.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
+			return err
+		}
+		at.nameUnvisitedConfigs(out, restore.visited)
+		if len(restore.warned) == 0 {
+			if err := os.Remove(at.agentHomesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("remove the record of agent folders: %w", err)
+			}
+		}
+		_ = os.Remove(filepath.Join(at.dir, config.SetupDir))
 	}
-	app.nameUnvisitedConfigs(out, restore.visited)
 	if n := len(restore.warned); n > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
-	} else if err := os.Remove(app.agentHomesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove the record of agent folders: %w", err)
+	} else if err := os.Remove(app.setupDirsPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove the record of config folders: %w", err)
 	}
-	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
 	}
@@ -227,9 +235,9 @@ func (app *App) removeProfileRoutingState(profile string) error {
 }
 
 func (app *App) removeHookState(keepToken bool) error {
-	var keep []string
+	keep := []string{setupDirsFile}
 	if keepToken {
-		keep = relayIdentity
+		keep = keptWithoutState
 	}
 	if err := app.removeState(keep...); err != nil {
 		return fmt.Errorf("remove terma's state: %w", err)

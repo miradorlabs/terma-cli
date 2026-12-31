@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,7 +12,12 @@ import (
 
 func setUpWithCodexHome(t *testing.T) (codexConfig, mine string) {
 	t.Helper()
-	setupMachine(t, newFakeAuth(t))
+	return setUpWithCodexHomeAt(t, newFakeAuth(t))
+}
+
+func setUpWithCodexHomeAt(t *testing.T, gateway *fakeAuth) (codexConfig, mine string) {
+	t.Helper()
+	setupMachine(t, gateway)
 	cx := t.TempDir()
 	codexConfig, mine = filepath.Join(cx, "config.toml"), "model = \"gpt-5\"\n"
 	if err := os.WriteFile(codexConfig, []byte(mine), 0o600); err != nil {
@@ -49,6 +55,63 @@ func TestTeardownRestoresAFolderOnlySetupKnew(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(testApp.dir, config.SetupDir)); !os.IsNotExist(err) {
 		t.Errorf("teardown left its setup folder: %v", err)
+	}
+}
+
+func TestTeardownFindsWhatSetupRecordedUnderAnotherConfigFolder(t *testing.T) {
+	for name, move := range map[string]func(t *testing.T){
+		"the same agent folder":    func(*testing.T) {},
+		"another agent folder too": func(t *testing.T) { t.Setenv("CODEX_HOME", t.TempDir()) },
+	} {
+		t.Run(name, func(t *testing.T) { teardownFromAnotherConfigFolder(t, move) })
+	}
+}
+
+func teardownFromAnotherConfigFolder(t *testing.T, move func(t *testing.T)) {
+	codexConfig, mine := setUpWithCodexHome(t)
+	before := testApp.dir
+	move(t)
+	testApp.configure(t.TempDir(), testApp.stateDir)
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+	}
+	if _, err := os.Stat(filepath.Join(before, config.SetupDir)); !os.IsNotExist(err) {
+		t.Errorf("teardown left the setup folder: %v", err)
+	}
+	if _, err := os.Stat(testApp.setupDirsPath()); !os.IsNotExist(err) {
+		t.Errorf("teardown left its record: %v", err)
+	}
+}
+
+func TestTeardownUndoesSetupsUnderTwoConfigFoldersNewestFirst(t *testing.T) {
+	gateway := newFakeAuth(t)
+	codexConfig, mine := setUpWithCodexHomeAt(t, gateway)
+	first := testApp.dir
+	second := t.TempDir()
+	testApp.configure(second, testApp.stateDir)
+	if err := saveSignIn(second, storedSession(gateway)); err != nil {
+		t.Fatal(err)
+	}
+	if err := testApp.moveRelay("127.0.0.1:43999"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
+		t.Fatalf("second setup: %v\n%s", err, out)
+	}
+	if got := testApp.recordedSetupDirs(); !slices.Equal(got, []string{first, second}) {
+		t.Fatalf("recorded %v", got)
+	}
+	testApp.configure(t.TempDir(), testApp.stateDir)
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
 	}
 }
 

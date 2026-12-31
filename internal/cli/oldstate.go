@@ -17,6 +17,8 @@ import (
 
 var relayIdentity = []string{daemon.RetiredTokenFile, relay.LaneFileName}
 
+var keptWithoutState = append(slices.Clone(relayIdentity), setupDirsFile)
+
 func (app *App) stateReady() bool {
 	return app.stateDir != "" && config.StateReady(app.stateDir)
 }
@@ -56,7 +58,7 @@ func (app *App) oldStateLeftovers() []string {
 	if app.stateReady() {
 		return nil
 	}
-	return app.stateEntries(relayIdentity...)
+	return app.stateEntries(keptWithoutState...)
 }
 
 func (app *App) removeState(keep ...string) error {
@@ -81,7 +83,7 @@ func (app *App) replaceOldState() error {
 	if app.stateReady() {
 		return nil
 	}
-	if err := app.removeState(relayIdentity...); err != nil {
+	if err := app.removeState(keptWithoutState...); err != nil {
 		return fmt.Errorf("remove the previous terma's state: %w", err)
 	}
 	if err := config.UpdateFile(app.dir, func(*config.File) {}); err != nil {
