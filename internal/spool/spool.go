@@ -258,17 +258,23 @@ func (s *Spool) Writable() error {
 	if err := f.Truncate(info.Size()); err != nil {
 		return err
 	}
-	return f.Sync()
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Chtimes(s.path(), time.Time{}, info.ModTime())
 }
 
 func (s *Spool) Peek(n int) ([]Event, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), localLockTimeout)
-	defer cancel()
-	unlock, err := flock.Lock(ctx, filepath.Join(s.dir, lockFile))
+	data, err := os.ReadFile(s.path())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer unlock()
-	events, err := s.readBatch(batchLimits{events: n}, 0, time.Time{})
-	return events.Events, err
+	b, err := readLines(bytes.NewReader(data), int64(len(data)), batchLimits{events: n}, 0, time.Time{})
+	return b.Events, err
 }

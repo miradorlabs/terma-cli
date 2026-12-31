@@ -198,12 +198,16 @@ func (s *Spool) readBatch(limits batchLimits, limit int64, now time.Time) (batch
 	if err != nil {
 		return batch{}, err
 	}
-	b.Size = info.Size()
+	return readLines(f, info.Size(), limits, limit, now)
+}
+
+func readLines(f io.Reader, length int64, limits batchLimits, limit int64, now time.Time) (batch, error) {
+	b := batch{Size: length}
 	if b.Size == 0 {
 		b.Prefix = sha256.Sum256(nil)
 		return b, nil
 	}
-	var r io.Reader = f
+	r := f
 	readSize := b.Size
 	if limit > 0 {
 		r = io.LimitReader(f, limit)

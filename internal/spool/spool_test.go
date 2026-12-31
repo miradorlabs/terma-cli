@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
 func TestAppendAndFlush(t *testing.T) {
@@ -481,6 +483,42 @@ func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 		if e.Name == probeEventName {
 			t.Fatal("a probe line reached a sender")
 		}
+	}
+}
+
+func TestPeekLeavesTheQueueToTheHooks(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, _ := openBound(dir)
+	if err := s.Append(Event{Name: "a"}, Event{Name: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := flock.Lock(t.Context(), filepath.Join(dir, lockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if got, err := s.Peek(10); err != nil || len(got) != 2 {
+		t.Fatalf("peek while a hook holds the queue = %v, %v; want both events without waiting for it", got, err)
+	}
+}
+
+func TestWritableKeepsTheTimeOfTheLastEvent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, _ := openBound(dir)
+	if err := s.Append(Event{Name: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	queued := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(filepath.Join(dir, EventsFile), queued, queued); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Writable(); err != nil {
+		t.Fatal(err)
+	}
+	if changed, ok := s.Queued(); !ok || !changed.Equal(queued) {
+		t.Fatalf("the check moved the queue's last change from %v to %v", queued, changed)
 	}
 }
 
