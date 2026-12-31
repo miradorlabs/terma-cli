@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T13:12:05.175872106Z",
+  "generated_at": "2026-12-31T16:37:25.429717312Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -1371,42 +1371,6 @@
       "probed": false
     },
     {
-      "id": "kimi-k2.7-code",
-      "vendor": "moonshot",
-      "name": "Kimi K2.7 Code",
-      "family": "kimi-k2.7-code",
-      "status": null,
-      "released_at": "2026-06-12",
-      "first_seen": "2026-12-22T17:10:49.826994687Z",
-      "predecessor": null,
-      "successor": null,
-      "context_window": 262144,
-      "max_output": 262144,
-      "knowledge_cutoff": "2025-01",
-      "reasoning": true,
-      "harnesses": [],
-      "last_change": null,
-      "probed": false
-    },
-    {
-      "id": "kimi-k2.7-code-highspeed",
-      "vendor": "moonshot",
-      "name": "Kimi K2.7 Code HighSpeed",
-      "family": "kimi-k2.7-code-highspeed",
-      "status": null,
-      "released_at": "2026-06-12",
-      "first_seen": "2026-12-22T17:10:49.826994687Z",
-      "predecessor": null,
-      "successor": null,
-      "context_window": 262144,
-      "max_output": 262144,
-      "knowledge_cutoff": "2025-01",
-      "reasoning": true,
-      "harnesses": [],
-      "last_change": null,
-      "probed": false
-    },
-    {
       "id": "claude-mythos-5",
       "vendor": "anthropic",
       "name": "Claude Mythos 5",
@@ -1671,24 +1635,6 @@
       "context_window": 262144,
       "max_output": 65536,
       "knowledge_cutoff": null,
-      "reasoning": true,
-      "harnesses": [],
-      "last_change": null,
-      "probed": false
-    },
-    {
-      "id": "kimi-k2.6",
-      "vendor": "moonshot",
-      "name": "Kimi K2.6",
-      "family": "kimi-k2.6",
-      "status": null,
-      "released_at": "2026-04-20",
-      "first_seen": "2026-12-22T17:10:49.826994687Z",
-      "predecessor": null,
-      "successor": null,
-      "context_window": 262144,
-      "max_output": 262144,
-      "knowledge_cutoff": "2025-01",
       "reasoning": true,
       "harnesses": [],
       "last_change": null,
@@ -3701,6 +3647,69 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": null,
+      "probed": false
+    },
+    {
+      "id": "kimi-k2.6",
+      "vendor": "moonshot",
+      "name": "Kimi K2.6",
+      "family": "kimi-k2.6",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-22T17:10:49.826994687Z",
+      "predecessor": null,
+      "successor": null,
+      "context_window": 262144,
+      "max_output": 235929,
+      "knowledge_cutoff": null,
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": {
+        "at": "2026-12-31T16:37:25.429717312Z",
+        "changes": 8
+      },
+      "probed": false
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "vendor": "moonshot",
+      "name": "Kimi K2.7 Code",
+      "family": "kimi-k2.7-code",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-22T17:10:49.826994687Z",
+      "predecessor": null,
+      "successor": null,
+      "context_window": 262144,
+      "max_output": 235929,
+      "knowledge_cutoff": null,
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": {
+        "at": "2026-12-31T16:37:25.429717312Z",
+        "changes": 8
+      },
+      "probed": false
+    },
+    {
+      "id": "kimi-k2.7-code-highspeed",
+      "vendor": "moonshot",
+      "name": "kimi-k2.7-code-highspeed",
+      "family": "kimi-k2.7-code-highspeed",
+      "status": "unlisted",
+      "released_at": null,
+      "first_seen": "2026-12-22T17:10:49.826994687Z",
+      "predecessor": null,
+      "successor": null,
+      "context_window": null,
+      "max_output": null,
+      "knowledge_cutoff": null,
+      "reasoning": null,
+      "harnesses": [],
+      "last_change": {
+        "at": "2026-12-31T16:37:25.429717312Z",
+        "changes": 14
+      },
       "probed": false
     },
     {

@@ -1,7 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T13:12:05.175872106Z",
+  "generated_at": "2026-12-31T16:37:25.429717312Z",
   "events": [
+    {
+      "at": "2026-12-31T16:37:25.429717312Z",
+      "model": "kimi-k2.7-code-highspeed",
+      "vendor": "moonshot",
+      "name": "kimi-k2.7-code-highspeed",
+      "event": "unlisted",
+      "changes": 14,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Context window: no longer stated (was 262,144)",
+        "Description: no longer stated (was Lower-latency Kimi Code variant for interactive edits and coding-agent loops)"
+      ]
+    },
+    {
+      "at": "2026-12-31T16:37:25.429717312Z",
+      "model": "kimi-k2.7-code",
+      "vendor": "moonshot",
+      "name": "Kimi K2.7 Code",
+      "event": "changed",
+      "changes": 8,
+      "highlights": [
+        "Max output: 262,144 → 235,929",
+        "Description: no longer stated (was Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking)",
+        "Input removed: video"
+      ]
+    },
+    {
+      "at": "2026-12-31T16:37:25.429717312Z",
+      "model": "kimi-k2.6",
+      "vendor": "moonshot",
+      "name": "Kimi K2.6",
+      "event": "changed",
+      "changes": 8,
+      "highlights": [
+        "Max output: 262,144 → 235,929",
+        "Description: no longer stated (was Multimodal Kimi workhorse for agent loops, coding tasks, and visual context)",
+        "Input removed: video"
+      ]
+    },
     {
       "at": "2026-12-31T13:12:05.175872106Z",
       "model": "codestral-2508",
@@ -1897,33 +1936,6 @@
       "model": "deepseek-v4-flash-0731",
       "vendor": "deepseek",
       "name": "DeepSeek V4 Flash 0731",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v4-flash",
-      "vendor": "deepseek",
-      "name": "DeepSeek V4 Flash",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v3.2-exp",
-      "vendor": "deepseek",
-      "name": "DeepSeek V3.2 Exp",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v3.2",
-      "vendor": "deepseek",
-      "name": "DeepSeek V3.2",
       "event": "listed",
       "changes": 0,
       "highlights": []
