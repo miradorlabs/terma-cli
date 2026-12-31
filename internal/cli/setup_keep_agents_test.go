@@ -66,22 +66,27 @@ func TestSetupPickerTicksAgentsChosenEarlier(t *testing.T) {
 
 func TestSetupYesLeavesOutASavedAgentTooOldToConnect(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("a shell script stands in for grok")
+		t.Skip("a shell script stands in for the agent")
 	}
-	setupMachine(t, newFakeAuth(t))
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	if out, err := runTerma(t, "setup", "--harness", "claude,grok"); err != nil {
-		t.Fatalf("setup: %v\n%s", err, out)
-	}
-	if err := os.WriteFile(filepath.Join(bin, "grok"), []byte("#!/bin/sh\necho grok 1.0.1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	out, err := runTerma(t, "setup", "--yes", "--no-browser")
-	if err != nil {
-		t.Fatalf("an old grok stopped setup for the others: %v\n%s", err, out)
-	}
-	if got := savedAgents(t); !slices.Contains(got, "claude") || slices.Contains(got, "grok") {
-		t.Errorf("saved agents = %v, want claude and not grok\n%s", got, out)
+	for agent, version := range map[string]string{"grok": "grok 1.0.1", "omp": "omp/18.17.0", "opencode": "1.15.0", "pi": "1.4.0"} {
+		t.Run(agent, func(t *testing.T) {
+			setupMachine(t, newFakeAuth(t))
+			bin := t.TempDir()
+			t.Setenv("PATH", bin)
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			if out, err := runTerma(t, "setup", "--harness", "claude,"+agent); err != nil {
+				t.Fatalf("setup: %v\n%s", err, out)
+			}
+			if err := os.WriteFile(filepath.Join(bin, agent), []byte("#!/bin/sh\necho "+version+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			out, err := runTerma(t, "setup", "--yes", "--no-browser")
+			if err != nil {
+				t.Fatalf("an old agent stopped setup for the others: %v\n%s", err, out)
+			}
+			if got := savedAgents(t); !slices.Contains(got, "claude") || slices.Contains(got, agent) {
+				t.Errorf("saved agents = %v, want claude and not %s\n%s", got, agent, out)
+			}
+		})
 	}
 }

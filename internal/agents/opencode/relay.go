@@ -29,9 +29,16 @@ const (
 	maxReason   = 200
 )
 
-func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
+func (Agent) RelayRefusal(ctx context.Context) error {
 	if why, old := tooOld(ctx); old {
-		return agents.RelayResult{}, errors.New(why)
+		return errors.New(why)
+	}
+	return nil
+}
+
+func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
+	if err := a.RelayRefusal(ctx); err != nil {
+		return agents.RelayResult{}, err
 	}
 	h := exporter{dir: a.ConfigDir, hook: cfg.HookCommand}
 	if err := h.Connect(harness.Exporter{Endpoint: cfg.Endpoint, APIKey: cfg.Token, Signals: harness.AllSignals}, true); err != nil {
@@ -293,6 +300,7 @@ func (a Agent) HookPluginInstalled() bool {
 var (
 	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
+	_ agents.RelayRefuser      = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )
