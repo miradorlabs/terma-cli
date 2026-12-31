@@ -18,8 +18,8 @@
       "request": "2026-12-31T15:09:22.591947835Z",
       "side_requests": "2026-12-31T15:09:22.591947835Z"
     },
-    "attempted_at": "2026-12-31T15:09:22.591947835Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-31T21:25:56.876271254Z",
+    "attempts": 2,
     "announcement_pending": true
   },
   "model": {
