@@ -194,7 +194,10 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
-				out.project, out.endpoint = project, cmp.Or(out.endpoint, p.r.Endpoint(job.cfg, project.ProjectID))
+				out.project = project
+				if out.endpoint == "" {
+					out.endpoint = p.r.Endpoint(job.cfg, project.ProjectID)
+				}
 				sender = &otlpSender{
 					Endpoint:    out.endpoint,
 					APIKey:      job.key,
@@ -230,8 +233,8 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		}
 		out := &outcomes[i]
 		failedBefore := !p.s.RetryAt(job.dest).IsZero()
-		out.shipped = ship(func(part []spool.Event) ([]spool.Event, error) {
-			return send(reqCtx, job, part, out)
+		out.shipped = ship(reqCtx, func(ctx context.Context, part []spool.Event) ([]spool.Event, error) {
+			return send(ctx, job, part, out)
 		}, job.pc.raw, failedBefore, p.extra[job.dest], p.r.currentTime())
 	}
 

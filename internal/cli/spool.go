@@ -83,7 +83,8 @@ The exit status distinguishes the outcomes a script needs apart:
 
   0  everything queued was delivered (including "nothing was queued")
   1  delivery failed for at least one project; its events stay queued and that
-     project backs off on its own, while every other project's are delivered
+     project backs off on its own, while every other project's are delivered.
+     An event refused alone waits an hour, and the rest of its project goes on
   2  nothing was attempted: an earlier failure's retry window is open (--force overrides)
   3  the pass ran but left work: events held for a sign-in, key, or until their
      project can send, or waiting out their project's retry window (--force overrides),

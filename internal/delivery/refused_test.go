@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -583,15 +584,33 @@ func TestAnEventRefusedInAnOutageArrivesBesideOneAlwaysRefused(t *testing.T) {
 
 func TestASlowSearchLeavesTimeForOtherProjects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		requests := 0
-		began := time.Now()
-		out := ship(func(events []spool.Event) ([]spool.Event, error) {
-			requests++
-			time.Sleep(8 * time.Second)
-			return events, &IngestError{Status: http.StatusServiceUnavailable}
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+			select {
+			case <-ctx.Done():
+				return events, ctx.Err()
+			case <-time.After(14 * time.Second):
+				return events, &IngestError{Status: http.StatusServiceUnavailable}
+			}
 		}, make([]spool.Event, 200), true, 0, time.Now())
-		if took := time.Since(began); requests != 2 || took > 16*time.Second || len(out.undone) != 200 || out.err == nil {
-			t.Errorf("%d requests in %s, %d kept (%v), want 2, 16 s and all", requests, took, len(out.undone), out.err)
+		if end, _ := ctx.Deadline(); time.Until(end) < 7*time.Second || len(out.undone) != 200 || out.err == nil {
+			t.Errorf("%s left, %d kept (%v), want 8 s and all", time.Until(end), len(out.undone), out.err)
+		}
+	})
+}
+
+func TestASearchCutShortStillReportsTheRefusal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		out := ship(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
+			if len(events) == 2 {
+				return events, &IngestError{Status: http.StatusBadRequest}
+			}
+			time.Sleep(searchTime + time.Second)
+			return events, nil
+		}, make([]spool.Event, 2), true, 0, time.Now())
+		if out.accepted != 1 || len(out.undone) != 1 || out.refusal == nil {
+			t.Errorf("%d accepted, %d kept, refusal %v; want 1, 1 and the first answer", out.accepted, len(out.undone), out.refusal)
 		}
 	})
 }
