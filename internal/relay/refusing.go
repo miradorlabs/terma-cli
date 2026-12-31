@@ -55,6 +55,9 @@ func (s *sender) wasRefused(e entry) bool {
 func (s *sender) withoutRefused(entries []entry) []entry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(entries) > 0 && s.unconfirmedLocked(entries[0].signal) >= pauseAfter {
+		return entries[:1]
+	}
 	for i, e := range entries {
 		if s.refused[e.name] != nil {
 			return entries[:max(i, 1)]
@@ -93,6 +96,12 @@ func (s *sender) stepAside(e entry) (alone bool) {
 	return p.alone
 }
 
+func (s *sender) failing(sig Signal) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unconfirmedLocked(sig) >= pauseAfter
+}
+
 func (s *sender) unconfirmedLocked(sig Signal) (n int) {
 	for _, p := range s.refused {
 		if p.signal == sig && !p.alone {
@@ -117,6 +126,17 @@ func (s *sender) delivered(sig Signal) {
 	}
 }
 
+func (s *sender) idleQuiet() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, at := range s.accepted {
+		if time.Since(at) < maxBackoff {
+			return maxBackoff
+		}
+	}
+	return 0
+}
+
 func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,8 +144,8 @@ func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 	if now.Sub(s.probed) < quiet {
 		return false
 	}
-	if quiet == 0 && len(s.paused) > 0 {
-		s.paused = nil
+	if quiet < probeEvery && len(s.paused) > 0 {
+		s.paused, s.probed = nil, now
 		return true
 	}
 	var oldest *refusedEntry

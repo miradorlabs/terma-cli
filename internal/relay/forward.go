@@ -173,7 +173,7 @@ func (s *sender) loop() {
 		entries, idle := s.nextBatch(limit)
 		entries = s.withoutRefused(entries)
 		if len(entries) == 0 {
-			if idle == 0 || idle == idleWait && s.retryOldestRefused(0) {
+			if idle == 0 || idle == idleWait && s.retryOldestRefused(s.idleQuiet()) {
 				continue
 			}
 			if stopping() {
@@ -300,7 +300,9 @@ func (s *sender) loop() {
 			}
 			if wait == 0 {
 				before := s.wasRefused(batch[0])
-				if !before {
+				if s.failing(batch[0].signal) {
+					failures = stuckAttempts
+				} else if !before {
 					failures++
 				}
 				if len(batch) > 1 && failures >= stuckAttempts {

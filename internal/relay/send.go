@@ -118,11 +118,14 @@ func partialSuccess(body []byte) int64 {
 }
 
 func retryAfter(v string) time.Duration {
-	secs, err := strconv.Atoi(strings.TrimSpace(v))
-	if err != nil || secs <= 0 {
-		return 0
+	v = strings.TrimSpace(v)
+	wait := time.Duration(0)
+	if at, err := http.ParseTime(v); err == nil {
+		wait = time.Until(at)
+	} else if secs, err := strconv.Atoi(v); err == nil {
+		wait = time.Duration(min(secs, int(maxRetryAfter/time.Second))) * time.Second
 	}
-	return min(time.Duration(secs)*time.Second, maxRetryAfter)
+	return max(0, min(wait, maxRetryAfter))
 }
 
 func nextBackoff(prev, floor time.Duration) time.Duration {

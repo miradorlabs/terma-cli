@@ -363,6 +363,27 @@ func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 	})
 }
 
+func TestDeliveringOneSignalDoesNotSpeedUpTriesOfAnother(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, "rec-") {
+				return http.StatusServiceUnavailable, nil
+			}
+			return http.StatusOK, nil
+		}
+		queue(records(0, 64)...)
+		work, stop := start()
+		defer stop()
+		for range 360 {
+			work("metric")
+			time.Sleep(10 * time.Second)
+		}
+		if n := cloud.tries("rec-"); n > 60 {
+			t.Errorf("%d requests with logs in an hour, want at most one a minute", n)
+		}
+	})
+}
+
 func TestARateLimitNeverCountsAgainstARecord(t *testing.T) {
 	for name, header := range map[string]http.Header{"429": {}, "429 with a delay": {"Retry-After": {"90"}}} {
 		t.Run(name, func(t *testing.T) {
@@ -430,4 +451,18 @@ func oneSessionMetric(session, name string) *metricspb.MetricsData {
 			}}}},
 		}}}},
 	}}}
+}
+
+func TestRetryAfterTakesSecondsOrADate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		date := func(d time.Duration) string { return time.Now().Add(d).UTC().Format(http.TimeFormat) }
+		for v, want := range map[string]time.Duration{
+			"90": 90 * time.Second, date(90 * time.Second): 90 * time.Second, date(-time.Minute): 0, "-5": 0, "": 0, "soon": 0,
+			"99999999999": maxRetryAfter, date(1000 * time.Hour): maxRetryAfter,
+		} {
+			if got := retryAfter(v); got != want {
+				t.Errorf("Retry-After %q waits %s, want %s", v, got, want)
+			}
+		}
+	})
 }
