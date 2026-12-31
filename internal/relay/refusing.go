@@ -52,10 +52,24 @@ func (s *sender) wasRefused(e entry) bool {
 	return s.refused[e.name] != nil
 }
 
+func (s *sender) expiring() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, q := range s.queue {
+		if len(q) > 0 && !time.Now().Before(lastTry(q[0])) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *sender) withoutRefused(entries []entry) []entry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(entries) > 0 && s.unconfirmedLocked(entries[0].signal) >= pauseAfter {
+	if len(entries) == 0 || !time.Now().Before(lastTry(entries[0])) {
+		return entries
+	}
+	if s.unconfirmedLocked(entries[0].signal) >= pauseAfter {
 		return entries[:1]
 	}
 	for i, e := range entries {

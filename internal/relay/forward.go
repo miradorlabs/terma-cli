@@ -169,7 +169,7 @@ func (s *sender) loop() {
 		default:
 		}
 		limit := maxMergeFiles
-		if single || alone > 0 {
+		if single || alone > 0 && !s.expiring() {
 			limit = 1
 		}
 		s.retryOldestRefused(probeEvery)
@@ -308,9 +308,11 @@ func (s *sender) loop() {
 				} else if !before {
 					failures++
 				}
-				if len(batch) > 1 && failures >= stuckAttempts {
+				if !time.Now().Before(lastTry(batch[0])) {
+					alone = 0
+				} else if len(batch) > 1 && failures >= stuckAttempts {
 					alone = len(batch)
-				} else if (before || failures >= stuckAttempts) && time.Now().Before(lastTry(batch[0])) {
+				} else if before || failures >= stuckAttempts {
 					alone = max(0, alone-1)
 					if s.stepAside(batch[0]) {
 						backoff = 0

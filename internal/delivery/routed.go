@@ -81,6 +81,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		}
 		var key string
 		var err error
+		keyGen, _ := p.keyGeneration(pc.profile)
 		if p.serverKey {
 			key, err = p.r.credential(ctx, true, p.account, pc.project.ProjectID)
 		} else {
@@ -99,7 +100,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			held = append(held, pc.raw...)
 			continue
 		}
-		jobs = append(jobs, parcelJob{pc: pc, cfg: cfg, dest: dest, key: key})
+		jobs = append(jobs, parcelJob{pc: pc, cfg: cfg, dest: dest, key: key, keyGen: keyGen})
 	}
 
 	if len(jobs) > 0 {
@@ -138,10 +139,11 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 }
 
 type parcelJob struct {
-	pc   *parcel
-	cfg  *config.Config
-	dest string
-	key  string
+	pc     *parcel
+	cfg    *config.Config
+	dest   string
+	key    string
+	keyGen uint64
 }
 
 type parcelOutcome struct {
@@ -191,7 +193,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		var sender *otlpSender
 		var wireEvents []spool.Event
 		if len(sendEvents) > 0 {
-			if out.retried && p.keySignedOut(job.pc.profile, job.cfg) || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
+			if out.retried && p.keySignInChanged(job) || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
@@ -304,16 +306,20 @@ func (p *pass) wrongEnvironment(cfg *config.Config, project routing.Project) boo
 	return false
 }
 
-func (p *pass) keySignedOut(profile string, cfg *config.Config) bool {
+func (p *pass) keySignInChanged(job parcelJob) bool {
+	gen, on := p.keyGeneration(job.pc.profile)
+	return p.serverKey && (!on || gen != job.keyGen)
+}
+
+func (p *pass) keyGeneration(profile string) (gen uint64, on bool) {
 	if !p.serverKey {
-		return false
+		return 0, false
 	}
 	file, err := config.LoadFile(p.r.ConfigDir)
 	if err != nil || file.Profiles[profile] == nil {
-		return true
+		return 0, false
 	}
-	c := file.Profiles[profile]
-	return !c.ServerKeySignIn || c.Project != cfg.Project || !sameHost(c.ServerKeyAuthURL, cfg.ServerKeyAuthURL)
+	return file.Profiles[profile].ServerKeyGeneration, file.Profiles[profile].ServerKeySignIn
 }
 
 func (p *pass) wrongServerKeyProject(cfg *config.Config, project routing.Project) bool {

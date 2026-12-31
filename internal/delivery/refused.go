@@ -80,10 +80,7 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 		case refusedContent(err):
 			e.RefusedAt, out.refusal = now, err
 		default:
-			out.err, goOn = err, false
-			if ingest, ok := errors.AsType[*IngestError](err); ok && ingest.RetryLater {
-				e.RefusedAt = time.Time{}
-			}
+			e.RefusedAt, out.err, goOn = time.Time{}, err, false
 		}
 		if len(allowed) > 0 {
 			again = append(again, e)

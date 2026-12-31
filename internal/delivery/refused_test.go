@@ -786,3 +786,59 @@ func TestALoneRefusedEventGetsAWholeRequest(t *testing.T) {
 		}
 	})
 }
+
+func TestAServerKeySignInReplacedDuringASplitStopsIt(t *testing.T) {
+	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
+	signIn := func(on bool) {
+		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
+			t.Error(err)
+		}
+	}
+	signIn(true)
+	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
+		t.Fatal(err)
+	}
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if posts.Add(1) == 2 {
+			signIn(false)
+			signIn(true)
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	for _, name := range eventNames(8) {
+		e := eventFor(enr["p1"], name, "")
+		e.NoPerson = true
+		m.queueRaw(e)
+	}
+	cfg := &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}
+	for range 2 {
+		r.Flush(t.Context(), m.spool, cfg, true, 0)
+	}
+	if n := posts.Load(); n != 2 || m.pending() != 8 {
+		t.Errorf("%d requests, %d pending; want none with the old sign-in", n, m.pending())
+	}
+}
+
+func TestAnEventThatRunsOutOfTimeRejoinsTheOthers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slow := func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+			select {
+			case <-ctx.Done():
+				return events, ctx.Err()
+			case <-time.After(10 * time.Second):
+				return events, nil
+			}
+		}
+		left := []spool.Event{{Name: "old", RefusedAt: time.Now().Add(-2 * time.Hour)}}
+		for range 2 {
+			ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
+			left = ship(ctx, slow, append(left, spool.Event{Name: "new"}), false, 0, time.Now()).undone
+			cancel()
+		}
+		if len(left) != 0 {
+			t.Errorf("%+v kept after two passes, want none", left)
+		}
+	})
+}

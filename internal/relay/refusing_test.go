@@ -259,14 +259,16 @@ func TestARefusedRecordIsDiscardedWithoutWaitingForItsNextTry(t *testing.T) {
 
 func TestARefusalNothingElseConfirmsIsTriedAgainSoon(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
-		refusals := 0
+		refusals, metricTried, aside := 0, false, false
 		cloud.answer = func(body string) (int, error) {
 			if !strings.Contains(body, "rec-") {
+				metricTried = true
 				return http.StatusTooManyRequests, nil
 			}
 			if refusals++; refusals <= stuckAttempts {
 				return http.StatusServiceUnavailable, nil
 			}
+			aside = metricTried
 			return http.StatusOK, nil
 		}
 		queue(records(0, 1)...)
@@ -274,8 +276,8 @@ func TestARefusalNothingElseConfirmsIsTriedAgainSoon(t *testing.T) {
 		defer stop()
 		work("metric")
 		time.Sleep(10 * time.Minute)
-		if missing := cloud.missing(records(0, 1)); len(missing) > 0 {
-			t.Error("the log still waits ten minutes after the server would take it, behind a rate-limited metric")
+		if missing := cloud.missing(records(0, 1)); len(missing) > 0 || !aside {
+			t.Error("the metric did not get its turn, or the log still waits ten minutes after the server would take it, behind a rate-limited metric")
 		}
 	})
 }
@@ -527,4 +529,37 @@ func TestAPolicyChangeReachesRecordsWhoseKindIsPaused(t *testing.T) {
 			t.Errorf("%d files left after %d more requests, want none and none", countFiles(t, dir), cloud.posts()-posts)
 		}
 	})
+}
+
+func TestRecordsAboutToExpireStayTogether(t *testing.T) {
+	for _, layout := range queueLayouts {
+		t.Run(layout.name, func(t *testing.T) {
+			dir := t.TempDir()
+			synctest.Test(t, func(t *testing.T) {
+				posts := 0
+				cloud := &fakeCloud{got: map[string]int{}, answer: func(string) (int, error) {
+					if posts++; posts <= stuckAttempts {
+						return http.StatusServiceUnavailable, nil
+					}
+					return http.StatusOK, nil
+				}}
+				for _, name := range records(0, 64) {
+					if err := layout.put(outbox{dir: dir}, newEntry(time.Now().Add(90*time.Second-maxOutboxAge), Logs, 1), mustMarshal(t, oneSessionLog("s1", name))); err != nil {
+						t.Fatal(err)
+					}
+				}
+				opts := Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: cloud}, Grace: time.Second}
+				layout.opts(&opts)
+				r := newRelay(opts)
+				ctx, cancel := context.WithCancel(t.Context())
+				done := make(chan struct{})
+				go func() { r.Run(ctx); close(done) }()
+				defer func() { cancel(); <-done }()
+				time.Sleep(3 * time.Minute)
+				if missing := cloud.missing(records(0, 64)); len(missing) != 0 || posts != stuckAttempts+1 {
+					t.Errorf("%d of 64 records lost after %d requests, want none after %d", len(missing), posts, stuckAttempts+1)
+				}
+			})
+		})
+	}
 }
