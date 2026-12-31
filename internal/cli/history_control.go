@@ -248,12 +248,9 @@ func (app *App) setBackfillDesired(cmd *cobra.Command, state string) error {
 	if _, err := backfillmeta.Root(app.stateDir, account, profile); err != nil {
 		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: fmt.Errorf("%w — run `terma setup`", err)}
 	}
-	job, found, err := backfillmeta.LoadJob(app.stateDir, account, profile)
-	if err == nil && found {
-		if found = !jobSetupChanged(job, cfg, account); found {
-			job, found, err = backfillmeta.SetDesired(app.stateDir, account, profile, state)
-		}
-	}
+	job, found, err := backfillmeta.SetDesired(app.stateDir, account, profile, state, func(j backfillmeta.Job) bool {
+		return !jobSetupChanged(j, cfg, account)
+	})
 	if err != nil {
 		return err
 	}

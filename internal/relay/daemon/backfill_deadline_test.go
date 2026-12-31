@@ -42,7 +42,7 @@ func TestDurableBackfillDeadline(t *testing.T) {
 			}
 			if backfillmeta.Waiting(state) {
 				for _, desired := range []string{backfillmeta.DesiredPaused, backfillmeta.DesiredRunning} {
-					if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, desired); err != nil {
+					if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, desired, nil); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -119,7 +119,7 @@ func TestRelayStaysAwakeForAnIncompleteJobOnlyUntilItIsPaused(t *testing.T) {
 	if _, ok := b.next(); ok || !b.Busy() || b.pollDelay() != backfillBackoff[0] {
 		t.Fatalf("incomplete job lost its retry: ready=%t busy=%t delay=%v", ok, b.Busy(), b.pollDelay())
 	}
-	if _, _, err := backfillmeta.SetDesired(dir, j.Account, j.Profile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(dir, j.Account, j.Profile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := b.next(); ok || b.Busy() {

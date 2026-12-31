@@ -32,7 +32,7 @@ func TestSupersededWorkerThatIgnoresEOFIsReaped(t *testing.T) {
 	queueJob(t, dir)
 	b, _ := newTestBackfill(t, dir, childScript(t, "cat >/dev/null; sleep 30"), nil)
 	waitFor(t, "worker", b.Busy)
-	if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.Nudge()

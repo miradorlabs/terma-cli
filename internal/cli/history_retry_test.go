@@ -84,7 +84,7 @@ func TestDroppedRecordsSurviveRetryAndResumeOnlyWithinJob(t *testing.T) {
 	}
 	for _, state := range []string{backfillmeta.DesiredPaused, backfillmeta.DesiredRunning} {
 		var changed bool
-		job, changed, err = backfillmeta.SetDesired(dir, job.Account, job.Profile, state)
+		job, changed, err = backfillmeta.SetDesired(dir, job.Account, job.Profile, state, nil)
 		if err != nil || !changed {
 			t.Fatalf("set %s err=%v", state, err)
 		}
@@ -202,7 +202,7 @@ func TestPersistedWaitBlocksNewWorkersWithoutPreemptingTheOwner(t *testing.T) {
 	if code, _ := exitCodeOf(err); code != ExitYielded || fx.holdingsCalls() != 0 {
 		t.Fatalf("a new worker ignored the wait: %v lookups=%d", err, fx.holdingsCalls())
 	}
-	if _, _, err := backfillmeta.SetDesired(fx.stateDir, fx.account, j.Profile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(fx.stateDir, fx.account, j.Profile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.stillValid(); !errors.Is(err, history.ErrYielded) {
@@ -248,7 +248,7 @@ func TestOfflineDeferralsPersistPerPhaseAndJob(t *testing.T) {
 		}
 	}
 	for _, state := range []string{backfillmeta.DesiredPaused, backfillmeta.DesiredRunning} {
-		if _, changed, err := backfillmeta.SetDesired(dir, job.Account, job.Profile, state); err != nil || !changed {
+		if _, changed, err := backfillmeta.SetDesired(dir, job.Account, job.Profile, state, nil); err != nil || !changed {
 			t.Fatalf("set %s: %v", state, err)
 		}
 	}
@@ -293,7 +293,7 @@ func TestSupersededHistoryRetryYields(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	s := &supervisedRun{app: &App{stateDir: dir}, job: job, account: job.Account, profile: job.Profile, cancel: cancel}
-	if _, _, err := backfillmeta.SetDesired(dir, job.Account, job.Profile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(dir, job.Account, job.Profile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	_ = s.retry(history.RetryPhaseUpload).DeferRetry(history.PauseStateThrottled, time.Minute)

@@ -44,11 +44,15 @@ func (s *supervisedRun) afterRefusal(out *supervisedOutcome, sum history.Summary
 	after, refused := refusal(s.job.Refused, sum, complete)
 	if refused {
 		after.Whole = s.whole
+		if sum.SentSessions > 0 {
+			after.Failed = 0
+		}
+		after.Failed += countFailed(sum)
 	}
 	switch {
 	case !out.idle:
 		return after, false
-	case uploadErr != nil, rejected(sum):
+	case uploadErr != nil, rejected(sum), after.Failed >= history.MaxConsecutiveRejections:
 		return backfillmeta.Refusal{}, false
 	case !refused:
 		return after, false
@@ -66,7 +70,8 @@ func (s *supervisedRun) statusOutcome(sum history.Summary, err error, prev backf
 	s.whole = true
 	done, issues = uploadStatusOutcome(sum, err, prev)
 	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
-	return done && (!refused || rejected(sum)), issues
+	ends := rejected(sum) && classifySupervisedOutcome(sum, err, false, prev, true, s.job.Generation, false).idle
+	return done && (!refused || ends), issues
 }
 
 func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {

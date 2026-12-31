@@ -184,7 +184,7 @@ func TestBackfillClosesStdinWhenThePauseAdvancesTheGeneration(t *testing.T) {
 	queueJob(t, stateDir)
 	b, _ := newTestBackfill(t, stateDir, exe, nil)
 	waitFor(t, "the worker to start", b.Busy)
-	if _, _, err := backfillmeta.SetDesired(stateDir, bfAccount, bfProfile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(stateDir, bfAccount, bfProfile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.Nudge()

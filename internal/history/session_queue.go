@@ -175,7 +175,7 @@ func (l *routeLedger) failed(ctx context.Context, sp *routeSessionPlan, perm *Pe
 	if perm.Status == 0 {
 		return nil, nil
 	}
-	if l.b.rejected++; l.b.rejected >= maxConsecutiveRejections {
+	if l.b.rejected++; l.b.rejected >= MaxConsecutiveRejections {
 		reason := fmt.Sprintf("the server rejected %d sessions in a row (last: %s); fix the cause and run `terma history upload --retry-failed`", l.b.rejected, perm.Reason)
 		return &routeStop{skipReason: SkipSendFailed, reason: reason, settled: true}, nil
 	}

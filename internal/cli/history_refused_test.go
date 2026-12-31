@@ -745,3 +745,36 @@ func TestTheSameHistoryMeansTheSameFolders(t *testing.T) {
 		t.Error("relative agent folders under another folder count as the same history")
 	}
 }
+
+func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
+	sum := history.Summary{ProjectIssues: []history.ProjectIssue{{ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}}, Failed: make([]history.FailedSession, 3)}
+	s := &supervisedRun{}
+	first := supervisedOutcome{idle: true}
+	if s.job.Refused, _ = s.afterRefusal(&first, sum, nil, true); first.idle {
+		t.Fatal("ended after 3 rejected sessions")
+	}
+	sent := sum
+	sent.SentSessions = 1
+	arrives := supervisedOutcome{idle: true}
+	if after, _ := s.afterRefusal(&arrives, sent, nil, true); arrives.idle || after.Failed != 3 {
+		t.Errorf("ended %v with %d counted, want a new count after a session arrived", arrives.idle, after.Failed)
+	}
+	second := supervisedOutcome{idle: true}
+	if s.afterRefusal(&second, sum, nil, true); !second.idle {
+		t.Error("still tried again after 6 rejected sessions and none accepted")
+	}
+}
+
+func TestARefusedReportStaysOpenWhileASessionIsActive(t *testing.T) {
+	sum := history.Summary{
+		ProjectIssues:   []history.ProjectIssue{{ProjectLabel: "a", RefusedAt: time.Now()}, {ProjectLabel: "b", Rejected: true}},
+		SkippedSessions: map[string]int{history.SkipActive: 1},
+	}
+	if done, _ := (&supervisedRun{}).statusOutcome(sum, nil, backfillmeta.Status{}); done {
+		t.Error("reported as finished, but the upload is tried again for the active session")
+	}
+	sum.SkippedSessions = nil
+	if done, _ := (&supervisedRun{}).statusOutcome(sum, nil, backfillmeta.Status{}); !done {
+		t.Error("not reported as finished when the rejections end it")
+	}
+}

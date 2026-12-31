@@ -58,6 +58,7 @@ type Refusal struct {
 	Since  time.Time `json:"since"`
 	Reason string    `json:"reason"`
 	Whole  bool      `json:"whole,omitempty"`
+	Failed int       `json:"failed,omitempty"`
 }
 
 type savedJob struct {
@@ -156,12 +157,12 @@ func writeJob(root string, j Job) error {
 	return config.WriteFileAtomic(filepath.Join(root, JobFile), append(b, '\n'), 0o600)
 }
 
-func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
+func SetDesired(stateDir, account, profile, state string, match func(Job) bool) (Job, bool, error) {
 	if !JobExists(stateDir, account, profile) {
 		return Job{}, false, nil
 	}
 	j, err := UpdateJob(stateDir, account, profile, func(j *Job, found bool) error {
-		if !found || j.DesiredState == DesiredIdle {
+		if !found || j.DesiredState == DesiredIdle || match != nil && !match(*j) {
 			return fs.ErrNotExist
 		}
 		if j.FirstGeneration == 0 {
