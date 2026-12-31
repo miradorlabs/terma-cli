@@ -106,10 +106,9 @@ func renderProjects(w io.Writer, v projectsView) {
 	var dests []destination.Destination
 	now := time.Now()
 	for _, t := range v.state.Projects {
-		if t.StateAt(now) == routing.Refused {
-			continue
+		if t.StateAt(now) == routing.Active {
+			dests = append(dests, names.destination(t))
 		}
-		dests = append(dests, names.destination(t))
 	}
 	if len(dests) == 0 {
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")

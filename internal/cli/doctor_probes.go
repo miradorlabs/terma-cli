@@ -60,7 +60,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 				return doctor.Delivery{}, err
 			}
 			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints}
-			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg), app.routingFacts(cfg).NameOf)
+			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg))
 			for _, f := range res.Failures {
 				d.Failures = append(d.Failures, doctorFailure(f, cfg.ServerKeySignIn))
 			}
@@ -196,7 +196,7 @@ func doctorFailure(f delivery.Failure, serverKey bool) doctor.Failure {
 	retired := refused && ingest.Retired()
 	credRefused := refused && ingest.KeyRefused() && !retired
 	signIn := credRefused && !serverKey
-	return doctor.Failure{ProjectID: f.ProjectID, Endpoint: f.Endpoint, Err: f.Err, Refused: refused,
+	return doctor.Failure{ProjectID: f.ProjectID, Destination: f.Destination, Endpoint: f.Endpoint, Err: f.Err, Refused: refused,
 		KeyRefused: credRefused && serverKey, Retired: retired,
 		SignInRefused: signIn && ingest.Status == http.StatusForbidden, TokenRefused: signIn && ingest.Status == http.StatusUnauthorized}
 }

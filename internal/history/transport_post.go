@@ -57,7 +57,7 @@ func inspectSuccess(status int, respBody []byte) error {
 	if rejected > 0 {
 		reason := fmt.Sprintf("gateway rejected %d record(s)", rejected)
 		if errMsg != "" {
-			reason += ": " + errMsg
+			reason += ": " + api.PlainWords(errMsg)
 		}
 		return &PermanentError{Status: status, Rejected: rejected, Reason: reason}
 	}

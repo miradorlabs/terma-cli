@@ -6,13 +6,11 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/destination"
-	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -96,12 +94,11 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"mcp url", cfg.MCPURL},
 			}
 			if format == output.FormatTable {
-				routes := app.routingFacts(cfg)
-				rows = append(rows, [2]string{"saved destination", destination.Resolved(cfg, cfg.Project).SavedAs(app.sending(cfg, routes))})
+				rows = append(rows, [2]string{"saved destination", destination.Resolved(cfg, cfg.Project).SavedName()})
 				if override != "" {
 					rows = append(rows, [2]string{"requested project", override})
 				}
-				if cfg.APIKey == "" && !cfg.ServerKeySignIn && routes.ActiveAccount == "" {
+				if lane, active := app.profileIdentity(cfg); cfg.APIKey == "" && !cfg.ServerKeySignIn && (lane == "" || !active) {
 					authMode = "not signed in"
 				}
 			} else {
@@ -111,17 +108,6 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
 	}
-}
-
-func (app *App) sending(cfg *config.Config, routes *doctor.Routing) bool {
-	return routes.Sending(time.Now()) && (!cfg.ServerKeySignIn || app.storedKeys("", cfg.Project) != "")
-}
-
-func (app *App) savedDestination(name string, p *config.Profile) string {
-	overrides := app.configOverrides()
-	overrides.Profile = name
-	cfg, err := config.Load(app.dir, app.stateDir, overrides)
-	return destination.Saved(p).SavedAs(err == nil && app.sending(cfg, app.routingFacts(cfg)))
 }
 
 func (app *App) newConfigProfilesCommand() *cobra.Command {
@@ -153,7 +139,7 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				p := file.Profiles[name]
 				value := cmp.Or(p.OrganizationName, p.OrganizationID)
 				if format == output.FormatTable {
-					value = app.savedDestination(name, p)
+					value = destination.Saved(p).SavedName()
 				}
 				rows = append(rows, []string{marker, name, value})
 			}

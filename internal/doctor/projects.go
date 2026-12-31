@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"cmp"
-	"slices"
 	"strings"
 	"time"
 
@@ -33,19 +32,6 @@ func (r Routing) destination(t routing.Project) destination.Destination {
 }
 
 func (r Routing) label(t routing.Project) string { return r.destination(t).Name() }
-
-func (r Routing) NameOf(projectID string) string {
-	for _, t := range r.State.Projects {
-		if t.ProjectID == projectID && t.Personal {
-			return destination.UserProfile
-		}
-	}
-	return projectID
-}
-
-func (r Routing) Sending(now time.Time) bool {
-	return !r.unusable() && slices.ContainsFunc(r.State.Projects, func(t routing.Project) bool { return t.StateAt(now) == routing.Active })
-}
 
 func (r Routing) setupFix() string {
 	if r.ServerKey {

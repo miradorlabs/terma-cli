@@ -110,7 +110,7 @@ type Delivery struct {
 }
 
 type Failure struct {
-	ProjectID, Endpoint                                       string
+	ProjectID, Destination, Endpoint                          string
 	Err                                                       error
 	Refused, KeyRefused, SignInRefused, TokenRefused, Retired bool
 }
@@ -346,7 +346,7 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
 		}
 		for _, f := range res.Failures {
-			others = append(others, "events for another destination were not delivered: "+f.ProjectID+" "+describeFailure(f))
+			others = append(others, "events for another destination were not delivered: "+cmp.Or(f.Destination, f.ProjectID)+" "+describeFailure(f))
 		}
 		othersFix = failureFix(res.Failures[0])
 	}

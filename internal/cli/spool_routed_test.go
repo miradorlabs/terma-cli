@@ -30,7 +30,7 @@ func TestDescribeFlushRoutedClauses(t *testing.T) {
 		Unrouted:   1,
 		Unroutable: 3,
 		Discarded:  4,
-	}, "terma setup", nil)
+	}, "terma setup")
 	if delivered != "2 events" {
 		t.Fatalf("delivered = %q", delivered)
 	}

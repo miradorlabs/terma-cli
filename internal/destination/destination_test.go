@@ -44,14 +44,13 @@ func TestResolved(t *testing.T) {
 	}
 }
 
-func TestSavedAs(t *testing.T) {
+func TestSavedName(t *testing.T) {
 	t.Parallel()
 	person := Saved(&config.Profile{Project: id, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"})
 	for want, got := range map[string]string{
-		UserProfile:                            person.SavedAs(true),
-		UserProfile + " (nothing is sent now)": person.SavedAs(false),
-		"none":                                 Saved(&config.Profile{}).SavedAs(false),
-		"Acme › Web":                           Saved(&config.Profile{Project: id, ProjectName: "Web", OrganizationName: "Acme", ServerKeySignIn: true}).SavedAs(true),
+		UserProfile:  person.SavedName(),
+		"none":       Saved(&config.Profile{}).SavedName(),
+		"Acme › Web": Saved(&config.Profile{Project: id, ProjectName: "Web", OrganizationName: "Acme", ServerKeySignIn: true}).SavedName(),
 	} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)

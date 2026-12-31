@@ -21,7 +21,7 @@ func matchSetupWorkspace(ws workspace, wantOrg orgRef, wantProject string) error
 		return fmt.Errorf("--org %s does not match your user profile", wantOrg)
 	}
 	if wantProject != "" && wantProject != ws.project.ID {
-		return fmt.Errorf("--project %s does not match your user profile", wantProject)
+		return fmt.Errorf("--project %s does not match your user profile: leave out --project and TERMA_PROJECT_ID", wantProject)
 	}
 	return nil
 }

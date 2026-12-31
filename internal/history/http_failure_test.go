@@ -2,6 +2,7 @@ package history
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -15,5 +16,12 @@ func TestHTTPFailureRewordsAMissingDestination(t *testing.T) {
 		if got := formatHTTPFailure(http.StatusForbidden, []byte(body)); got != want {
 			t.Errorf("%q: %q, want %q", body, got, want)
 		}
+	}
+}
+
+func TestPartialSuccessRewordsAMissingDestination(t *testing.T) {
+	err := inspectSuccess(http.StatusOK, encodePartialSuccess(3, "organization not accessible"))
+	if err == nil || !strings.HasSuffix(err.Error(), "gateway rejected 3 record(s): you do not have access") {
+		t.Fatalf("partial success = %v", err)
 	}
 }

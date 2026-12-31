@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
@@ -98,7 +99,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 	if len(sum.ProjectIssues) > 0 {
 		fmt.Fprintln(w, "Upload issues:")
 		for _, issue := range sum.ProjectIssues {
-			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, issue.Reason)
+			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, api.PlainWords(issue.Reason))
 		}
 	}
 	if len(sum.Failed) > 0 {
@@ -108,7 +109,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 			if f.Previously {
 				prev = " [previous run]"
 			}
-			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, f.Reason)
+			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, api.PlainWords(f.Reason))
 		}
 	}
 	if len(sum.Failed) > 0 || sum.SkippedSessions[history.SkipFailedPreviously] > 0 {

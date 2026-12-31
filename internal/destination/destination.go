@@ -71,12 +71,9 @@ func (d Destination) Detail() string {
 	return label
 }
 
-func (d Destination) SavedAs(sending bool) string {
-	switch {
-	case !d.Person && d.ProjectID == "" && d.Project == "":
+func (d Destination) SavedName() string {
+	if !d.Person && d.ProjectID == "" && d.Project == "" {
 		return "none"
-	case !sending:
-		return d.Name() + " (nothing is sent now)"
 	}
 	return d.Name()
 }
