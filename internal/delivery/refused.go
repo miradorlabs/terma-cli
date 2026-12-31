@@ -73,7 +73,11 @@ func ship(ctx context.Context, flushEnd time.Time, send sendFunc, all []spool.Ev
 		if i == 0 && len(fresh) == 0 {
 			reqCtx = ctx
 		}
-		if !goOn || len(again) >= barrenLimit || out.spent(reqCtx) {
+		late := out.spent(reqCtx)
+		if !goOn || len(again) >= barrenLimit || late {
+			if late {
+				refusedBefore[i].RefusedAt = time.Time{}
+			}
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}

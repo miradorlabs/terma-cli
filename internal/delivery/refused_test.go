@@ -840,12 +840,19 @@ func TestAServerKeyReplacedDuringASplitStopsIt(t *testing.T) {
 }
 
 func TestAnEventThatRunsOutOfTimeRejoinsTheOthers(t *testing.T) {
+	for _, answer := range []time.Duration{10 * time.Second, 14 * time.Second} {
+		t.Run(answer.String(), func(t *testing.T) { rejoins(t, answer) })
+	}
+}
+
+func rejoins(t *testing.T, answer time.Duration) {
+	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		slow := func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 			select {
 			case <-ctx.Done():
 				return events, ctx.Err()
-			case <-time.After(10 * time.Second):
+			case <-time.After(answer):
 				return events, nil
 			}
 		}
