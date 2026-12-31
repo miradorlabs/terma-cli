@@ -11,12 +11,16 @@ type History struct {
 	Reason      string
 	Profile     string
 	Stopped     bool
+	SignIn      bool
 	NextAttempt time.Time
 }
 
 func (h History) Check() Check {
 	if h.Stopped {
 		return Check{Status: Warn, Detail: "paused after a week of refusals: " + h.Reason, Fix: "once the project accepts uploads, run `terma history resume --profile " + quoted(h.Profile) + "`"}
+	}
+	if h.SignIn {
+		return Check{Status: Warn, Detail: "refused, and waiting for a sign-in: " + h.Reason, Fix: "run `terma setup`"}
 	}
 	detail := "refused, will retry"
 	if h.NextAttempt.After(time.Now()) {

@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -77,6 +78,9 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
 		_, refused := refusal(backfillmeta.Refusal{}, sum, true)
 		left := refused || sum.SkippedSessions[history.SkipActive]+sum.SkippedSessions[history.SkipUnreadable]+sum.UnreadableRoots+sum.RetryableDiscoveryBlocked > 0
+		for reason := range sum.SkippedSegments {
+			left = left || strings.HasPrefix(reason, history.SkipProjectBlockedPrefix)
+		}
 		if left && jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
 			return false, issues
 		}
@@ -99,5 +103,5 @@ func (app *App) refusedHistory(cfg *config.Config) *doctor.History {
 	if err != nil || !found || job.Refused.Since.IsZero() || jobSetupChanged(job, cfg, lane) {
 		return nil
 	}
-	return &doctor.History{Reason: job.Refused.Reason, Profile: job.Profile, Stopped: job.DesiredState == backfillmeta.DesiredPaused, NextAttempt: job.NextAttemptAt}
+	return &doctor.History{Reason: job.Refused.Reason, Profile: job.Profile, Stopped: job.DesiredState == backfillmeta.DesiredPaused, SignIn: job.WaitState == backfillmeta.StatePausedAuth, NextAttempt: job.NextAttemptAt}
 }

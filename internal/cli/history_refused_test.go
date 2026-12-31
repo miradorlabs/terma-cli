@@ -15,6 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -108,9 +109,10 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			if wait := time.Until(st.NextAttemptAt); err != nil || !st.Queued || wait < 50*time.Minute || wait > 70*time.Minute || !strings.Contains(st.LastError, "not now") {
 				t.Errorf("status = %+v (%v), want another try in an hour", st, err)
 			}
-			for _, command := range []string{"status", "doctor"} {
-				if out, _ := runTerma(t, command); !strings.Contains(out, "history") || !strings.Contains(out, "not now") {
-					t.Errorf("%s does not show the refused history upload:\n%s", command, out)
+			at := st.NextAttemptAt.Local().Format(time.Kitchen)
+			for _, args := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
+				if out, _ := runTerma(t, args...); !strings.Contains(out, "not now") || !strings.Contains(out, at) {
+					t.Errorf("%v does not show the refused history upload and its next try at %s:\n%s", args, at, out)
 				}
 			}
 			on.Store(false)
@@ -604,6 +606,55 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	} {
 		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
+		}
+	}
+}
+
+func TestAStreamedUploadBesideABlockedProjectLeavesTheRefusedReportOpen(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	var finished atomic.Int32
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		if n.Kind == "finished" {
+			finished.Add(1)
+		}
+		return http.StatusNoContent
+	})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
+		for i := range s.Projects {
+			if s.Projects[i].ProjectID == "project-a" {
+				s.Projects[i].Refusals = 1
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _ = termaRun{}.exec(t, "history", "upload", "--json-stream")
+	if n := finished.Load(); n != 0 {
+		t.Errorf("%d projects were told that the upload finished while project-a waits", n)
+	}
+}
+
+func TestARefusalWaitingForASignInAsksForIt(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden})
+	queueHistory(t)
+	supervisedPass(t, fx)
+	if _, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, "default", func(j *backfillmeta.Job, _ bool) error {
+		j.WaitState, j.NextAttemptAt = backfillmeta.StatePausedAuth, time.Now().Add(time.Minute)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"status"}, {"doctor"}, {"history", "status"}} {
+		out, _ := runTerma(t, args...)
+		if !strings.Contains(out, "not now") || strings.Contains(out, "will retry") || !strings.Contains(out, "terma setup") {
+			t.Errorf("%v promises a retry that needs a sign-in:\n%s", args, out)
 		}
 	}
 }

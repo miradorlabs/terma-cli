@@ -130,7 +130,7 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	fmt.Fprintf(w, "Background upload for profile %s: %s\n", st.Profile, st.State)
 	fmt.Fprintf(w, "  Sent: %d session(s), %s\n", st.SessionsDone, formatBytes(st.BytesSent))
 	if !st.Refused.Since.IsZero() {
-		h := doctor.History{Reason: st.Refused.Reason, Profile: st.Profile, Stopped: st.DesiredState == backfillmeta.DesiredPaused, NextAttempt: st.NextAttemptAt}
+		h := doctor.History{Reason: st.Refused.Reason, Profile: st.Profile, Stopped: st.DesiredState == backfillmeta.DesiredPaused, SignIn: st.State == backfillmeta.StatePausedAuth, NextAttempt: st.NextAttemptAt}
 		check := h.Check()
 		fmt.Fprintf(w, "  Server: %s\n", check.Detail)
 		if h.Stopped {
