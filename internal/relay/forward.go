@@ -133,6 +133,9 @@ func (s *sender) loop() {
 		s.scanAfter = nil
 		s.scanFound = false
 		s.scanWait = false
+		s.mu.Lock()
+		s.paused = nil
+		s.mu.Unlock()
 	}
 	sleep := func(d time.Duration) bool {
 		t := time.NewTimer(d)

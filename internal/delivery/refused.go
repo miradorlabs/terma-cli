@@ -69,7 +69,11 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
-		allowed, err := out.try(searchCtx, send, refusedBefore[i:i+1])
+		reqCtx := searchCtx
+		if i == 0 && len(fresh) == 0 {
+			reqCtx = ctx
+		}
+		allowed, err := out.try(reqCtx, send, refusedBefore[i:i+1])
 		switch {
 		case err == nil:
 			continue
@@ -77,6 +81,9 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 			e.RefusedAt, out.refusal = now, err
 		default:
 			out.err, goOn = err, false
+			if ingest, ok := errors.AsType[*IngestError](err); ok && ingest.RetryLater {
+				e.RefusedAt = time.Time{}
+			}
 		}
 		if len(allowed) > 0 {
 			again = append(again, e)

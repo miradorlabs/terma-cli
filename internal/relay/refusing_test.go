@@ -485,3 +485,46 @@ func TestTheOldestRecordIsTriedAgainWhileItsKindKeepsFailing(t *testing.T) {
 		}
 	})
 }
+
+func TestAPolicyChangeReachesRecordsWhoseKindIsPaused(t *testing.T) {
+	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		cloud := &fakeCloud{got: map[string]int{}, answer: func(body string) (int, error) {
+			if strings.Contains(body, "rec-") {
+				return http.StatusInternalServerError, nil
+			}
+			return http.StatusOK, nil
+		}}
+		routed := queueLayouts[0]
+		for _, name := range records(0, 20) {
+			if err := routed.put(outbox{dir: dir}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s1", name))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		opts := Options{Dir: dir, Token: token, HTTP: &http.Client{Transport: cloud}, Grace: time.Second}
+		routed.opts(&opts)
+		r := newRelay(opts)
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { r.Run(ctx); close(done) }()
+		defer func() { cancel(); <-done }()
+		for range 30 {
+			r.deliverMu.Lock()
+			routed.send(r, &part{signal: Metrics, records: 1, account: accountA, msg: oneSessionMetric("s1", "metric")})
+			r.deliverMu.Unlock()
+			time.Sleep(10 * time.Second)
+		}
+		router := opts.Router.(*stubRouter)
+		router.mu.Lock()
+		router.recheckFn = func(string, string) Rechecker {
+			return stubRechecker{entryFn: func(Queued) Rechecked { return Rechecked{Verdict: Discard} }}
+		}
+		router.mu.Unlock()
+		posts := cloud.posts()
+		r.OnStateChange("enr_a")
+		time.Sleep(5 * time.Second)
+		if countFiles(t, dir) != 0 || cloud.posts() != posts {
+			t.Errorf("%d files left after %d more requests, want none and none", countFiles(t, dir), cloud.posts()-posts)
+		}
+	})
+}

@@ -741,3 +741,48 @@ func TestASignOutStopsTheHourlyTriesToo(t *testing.T) {
 		t.Errorf("%d requests, %d pending; want the second event kept after the sign-out", n, m.pending())
 	}
 }
+
+func TestAnEventRateLimitedOnItsHourlyTryRejoinsTheOthers(t *testing.T) {
+	var requests [][]string
+	answer := func(limit int) sendFunc {
+		return func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
+			var ids []string
+			for _, e := range events {
+				ids = append(ids, e.Name)
+			}
+			requests = append(requests, ids)
+			if len(requests) > limit {
+				return events, &IngestError{Status: http.StatusTooManyRequests, RetryLater: true}
+			}
+			return events, nil
+		}
+	}
+	old, now := spool.Event{Name: "old", RefusedAt: time.Now().Add(-2 * time.Hour)}, time.Now()
+	out := ship(t.Context(), answer(1), []spool.Event{old, {Name: "new-1"}}, false, 0, now)
+	if len(out.undone) != 1 || out.undone[0].Name != "old" {
+		t.Fatalf("%+v kept, want the old event", out.undone)
+	}
+	requests = nil
+	out = ship(t.Context(), answer(1), append(out.undone, spool.Event{Name: "new-2"}), true, 0, now.Add(time.Hour))
+	if len(out.undone) != 0 || len(requests) != 1 {
+		t.Errorf("%d requests, %d kept; want the old event sent with the new one", len(requests), len(out.undone))
+	}
+}
+
+func TestALoneRefusedEventGetsAWholeRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
+		defer cancel()
+		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+			select {
+			case <-ctx.Done():
+				return events, ctx.Err()
+			case <-time.After(14500 * time.Millisecond):
+				return events, nil
+			}
+		}, []spool.Event{{RefusedAt: time.Now().Add(-2 * time.Hour)}}, false, 0, time.Now())
+		if out.accepted != 1 {
+			t.Errorf("not accepted in 14.5 s: %v", out.err)
+		}
+	})
+}
