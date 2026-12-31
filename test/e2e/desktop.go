@@ -435,6 +435,8 @@ func (r *RunningApp) Snap(name string) {
 	}
 }
 
+const keptLogBytes = 1 << 20
+
 func (r *RunningApp) Keep(path string) {
 	if r.Debug == "" {
 		return
@@ -445,7 +447,7 @@ func (r *RunningApp) Keep(path string) {
 		}
 		data, err := os.ReadFile(p)
 		if err == nil {
-			_ = os.WriteFile(filepath.Join(r.Debug, filepath.Base(p)), data, 0o644)
+			_ = os.WriteFile(filepath.Join(r.Debug, filepath.Base(p)), data[max(0, len(data)-keptLogBytes):], 0o644)
 		}
 		return nil
 	})
@@ -509,5 +511,23 @@ func (r *RunningApp) Key(name string) {
 
 func (r *RunningApp) Window() string {
 	out, _ := desktopUI(r.t, "dump", r.PID)
-	return out
+	return withoutMenuBar(out)
+}
+
+func withoutMenuBar(tree string) string {
+	depth := func(line string) int { return len(line) - len(strings.TrimLeft(line, " ")) }
+	var out strings.Builder
+	menu := -1
+	for line := range strings.Lines(tree) {
+		if menu >= 0 && depth(line) > menu {
+			continue
+		}
+		menu = -1
+		if strings.HasPrefix(strings.TrimLeft(line, " "), "AXMenuBar |") {
+			menu = depth(line)
+			continue
+		}
+		out.WriteString(line)
+	}
+	return out.String()
 }

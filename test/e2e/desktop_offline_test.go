@@ -421,3 +421,39 @@ await test("What type of work do you do?\nCustomize ChatGPT to fit the way you w
 		t.Fatalf("Codex composer: %v\n%s", err, out)
 	}
 }
+
+func TestClaudeDesktopWelcomeOffline(t *testing.T) {
+	welcome, session := []string{"Continue"}, []string{"New session"}
+	for _, tc := range []struct {
+		name    string
+		screens [][]string
+		wantErr string
+	}{
+		{"straight to a session", [][]string{welcome, session}, ""},
+		{"asks for a role", [][]string{welcome, {"Select your role"}, {"Engineering"}, {"Continue"}, session}, ""},
+		{"asks for a role it does not offer", [][]string{welcome, {"Select your role"}, {"Other"}, session}, "no Engineering"},
+		{"asks something new", [][]string{welcome, {"Choose a theme"}}, "neither"},
+		{"no welcome", [][]string{{"Sign in"}}, "no Continue"},
+	} {
+		at := 0
+		press := func(label string, _ time.Duration) bool {
+			if !slices.Contains(tc.screens[at], label) {
+				return false
+			}
+			at++
+			return true
+		}
+		window := func() string { return "AXButton | " + strings.Join(tc.screens[at], "\nAXButton | ") }
+		err := claudeDesktopWelcome(press, window, 0)
+		if tc.wantErr == "" && (err != nil || at != len(tc.screens)-1) || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: %v, at %q", tc.name, err, tc.screens[at])
+		}
+	}
+}
+
+func TestDesktopWindowLeavesOutTheMenuBarOffline(t *testing.T) {
+	tree := "AXApplication | Claude\n AXWindow | Claude\n  AXButton | Continue\n AXMenuBar | \n  AXMenuBarItem | Help\n   AXMenu | \n AXWindow | Second\n"
+	if got, want := withoutMenuBar(tree), "AXApplication | Claude\n AXWindow | Claude\n  AXButton | Continue\n AXWindow | Second\n"; got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

@@ -269,8 +269,18 @@ jobs:
           TERMA_E2E_UNCLASSIFIED: note
           TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'claude-desktop' && matrix.version || '' }}
           TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'codex-desktop' && matrix.version || '' }}
+          TERMA_E2E_DESKTOP_DEBUG: ${{ matrix.harness == 'claude-desktop' && format('{0}/desktop-debug', runner.temp) || '' }}
           TESTS: ${{ matrix.tests }}
         run: ./bin/e2e.test -test.v -test.timeout 40m -test.run "$TESTS"
+      # What Claude Desktop's window showed and its logs, to see where a failed capture got stuck.
+      - name: Upload the window's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-debug-${{ matrix.harness }}-${{ matrix.version }}
+          path: ${{ runner.temp }}/desktop-debug
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload the profiles
         if: always()
         uses: actions/upload-artifact@v7

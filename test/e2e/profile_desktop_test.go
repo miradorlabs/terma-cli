@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -80,9 +81,10 @@ func TestClaudeDesktopProfile(t *testing.T) {
 
 		r := LaunchDesktopApp(t, forLaunch, nil)
 		r.Snap("1-launched")
-		if !r.Press("Continue", 90*time.Second) {
-			r.Snap("2-no-continue")
-			t.Log("no Continue on Desktop's welcome screen; going on")
+		defer r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
+		if err := claudeDesktopWelcome(r.Press, r.Window, time.Minute); err != nil {
+			r.Snap("2-not-welcomed")
+			t.Logf("%v; going on", err)
 		}
 		time.Sleep(5 * time.Second)
 		r.Snap("2-welcomed")
@@ -106,12 +108,10 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		if !waitCalls(&agentCalls, 3*time.Minute, func(n int) {
 			r.Snap(fmt.Sprintf("4-waiting-%d", n))
 		}) {
-			r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 			t.Fatalf("Desktop's Code session sent its provider nothing:\n%s", tail(r.Window(), 4000))
 		}
 		time.Sleep(15 * time.Second)
 		r.Snap("5-replied")
-		r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 
 		agent, agentPath := desktopAgent(r, func(argv []string) bool {
 			return strings.Contains(argv[0], "/claude-code/") && filepath.Base(argv[0]) == "claude"
@@ -143,13 +143,34 @@ func TestClaudeDesktopProfile(t *testing.T) {
 			"account's OAuth token where this run has claude-desktop-3p and the gateway.")
 		RecordNote(t, b, loginNote())
 		RecordNote(t, b, "The session was started through the app's window, through the accessibility API: the welcome screen's Continue, "+
-			"a New Claude Code Session link (claude://code/new) with the prompt and the repository, the folder's Trust workspace, and Send.")
+			"a role where the build asks for one (Engineering), a New Claude Code Session link (claude://code/new) with the prompt and the repository, the folder's Trust workspace, and Send.")
 		RecordNote(t, b, "The fixture answered the gateway's model list (GET /v1/models, which Desktop asks before it offers a session) "+
 			"with the three models the aliases of Claude Code "+pin.Version+" resolve to: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5.")
 		RecordNote(t, b, "The app reached everything but the model through the recording proxy, whose CA the machine trusted, as a company's "+
 			"inspecting proxy is: each request was answered locally and empty, but the Claude Code build Desktop downloads on its first "+
 			"session, which was a copy fetched from the same URL and checked against the checksum the release pins.")
 	})
+}
+
+func claudeDesktopWelcome(press func(label string, timeout time.Duration) bool, window func() string, timeout time.Duration) error {
+	if !press("Continue", 90*time.Second) {
+		return errors.New("no Continue on Desktop's welcome screen")
+	}
+	for deadline := time.Now().Add(timeout); ; time.Sleep(time.Second) {
+		switch shown := window(); {
+		case strings.Contains(shown, "| New session"):
+			return nil
+		case strings.Contains(shown, "| Select your role"):
+			for _, label := range []string{"Select your role", "Engineering", "Continue"} {
+				if !press(label, 30*time.Second) {
+					return fmt.Errorf("no %s to press where Desktop asks what kind of work you do", label)
+				}
+			}
+			return nil
+		case time.Now().After(deadline):
+			return errors.New("neither a new session nor a question Desktop is known to ask came after its welcome screen")
+		}
+	}
 }
 
 const codexComposer = `timeout => new Promise(resolve => {
