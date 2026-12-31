@@ -33,13 +33,17 @@ func refusedContent(err error) bool {
 
 func setAside(e spool.Event, now time.Time) bool {
 	next := e.RefusedAt.Add(refusedRetry)
-	return now.Before(next) && next.Before(cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge))
+	return now.Before(next) && next.Before(lastTry(e))
+}
+
+func lastTry(e spool.Event) time.Time {
+	return cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge - 10*time.Minute)
 }
 
 func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
 	var fresh, refusedBefore []spool.Event
 	for _, e := range all {
-		if e.RefusedAt.IsZero() {
+		if e.RefusedAt.IsZero() || !now.Before(lastTry(e)) {
 			fresh = append(fresh, e)
 		} else {
 			refusedBefore = append(refusedBefore, e)

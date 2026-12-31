@@ -86,7 +86,7 @@ func (r Router) Flush(ctx context.Context, s *spool.Spool, cfg *config.Config, f
 		r: r, s: s, cfg: cfg, force: force, now: now, res: &res, http: httpClient,
 		serverKey: serverKey, account: account,
 		failed: map[string]bool{}, waiting: map[string]bool{}, accepted: map[string]bool{},
-		extra:  map[string]int{},
+		extra: map[string]int{}, keyGens: map[string]uint64{},
 		routes: routeCache{}, profiles: map[string]*config.Config{},
 	}
 	fr := s.Flush(ctx, spool.SenderFunc(p.routed), spool.FlushOptions{Force: force, MinInterval: minInterval, Now: now})
@@ -115,6 +115,7 @@ type pass struct {
 	account                   string
 	failed, waiting, accepted map[string]bool
 	extra                     map[string]int
+	keyGens                   map[string]uint64
 	routes                    routeCache
 	profiles                  map[string]*config.Config
 	prunedNoDest              bool

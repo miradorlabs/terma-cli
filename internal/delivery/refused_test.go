@@ -606,7 +606,8 @@ func TestEventsSetAsideLeaveTimeForOtherProjects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
-		events := []spool.Event{{RefusedAt: time.Now()}, {RefusedAt: time.Now()}, {RefusedAt: time.Now()}}
+		aside := spool.Event{Time: time.Now(), RefusedAt: time.Now()}
+		events := []spool.Event{aside, aside, aside}
 		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 			select {
 			case <-ctx.Done():
@@ -678,14 +679,24 @@ func TestASearchCutShortStillReportsTheRefusal(t *testing.T) {
 	})
 }
 
-func TestASignOutDuringASplitStopsTheNextBatchToo(t *testing.T) {
+func TestASignInChangeDuringASplitStopsTheNextBatchToo(t *testing.T) {
+	t.Run("signed out", func(t *testing.T) {
+		nextBatchStops(t, func(p *config.Profile) { p.SetServerKeySignIn(false, routedAuth) })
+	})
+	t.Run("another project", func(t *testing.T) {
+		nextBatchStops(t, func(p *config.Profile) { p.Project = "p2"; p.ServerKeyGeneration++ })
+	})
+}
+
+func nextBatchStops(t *testing.T, change func(*config.Profile)) {
+	t.Helper()
 	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
-	signIn := func(on bool) {
-		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
+	update := func(change func(*config.Profile)) {
+		if err := config.UpdateProfile(m.config, config.DefaultProfile, change); err != nil {
 			t.Error(err)
 		}
 	}
-	signIn(true)
+	update(func(p *config.Profile) { p.SetServerKeySignIn(true, routedAuth); p.Project = "p1" })
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +706,7 @@ func TestASignOutDuringASplitStopsTheNextBatchToo(t *testing.T) {
 		case 1, 2:
 			w.WriteHeader(http.StatusInternalServerError)
 		case 4:
-			signIn(false)
+			update(change)
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -709,7 +720,7 @@ func TestASignOutDuringASplitStopsTheNextBatchToo(t *testing.T) {
 		r.Flush(t.Context(), m.spool, cfg, true, 0)
 	}
 	if n := posts.Load(); n != 4 || m.pending() != 1 {
-		t.Errorf("%d requests, %d pending; want the last event kept after the sign-out", n, m.pending())
+		t.Errorf("%d requests, %d pending; want the last event kept after the sign-in changed", n, m.pending())
 	}
 }
 
@@ -757,7 +768,7 @@ func TestAnEventRateLimitedOnItsHourlyTryRejoinsTheOthers(t *testing.T) {
 			return events, nil
 		}
 	}
-	old, now := spool.Event{Name: "old", RefusedAt: time.Now().Add(-2 * time.Hour)}, time.Now()
+	old, now := spool.Event{Name: "old", Time: time.Now(), RefusedAt: time.Now().Add(-2 * time.Hour)}, time.Now()
 	out := ship(t.Context(), answer(1), []spool.Event{old, {Name: "new-1"}}, false, 0, now)
 	if len(out.undone) != 1 || out.undone[0].Name != "old" {
 		t.Fatalf("%+v kept, want the old event", out.undone)
@@ -780,7 +791,7 @@ func TestALoneRefusedEventGetsAWholeRequest(t *testing.T) {
 			case <-time.After(14500 * time.Millisecond):
 				return events, nil
 			}
-		}, []spool.Event{{RefusedAt: time.Now().Add(-2 * time.Hour)}}, false, 0, time.Now())
+		}, []spool.Event{{Time: time.Now(), RefusedAt: time.Now().Add(-2 * time.Hour)}}, false, 0, time.Now())
 		if out.accepted != 1 {
 			t.Errorf("not accepted in 14.5 s: %v", out.err)
 		}
@@ -831,7 +842,7 @@ func TestAnEventThatRunsOutOfTimeRejoinsTheOthers(t *testing.T) {
 				return events, nil
 			}
 		}
-		left := []spool.Event{{Name: "old", RefusedAt: time.Now().Add(-2 * time.Hour)}}
+		left := []spool.Event{{Name: "old", Time: time.Now(), RefusedAt: time.Now().Add(-2 * time.Hour)}}
 		for range 2 {
 			ctx, cancel := context.WithTimeout(t.Context(), 28*time.Second)
 			left = ship(ctx, slow, append(left, spool.Event{Name: "new"}), false, 0, time.Now()).undone
@@ -841,4 +852,24 @@ func TestAnEventThatRunsOutOfTimeRejoinsTheOthers(t *testing.T) {
 			t.Errorf("%+v kept after two passes, want none", left)
 		}
 	})
+}
+
+func TestRefusedEventsAboutToExpireGoTogether(t *testing.T) {
+	now := time.Now()
+	events := make([]spool.Event, 17)
+	for i := range events {
+		events[i] = spool.Event{EnqueuedAt: now.Add(time.Minute - spool.MaxAge), RefusedAt: now.Add(-2 * time.Hour)}
+	}
+	requests := 0
+	out := ship(t.Context(), func(_ context.Context, events []spool.Event) ([]spool.Event, error) {
+		requests++
+		return events, nil
+	}, events, false, 0, now)
+	if out.accepted != 17 || requests != 1 {
+		t.Errorf("%d of 17 accepted in %d requests, want all in one", out.accepted, requests)
+	}
+	soon := spool.Event{EnqueuedAt: now.Add(5*time.Minute - spool.MaxAge), RefusedAt: now.Add(4*time.Minute - refusedRetry)}
+	if setAside(soon, now) {
+		t.Error("an event with five minutes left still waits for its hourly try")
+	}
 }
