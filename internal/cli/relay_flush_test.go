@@ -96,6 +96,37 @@ func TestAQueueLeftByAnOutageIsFlushedAtItsRetryTime(t *testing.T) {
 	}
 }
 
+func TestAWindowThatPassedDoesNotHideTheNextOne(t *testing.T) {
+	t.Parallel()
+	c := newQueueClock(t)
+	c.queue()
+	c.q.spool.DestinationFailed("enrollment/removed", c.now.Add(-time.Hour))
+	c.flushesOver(3 * time.Hour)
+	due := c.q.spool.DestinationFailed("enrollment/a", c.now)
+	if n := c.flushesOver(due.Sub(c.now) - hookQueueEvery); n != 0 {
+		t.Fatalf("%d flushes before the retry time", n)
+	}
+	if n := c.flushesOver(2 * hookQueueEvery); n != 1 {
+		t.Fatalf("%d flushes once the retry time passed, want 1", n)
+	}
+}
+
+func TestEachOpenWindowGetsItsRetry(t *testing.T) {
+	t.Parallel()
+	c := newQueueClock(t)
+	c.queue()
+	later := c.q.spool.DestinationFailed("enrollment/later", c.now.Add(time.Hour))
+	sooner := c.q.spool.DestinationFailed("enrollment/sooner", c.now.Add(10*time.Minute))
+	for _, due := range []time.Time{sooner, later} {
+		if n := c.flushesOver(due.Sub(c.now) - hookQueueEvery); n != 0 {
+			t.Fatalf("%d flushes before the retry time", n)
+		}
+		if n := c.flushesOver(2 * hookQueueEvery); n != 1 {
+			t.Fatalf("%d flushes once the retry time passed, want 1", n)
+		}
+	}
+}
+
 func TestAQueueNothingCanSendIsTriedLessAndLess(t *testing.T) {
 	t.Parallel()
 	c := newQueueClock(t)

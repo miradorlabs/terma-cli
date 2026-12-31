@@ -92,10 +92,13 @@ func (s *Spool) NextAttempt() time.Time {
 	return next
 }
 
-func (s *Spool) NextRetry() time.Time {
+func (s *Spool) NextRetry(after time.Time) time.Time {
 	next := s.NextAttempt()
-	for _, w := range s.loadRetryWindows() {
-		if at := time.Unix(w.Next, 0); next.IsZero() || at.Before(next) {
+	if !after.Before(next) {
+		next = time.Time{}
+	}
+	for _, at := range s.RetryWindows(after) {
+		if next.IsZero() || at.Before(next) {
 			next = at
 		}
 	}

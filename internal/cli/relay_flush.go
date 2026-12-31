@@ -17,6 +17,7 @@ const (
 type hookQueue struct {
 	spool *spool.Spool
 	flush func()
+	tried time.Time
 	retry time.Time
 	next  time.Time
 	wait  time.Duration
@@ -28,15 +29,15 @@ func (q *hookQueue) check(now time.Time) {
 		q.next, q.wait = time.Time{}, 0
 		return
 	}
-	retry := q.spool.NextRetry()
-	if !retry.Equal(q.retry) {
+	retry := q.spool.NextRetry(q.tried)
+	if !retry.IsZero() && !retry.Equal(q.retry) {
 		q.retry, q.next, q.wait = retry, time.Time{}, 0
 	}
 	if now.Before(retry) || now.Before(q.next) || now.Sub(changed) < hookQueueSettled {
 		return
 	}
 	q.wait = min(max(2*q.wait, hookQueueMinWait), hookQueueMaxWait)
-	q.next = now.Add(q.wait)
+	q.next, q.tried = now.Add(q.wait), now
 	q.flush()
 }
 
