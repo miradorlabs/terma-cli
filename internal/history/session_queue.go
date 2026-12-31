@@ -16,7 +16,7 @@ const (
 	strikeCooldown        = 6 * time.Hour
 )
 
-var errWorkerStopped = errors.New("another upload worker stopped this project")
+var errWorkerStopped = errors.New("another upload worker stopped this one")
 
 type routeStop struct {
 	skipReason string

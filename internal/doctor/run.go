@@ -310,7 +310,7 @@ func (d *run) eventSpool() Check {
 		return Check{Status: Fail, Detail: "events cannot be written to the spool: " + s.WriteErr.Error(), Fix: "check permissions and free space on " + output.TildePath(d.env.StateDir)}
 	}
 	if d.projectID != "" && !d.env.Probes.Keys.has("", d.projectID) {
-		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a project key", n, d.destination()), Fix: d.env.Probes.signInFix()}
+		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a server key", n, d.destination()), Fix: d.env.Probes.signInFix()}
 	}
 	return Check{Status: Pass, Detail: fmt.Sprintf("%d queued, spool writable", n)}
 }
@@ -324,7 +324,7 @@ func (d *run) destination() string {
 
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if projectID != "" && !p.Keys.has("", projectID) {
-		return Check{Status: Skip, Inconclusive: true, Detail: "no sign-in or project key on this machine; nothing can be delivered", Fix: p.signInFix()}
+		return Check{Status: Skip, Inconclusive: true, Detail: "no sign-in or server key on this machine; nothing can be delivered", Fix: p.signInFix()}
 	}
 	res, err := p.Deliver(ctx)
 	if err != nil {
@@ -341,7 +341,7 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
 		}
 		for _, f := range res.Failures {
-			others = append(others, "another project's events were not delivered: "+f.ProjectID+" "+describeFailure(f))
+			others = append(others, "events for another destination were not delivered: "+f.ProjectID+" "+describeFailure(f))
 		}
 		othersFix = failureFix(res.Failures[0])
 	}

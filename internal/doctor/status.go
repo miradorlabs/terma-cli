@@ -174,14 +174,14 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				line += fmt.Sprintf(", delivery failing (retry at %s)", s.NextAttempt.Local().Format(time.Kitchen))
 				backendOK = false
 			} else if next, open := s.Windows[projectID]; open && projectID != "" {
-				line += fmt.Sprintf(", delivery failing for this project (retry at %s)", next.Local().Format(time.Kitchen))
+				line += fmt.Sprintf(", delivery failing (retry at %s)", next.Local().Format(time.Kitchen))
 				backendOK = false
 			}
 			if projectID != "" {
 				if key := keyOf(p.Keys, projectID); key != "" {
 					line += ", sent with " + key
 				} else {
-					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
+					line += ", no sign-in or server key (run `" + p.signInFix() + "`)"
 					backendOK = false
 				}
 			}
@@ -365,7 +365,7 @@ func PolicySummary(p config.Policy) string {
 	for i, raw := range p.Repositories {
 		entries[i] = entryLabel(p, raw)
 	}
-	scope := "sessions in the project's repositories (" + strings.Join(entries, ", ") + ")"
+	scope := "sessions in your policy's repositories (" + strings.Join(entries, ", ") + ")"
 	switch {
 	case p.Global():
 		scope = "every session on this machine"

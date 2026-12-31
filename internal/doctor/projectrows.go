@@ -112,7 +112,7 @@ func (r Routing) blockedLines() []Line {
 		n := r.Blocked[k]
 		what := fmt.Sprintf("%d %s", n, pick(n == 1, "record", "records"))
 		if kind, name, _ := strings.Cut(k, ":"); kind == "project" {
-			what += " for a project no longer set up"
+			what += " for a destination no longer set up"
 			if t, ok := r.State.Project(name); ok {
 				what = fmt.Sprintf("%d %s for %s", n, pick(n == 1, "record", "records"), r.label(t))
 			}

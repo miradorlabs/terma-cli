@@ -179,7 +179,7 @@ func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 		detail string
 	}{
 		"unwritable": {SpoolState{Open: true, WriteErr: errors.New("read-only file system")}, keyed, Fail, "cannot be written"},
-		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a project key"},
+		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a server key"},
 		"closed":     {SpoolState{}, keyed, Fail, "cannot open"},
 		"healthy":    {SpoolState{Open: true, Queued: 3}, keyed, Pass, "3 queued"},
 	} {
@@ -222,8 +222,8 @@ func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	for _, r := range rep.Rows {
 		rows[r.Label] = r.Value
 	}
-	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the project's repositories") ||
-		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or project key") {
+	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in your policy's repositories") ||
+		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or server key") {
 		t.Fatalf("rows = %v", rows)
 	}
 	fixes := map[string]bool{}
@@ -242,8 +242,8 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 		want Status
 		text string
 	}{
-		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the project's repositories"},
-		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to the project in the Terma web app"},
+		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in your policy's repositories"},
+		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to your collection policy in the Terma web app"},
 		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project recorded at setup (p9)"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -271,7 +271,7 @@ func TestProjectLabel(t *testing.T) {
 		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
 		{"a person's own sign-in", config.Config{Project: id, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
 		{"a server key's project named Personal", config.Config{Project: id, ProjectName: "Personal", OrganizationName: "Acme", ServerKeySignIn: true}, `project "Personal" (aaaaaaaa) in Acme`},
-		{"no project", config.Config{}, "your project"},
+		{"no project", config.Config{}, "this machine"},
 	} {
 		if c.name != "no project" {
 			c.cfg.Policy = config.Policy{ProjectID: id}
@@ -332,7 +332,7 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 			}
 			asks := false
 			for _, c := range rep.Checks {
-				asks = asks || strings.Contains(c.Fix, "to the project in the Terma web app")
+				asks = asks || strings.Contains(c.Fix, "to your collection policy in the Terma web app")
 			}
 			if asks != wantAsk {
 				t.Fatalf("%s mode: asks for the list = %v, rows %v", mode, asks, rep.Rows)

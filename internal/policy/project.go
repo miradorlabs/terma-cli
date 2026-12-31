@@ -16,7 +16,7 @@ import (
 
 const projectRefreshTimeout = 10 * time.Second
 
-var ErrOtherEnvironment = errors.New("the project was selected in another environment than this profile's")
+var ErrOtherEnvironment = errors.New("it was set up in another environment than this profile's")
 
 var ErrCredentialAccount = errors.New("stored sign-in belongs to another account")
 
@@ -62,7 +62,7 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 	}
 	pol, err := client.CollectionPolicy(ctx)
 	if err != nil {
-		return config.Policy{}, fmt.Errorf("fetch project %s's collection policy: %w", t.ProjectID, err)
+		return config.Policy{}, fmt.Errorf("fetch the collection policy: %w", err)
 	}
 	pol.OrganizationID, pol.AuthURL, pol.ProjectID = t.OrganizationID, t.AuthURL, t.ProjectID
 	if pol.Global() && config.PolicyStub() == "" {

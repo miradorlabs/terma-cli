@@ -23,9 +23,9 @@ const (
 )
 
 var (
-	errNoProject        = errors.New("project is no longer selected")
-	errOtherEnvironment = errors.New("project was selected in another environment")
-	errWrongAccount     = errors.New("project belongs to another account")
+	errNoProject        = errors.New("it is no longer set up")
+	errOtherEnvironment = errors.New("it was set up in another environment")
+	errWrongAccount     = errors.New("it belongs to another account")
 )
 
 type ProjectsDeps struct {

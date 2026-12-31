@@ -62,7 +62,7 @@ func (s State) enrollmentFor(t Project) (id string, epoch int64, err error) {
 		if d.Account == s.Account && d.OrganizationID == t.OrganizationID && d.AuthURL == t.AuthURL &&
 			d.ProjectID == t.ProjectID && d.Personal == t.Personal {
 			if t.Policy.Revision < d.Revision {
-				return "", 0, errors.New("the project's policy is an older revision than the one this account last had")
+				return "", 0, errors.New("the policy is an older revision than the one this account last had")
 			}
 			return d.EnrollmentID, d.Epoch + 1, nil
 		}

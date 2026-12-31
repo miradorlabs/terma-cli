@@ -155,7 +155,7 @@ func deferredDetail(sum history.Summary) string {
 		parts = append(parts, fmt.Sprintf("%d unreadable agent folder(s)", sum.UnreadableRoots))
 	}
 	if sum.RetryableDiscoveryBlocked > 0 {
-		parts = append(parts, fmt.Sprintf("%d session part(s) waiting on a project", sum.RetryableDiscoveryBlocked))
+		parts = append(parts, fmt.Sprintf("%d session part(s) waiting to be sent", sum.RetryableDiscoveryBlocked))
 	}
 	return "could not upload " + strings.Join(parts, ", ")
 }

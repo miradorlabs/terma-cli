@@ -61,7 +61,7 @@ func (e *Error) Superseded() bool {
 func (e *Error) Error() string {
 	msg := e.Message
 	if e.Code == "INVALID_ARGUMENT" && strings.Contains(msg, "missing X-Mirador-Project header") {
-		msg = "no project selected — run `terma setup` or pass --project"
+		msg = "Terma is not set up here — run `terma setup` or pass --project"
 	}
 	if e.OrgNotAccessible() {
 		msg = "you do not have access"

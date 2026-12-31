@@ -194,7 +194,7 @@ func HarnessCheck(reg *agents.Registry, verdicts []HarnessVerdict, otlpURL, proj
 	}
 	return Check{
 		Status: Fail,
-		Detail: detail + "; this repository does not route " + strings.Join(silent, ", ") + " to its project, so its sessions send nothing",
+		Detail: detail + "; this repository does not route " + strings.Join(silent, ", ") + " to Terma, so its sessions send nothing",
 		Fix:    "terma setup",
 	}
 }
@@ -270,9 +270,9 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	}
 	switch {
 	case projectID == "":
-		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no project is chosen, so no session is forwarded", Fix: "terma setup"}
+		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); nothing is set up, so no session is forwarded", Fix: "terma setup"}
 	case !keys.has("", projectID) && !slices.ContainsFunc(reg.With[agents.RelayExporter](), func(e agents.RelayExporter) bool { return keys.has(e.Name(), projectID) }):
-		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or key for this project on this machine, so its sessions wait", Fix: signInFix}
+		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or server key on this machine, so sessions wait", Fix: signInFix}
 	}
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }
@@ -287,7 +287,7 @@ func ProjectLabel(cfg *config.Config) string {
 		return UserProfile
 	}
 	if id == "" {
-		return "your project"
+		return "this machine"
 	}
 	label := "project " + id
 	if cfg.ProjectName != "" && cfg.Project == id {
@@ -314,9 +314,9 @@ func RepositoryCheck(policy config.Policy, project, gitDir string, repoErr error
 	case repoErr != nil:
 		return Check{Status: Fail, Detail: repoErr.Error()}
 	case !policy.Validated():
-		return Check{Status: Warn, Detail: "no project collection policy on this machine, so nothing is collected", Fix: "terma setup"}
+		return Check{Status: Warn, Detail: "no collection policy on this machine, so nothing is collected", Fix: "terma setup"}
 	case policy.Unset:
-		return Check{Status: Warn, Detail: cmp.Or(project, "your project") + " has no collection policy", Fix: NoPolicyStep}
+		return Check{Status: Warn, Detail: cmp.Or(project, "this machine") + " has no collection policy", Fix: NoPolicyStep}
 	case policy.AdmitsNone():
 		return Check{Status: Warn, Detail: "your policy lists no repositories", Fix: NoRepositoriesStep}
 	case gitDir == "":
@@ -325,9 +325,9 @@ func RepositoryCheck(policy config.Policy, project, gitDir string, repoErr error
 	id := config.Repository{Origin: gitx.RepositoryFS(gitDir)}
 	switch {
 	case id.Origin == "":
-		return Check{Status: Warn, Detail: "no origin a project could list (none, or a local path), so nothing here is collected"}
+		return Check{Status: Warn, Detail: "no origin a policy could list (none, or a local path), so nothing here is collected"}
 	case policy.Admits(id):
-		return Check{Status: Pass, Detail: id.Origin + " is in the project's repositories"}
+		return Check{Status: Pass, Detail: id.Origin + " is in your policy's repositories"}
 	}
 	if host, path, _ := strings.Cut(id.Origin, "/"); !strings.Contains(host, ".") && !strings.EqualFold(host, "localhost") {
 		return Check{Status: Warn,
@@ -336,6 +336,6 @@ func RepositoryCheck(policy config.Policy, project, gitDir string, repoErr error
 				"git remote set-url origin 'git@<real host>:" + strings.ReplaceAll(path, "'", `'\''`) + ".git' && " +
 				`git config core.sshCommand "ssh -i ~/.ssh/<your key> -o IdentitiesOnly=yes"`}
 	}
-	return Check{Status: Warn, Detail: id.Origin + " is not in the project's repositories, so nothing here is collected",
-		Fix: "add " + id.Origin + " to the project in the Terma web app"}
+	return Check{Status: Warn, Detail: id.Origin + " is not in your policy's repositories, so nothing here is collected",
+		Fix: "add " + id.Origin + " to your collection policy in the Terma web app"}
 }
