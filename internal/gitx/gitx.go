@@ -24,16 +24,24 @@ var errNoCommit = errors.New("no commit at HEAD")
 
 const AutoCommentChar = "auto"
 
-func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup string) {
-	out, _ := run(ctx, dir, "config", "--get-regexp", `^(core\.comment(char|string)|commit\.cleanup)$`)
+func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup, template string) {
+	out, _ := run(ctx, dir, "config", "--get-regexp", `^(core\.comment(char|string)|commit\.(cleanup|template))$`)
 	for line := range strings.SplitSeq(out, "\n") {
-		if key, value, _ := strings.Cut(line, " "); key == "commit.cleanup" {
+		switch key, value, _ := strings.Cut(line, " "); key {
+		case "commit.cleanup":
 			cleanup = value
-		} else {
+		case "commit.template":
+			template = value
+		default:
 			commentChar = value
 		}
 	}
-	return cmp.Or(commentChar, "#"), cleanup
+	if rest, ok := strings.CutPrefix(template, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			template = filepath.Join(home, rest)
+		}
+	}
+	return cmp.Or(commentChar, "#"), cleanup, template
 }
 
 func run(ctx context.Context, dir string, args ...string) (string, error) {

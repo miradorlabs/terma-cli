@@ -353,6 +353,12 @@ func TestTheRepositorysSubjectAboveATemplateIsStamped(t *testing.T) {
 	if got, committed := r.commit("true", "commit"); !committed || !strings.HasPrefix(got, "ABC-1 from the branch\nTicket: none\n\nAgent-Session-Id: sess-editor") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
 	}
+	gitOut(t, r.root, "config", "--unset", "commit.template")
+	r.edit()
+	if got, committed := r.commit("true", "-c", "commit.template="+form, "commit"); !committed || !strings.Contains(got, "Agent-Session-Id: sess-editor") {
+		t.Fatalf("a template from the command line: committed = %v:\n%s", committed, got)
+	}
+	gitOut(t, r.root, "config", "commit.template", form)
 	write("exit 0")
 	r.edit()
 	if got, committed := r.commit("true", "commit"); committed {
@@ -389,5 +395,24 @@ func TestAnAmendIsStampedAboveTheDiffWhateverTheCommentCharacter(t *testing.T) {
 	r.edit()
 	if got, committed := r.commit(":", "-c", "core.commentChar=;", "commit", "--amend", "-v"); !committed || !strings.HasPrefix(got, "first\n\nAgent-Session-Id: sess-editor") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnAbandonedCommitLeavesNoCopyOfTheDiff(t *testing.T) {
+	r := newAgentRepo(t)
+	form := filepath.Join(t.TempDir(), "form")
+	if err := os.WriteFile(form, []byte("Ticket: none\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.edit()
+	if got, committed := r.commit("false", "commit", "-v", "-t", form); committed {
+		t.Fatalf("committed:\n%s", got)
+	}
+	data, err := os.ReadFile(repohooks.DraftPath(filepath.Join(r.root, ".git")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "Ticket: none") || strings.Contains(string(data), "+line") {
+		t.Errorf("the draft holds the diff, or not the template:\n%s", data)
 	}
 }

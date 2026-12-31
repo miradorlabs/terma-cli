@@ -135,6 +135,17 @@ func Content(message, commentChar string) string {
 	return strings.Join(kept, "\n")
 }
 
+func AboveScissors(message, commentChar string) string {
+	end := 0
+	for line := range strings.SplitAfterSeq(message, "\n") {
+		if cutsHere(strings.TrimRight(line, "\r\n"), commentChar) {
+			return message[:end]
+		}
+		end += len(line)
+	}
+	return message
+}
+
 const autoCommentChars = "#;@!$%^&|:"
 
 func HintChar(message string) string {

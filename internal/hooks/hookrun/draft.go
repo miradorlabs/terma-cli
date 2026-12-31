@@ -3,6 +3,8 @@ package hookrun
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,23 +41,26 @@ func (e Env) takeDraft(r *Repo) (d draft, ok bool) {
 	if err != nil {
 		return draft{}, false
 	}
-	if err := os.Remove(path); err != nil {
-		e.Logf("commit draft: %v", err)
-	}
+	e.dropDraft(r)
 	return d, json.Unmarshal(data, &d) == nil
 }
 
-func templateOf(r *Repo, message string) string {
-	path := gitx.CommitTemplateFS(r.GitDir)
+func (e Env) dropDraft(r *Repo) {
+	if err := os.Remove(repohooks.DraftPath(r.GitDir)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		e.Logf("commit draft: %v", err)
+	}
+}
+
+func templateIn(prepared, root, path string) string {
 	if path == "" {
-		return message
+		return prepared
 	}
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(r.Root, path)
+		path = filepath.Join(root, path)
 	}
 	template, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(message, string(template)) {
-		return message
+	if err != nil || !strings.Contains(prepared, string(template)) {
+		return prepared
 	}
 	return string(template)
 }
@@ -78,7 +83,8 @@ func CommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	commentChar, cleanup := gitx.MessageSettings(ctx, r.Root)
+	commentChar, cleanup, template := gitx.MessageSettings(ctx, r.Root)
+	d.Template = templateIn(d.Template, r.Root, template)
 	if commentChar == gitx.AutoCommentChar {
 		commentChar = d.CommentChar
 	}

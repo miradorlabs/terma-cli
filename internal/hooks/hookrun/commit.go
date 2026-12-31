@@ -28,7 +28,7 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if err != nil || r.GitDir == "" {
 		return nil
 	}
-	_, _ = env.takeDraft(r)
+	env.dropDraft(r)
 	switch source {
 	case "merge", "squash":
 		return nil
@@ -54,7 +54,7 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if wait && repohooks.StampsAfterEditor(r.GitDir) {
 		d := draft{Source: source, CommentChar: hintChar, credit: c}
 		if source == "template" {
-			d.Template = templateOf(r, string(message))
+			d.Template = trailer.AboveScissors(string(message), hintChar)
 		}
 		env.saveDraft(r, d)
 		return nil
