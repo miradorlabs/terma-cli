@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-31T03:20:33Z",
+  "generated_at": "2026-12-31T15:09:21Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -1352,10 +1352,10 @@
       "platform": "darwin/arm64",
       "capability": "relay.desktop",
       "result": "pass",
-      "last_run": "2026-12-30T20:08:07.564368Z",
+      "last_run": "2026-12-31T15:08:38.3743Z",
       "first_passed": "2026-12-24T04:02:20.877383Z",
       "terma": "terma version dev",
-      "test": "TestRelayClaudeDesktop/v20.10192.1"
+      "test": "TestRelayClaudeDesktop/v20.12914.0"
     },
     {
       "harness": "claude",

@@ -19,8 +19,7 @@
       "side_requests": "2026-12-30T01:11:52.612773807Z"
     },
     "attempted_at": "2026-12-30T20:08:45.516556406Z",
-    "attempts": 4,
-    "announcement_pending": true
+    "attempts": 4
   },
   "model": {
     "default": "claude-haiku-5-5",

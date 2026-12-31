@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T03:20:35.184387324Z",
+  "generated_at": "2026-12-31T15:09:22.591947835Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "20.12914.0",
+      "released_at": "2026-12-31T07:14:16.764Z",
+      "captured_at": "2026-12-31T15:09:22.591947835Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "20.10192.1",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-31T15:09:22.591947835Z",
+      "attempts": 1
+    },
     {
       "harness": "antigravity",
       "name": "Antigravity CLI",
@@ -7672,46 +7698,6 @@
         "size_bytes": {
           "before": 312806400,
           "after": 319598464
-        }
-      }
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.317",
-      "released_at": "2026-11-02T23:57:53.069Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.316",
-      "changes": 50,
-      "categories": {
-        "config": 1,
-        "hooks": 1,
-        "prompt": 2,
-        "telemetry": 46
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 48,
-        "notable": 2
-      },
-      "undocumented": 4,
-      "highlights": [
-        "Interactive system prompt changed (+65 −0 chars)",
-        "System prompt changed (+65 −0 chars)",
-        "New telemetry field: anthropic.custom_base_url on logs/api_request"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 310114176,
-          "after": 312806400
         }
       }
     }
