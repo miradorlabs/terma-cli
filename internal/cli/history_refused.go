@@ -44,15 +44,11 @@ func (s *supervisedRun) afterRefusal(out *supervisedOutcome, sum history.Summary
 	after, refused := refusal(s.job.Refused, sum, complete)
 	if refused {
 		after.Whole = s.whole
-		if sum.SentSessions > 0 {
-			after.Failed = 0
-		}
-		after.Failed += countFailed(sum)
 	}
 	switch {
 	case !out.idle:
 		return after, false
-	case uploadErr != nil, rejected(sum), after.Failed >= history.MaxConsecutiveRejections:
+	case uploadErr != nil, rejected(sum):
 		return backfillmeta.Refusal{}, false
 	case !refused:
 		return after, false

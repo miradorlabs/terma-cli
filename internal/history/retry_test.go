@@ -60,8 +60,8 @@ func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := newlyFailed(sum); len(got) != MaxConsecutiveRejections {
-		t.Errorf("failed sessions = %v, want %d", got, MaxConsecutiveRejections)
+	if got := newlyFailed(sum); len(got) != maxConsecutiveRejections {
+		t.Errorf("failed sessions = %v, want %d", got, maxConsecutiveRejections)
 	}
 	if len(sum.ProjectIssues) != 1 || !strings.Contains(sum.ProjectIssues[0].Reason, "--retry-failed") || !strings.Contains(sum.ProjectIssues[0].Reason, "5 sessions in a row") || sum.ProjectIssues[0].Skipped != 3 {
 		t.Errorf("project issues = %+v, want one naming 5 rejections and --retry-failed, 3 skipped", sum.ProjectIssues)
@@ -70,8 +70,8 @@ func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.Failed) != MaxConsecutiveRejections {
-		t.Errorf("state holds %d failed sessions, want %d", len(st.Failed), MaxConsecutiveRejections)
+	if len(st.Failed) != maxConsecutiveRejections {
+		t.Errorf("state holds %d failed sessions, want %d", len(st.Failed), maxConsecutiveRejections)
 	}
 }
 

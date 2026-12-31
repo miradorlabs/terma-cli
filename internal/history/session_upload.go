@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-const MaxConsecutiveRejections = 5
+const maxConsecutiveRejections = 5
 
 type preAttemptStopError struct {
 	skipReason string
