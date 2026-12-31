@@ -3,11 +3,13 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
 func setUpWithCodexHome(t *testing.T) (codexConfig, mine string) {
@@ -102,7 +104,7 @@ func TestTeardownUndoesSetupsUnderTwoConfigFoldersNewestFirst(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
 		t.Fatalf("second setup: %v\n%s", err, out)
 	}
-	if got := testApp.recordedSetupDirs(); !slices.Equal(got, []string{first, second}) {
+	if got, _ := testApp.recordedSetupDirs(); !slices.Equal(got, []string{first, second}) {
 		t.Fatalf("recorded %v", got)
 	}
 	testApp.configure(t.TempDir(), testApp.stateDir)
@@ -112,6 +114,61 @@ func TestTeardownUndoesSetupsUnderTwoConfigFoldersNewestFirst(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
 		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+	}
+}
+
+func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
+	for name, damage := range map[string]func(t *testing.T, setupDir string) (repair func() error){
+		"a damaged record": func(t *testing.T, setupDir string) func() error {
+			good, err := os.ReadFile(testApp.setupDirsPath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(testApp.setupDirsPath(), []byte("{"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return func() error { return os.WriteFile(testApp.setupDirsPath(), good, 0o600) }
+		},
+		"a folder that cannot be opened": func(t *testing.T, setupDir string) func() error {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("the folder stays readable here")
+			}
+			dir := filepath.Dir(setupDir)
+			if err := os.Chmod(dir, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+			return func() error { return os.Chmod(dir, 0o700) }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			codexConfig, mine := setUpWithCodexHome(t)
+			repair := damage(t, filepath.Join(testApp.dir, config.SetupDir))
+			testApp.configure(t.TempDir(), testApp.stateDir)
+			before, _ := os.ReadFile(testApp.setupDirsPath())
+			out, err := runTerma(t, "teardown", "--yes")
+			if err == nil || !strings.Contains(err.Error(), "restore is incomplete") {
+				t.Fatalf("teardown = %v:\n%s", err, out)
+			}
+			if after, _ := os.ReadFile(testApp.setupDirsPath()); string(after) != string(before) {
+				t.Errorf("the record was changed to %q", after)
+			}
+			if !claim.Enabled(testApp.stateDir) {
+				t.Error("the relay was retired while agents still use it")
+			}
+			if err := testApp.recordSetupDir(); name == "a damaged record" && err == nil {
+				t.Error("a setup would replace the damaged record")
+			}
+			if err := repair(); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+				t.Fatalf("second teardown: %v\n%s", err, out)
+			}
+			if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+				t.Errorf("Codex's config was not restored:\n%s", data)
+			}
+		})
 	}
 }
 

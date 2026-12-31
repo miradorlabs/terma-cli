@@ -37,7 +37,7 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 		return fmt.Errorf("record the agents' folders: %w", err)
 	}
 	if err := app.recordSetupDir(); err != nil {
-		return fmt.Errorf("record terma's config folder: %w", err)
+		r.warn("Teardown", fmt.Sprintf("will not find this setup from another config folder (%v): move that file aside, then run `terma setup` again", err))
 	}
 	dir, err := daemon.Dir(app.stateDir)
 	if err != nil {

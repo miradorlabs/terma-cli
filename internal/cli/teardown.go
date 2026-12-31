@@ -107,7 +107,8 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
 	restore := app.newAgentRestore(out)
-	for _, at := range app.setupsNewestFirst() {
+	setups, unread := app.setupsNewestFirst()
+	for _, at := range setups {
 		restore.app = at
 		if err := at.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
 			return err
@@ -119,6 +120,9 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 			}
 		}
 		_ = os.Remove(filepath.Join(at.dir, config.SetupDir))
+	}
+	if unread != nil {
+		return fmt.Errorf("the restore is incomplete, so the relay was left as it is: %w; make that readable, or move it aside, then run this again", unread)
 	}
 	if n := len(restore.warned); n > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
