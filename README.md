@@ -133,6 +133,8 @@ terma coach off               # turn it off; it stays off across updates
 
 In OpenCode 2, a `terma coach` command typed in the agent takes effect but shows no reply, because OpenCode 2's prompt hook can only rewrite the prompt. Run `terma coach` in a terminal to see the options or confirm a change.
 
+OpenCode 1 downloads a package the first time it starts with any plugin, so start it once online after `terma setup`. If npm can't be reached before that download has finished, each start can take over a minute. OpenCode 2 is not affected.
+
 Set `TERMA_COACH=off` to keep it off in one environment without changing the saved setting.
 
 Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
