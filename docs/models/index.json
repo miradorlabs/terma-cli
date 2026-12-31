@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T16:37:25.429717312Z",
+  "generated_at": "2026-12-31T21:11:14.885789786Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -28,7 +28,7 @@
       "name": "xAI",
       "docs": "https://docs.x.ai/developers/models",
       "changelog": "https://docs.x.ai/docs/release-notes",
-      "models": 8
+      "models": 9
     },
     {
       "id": "mistral",
@@ -876,7 +876,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-17T21:10:30.235002313Z",
+        "at": "2026-12-31T21:11:14.885789786Z",
         "changes": 1
       },
       "probed": false
@@ -3608,6 +3608,24 @@
         "at": "2026-12-21T21:52:00.668129216Z",
         "changes": 1
       },
+      "probed": false
+    },
+    {
+      "id": "grok-5-beta",
+      "vendor": "xai",
+      "name": "Grok 5 Beta",
+      "family": "grok-beta",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-31T21:11:14.885789786Z",
+      "predecessor": null,
+      "successor": null,
+      "context_window": 576000,
+      "max_output": null,
+      "knowledge_cutoff": null,
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": null,
       "probed": false
     },
     {
