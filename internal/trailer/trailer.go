@@ -129,6 +129,18 @@ func Content(message, commentChar string) string {
 	return strings.Join(kept, "\n")
 }
 
+func HasEditorHints(message, commentChar string) bool {
+	if commentChar == "" {
+		commentChar = "#"
+	}
+	for line := range strings.SplitSeq(message, "\n") {
+		if line == commentChar || line == commentChar+scissors {
+			return true
+		}
+	}
+	return false
+}
+
 func splitComments(message, commentChar string) (body, tail string) {
 	if commentChar == "" {
 		commentChar = "#"

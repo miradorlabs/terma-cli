@@ -122,7 +122,7 @@ func (c credit) stamp(env Env, r *Repo, msgPath, source string) error {
 		trailers = append(trailers, trailer.Trailer{SessionID: s.ID, Tool: s.Tool})
 		accounts = append(accounts, s.Account)
 	}
-	stamped, changed := trailer.Stamp(string(original), trailers, commentsIn(r, source))
+	stamped, changed := trailer.Stamp(string(original), trailers, commentsIn(r, source, string(original)))
 	if !changed {
 		return nil
 	}

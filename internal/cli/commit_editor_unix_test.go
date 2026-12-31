@@ -13,6 +13,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/repohooks"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type agentRepo struct {
@@ -131,7 +133,6 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		{what: "-m", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
 		{what: "-m past the hooks that may refuse", editor: closed, args: []string{"commit", "--no-verify", "-m", "given"}, want: "given"},
 		{what: "-m opening with an issue number", editor: closed, args: []string{"commit", "-m", "#123 fix parsing"}, want: "#123 fix parsing\n\nAgent-Session-Id: "},
-		{what: "an amend with no editor keeping an issue number", editor: closed, args: []string{"commit", "--amend", "--no-edit"}, want: "#123 fix parsing\n\nAgent-Session-Id: "},
 		{what: "-m of comments only, strip cleanup", editor: closed, args: []string{"commit", "-m", "# nothing said"}, aborted: true, config: []string{"commit.cleanup", "strip"}},
 		{what: "-F", editor: closed, args: []string{"commit", "-F", message}, want: "from a file"},
 		{what: "a fixup", editor: closed, args: []string{"commit", "--fixup", "HEAD"}, want: "fixup! "},
@@ -212,6 +213,44 @@ func TestADraftNeverStampsAMerge(t *testing.T) {
 	r.edit()
 	if got, committed := r.commit(writes("merged"), "commit"); !committed || strings.Contains(got, "Agent-Session-Id") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnAmendWithNoEditorStampsAMessageOpeningWithAnIssueNumber(t *testing.T) {
+	r := newAgentRepo(t)
+	gitOut(t, r.root, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "#124 by hand")
+	r.edit()
+	got, committed := r.commit("true", "commit", "--amend", "--no-edit")
+	if !committed || !strings.HasPrefix(got, "#124 by hand\n\nAgent-Session-Id: sess-editor") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestACallersEditorThatDoesNothingKeepsTheStamp(t *testing.T) {
+	for _, args := range [][]string{{"commit", "--amend"}, {"commit", "--amend", "-v"}} {
+		r := newAgentRepo(t)
+		gitOut(t, r.root, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "by hand\n\nTicket-Id: A-1")
+		r.edit()
+		got, committed := r.commit(":", args...)
+		if !committed || !strings.HasPrefix(got, "by hand\n\nTicket-Id: A-1\nAgent-Session-Id: sess-editor") {
+			t.Fatalf("%v: committed = %v:\n%s", args, committed, got)
+		}
+	}
+}
+
+func TestACommitKeepingAScissorsLineIsReported(t *testing.T) {
+	r := newAgentRepo(t)
+	message := filepath.Join(t.TempDir(), "message")
+	if err := os.WriteFile(message, []byte("subject\n\n# ------------------------ >8 ------------------------\nkept\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.edit()
+	if got, committed := r.commit("true", "commit", "-F", message); !committed || !strings.Contains(got, "subject\n\nAgent-Session-Id: sess-editor") || !strings.HasSuffix(strings.TrimSpace(got), "kept") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+	data, err := os.ReadFile(filepath.Join(testApp.stateDir, spool.Dir, spool.EventsFile))
+	if err != nil || strings.Contains(string(data), semconv.TermaCommitUnattributedEvent) {
+		t.Fatalf("the stamped commit was reported as nobody's (%v):\n%s", err, data)
 	}
 }
 
