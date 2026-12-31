@@ -106,38 +106,31 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if ctx.Err() != nil {
 		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
+	homes, err := app.readSetupRecords()
+	if err != nil {
+		return fmt.Errorf("nothing was torn down: %w", err)
+	}
 	restore := app.newAgentRestore(out)
-	setups, unread := app.setupsNewestFirst()
-	for _, at := range slices.Concat(setups, setups[:len(setups)-1]) {
-		restore.app = at
-		if err := at.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
-			return err
-		}
-		at.nameUnvisitedConfigs(out, restore.visited)
+	if err := app.inEveryAgentHome(homes, func() error { return restore.run(ctx) }); err != nil {
+		return err
 	}
-	for _, at := range setups {
-		if len(restore.warned) == 0 {
-			if err := os.Remove(at.agentHomesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("remove the record of agent folders: %w", err)
-			}
-		}
-		_ = os.Remove(filepath.Join(at.dir, config.SetupDir))
-	}
-	if unread != nil {
-		return fmt.Errorf("the restore is incomplete, so the relay was left as it is: %w; make that readable, or move it aside, then run this again", unread)
-	}
+	app.nameUnvisitedConfigs(out, restore.visited)
 	if n := len(restore.warned); n > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
-	} else if err := os.Remove(app.setupDirsPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove the record of config folders: %w", err)
+	} else if err := app.removeSetupRecords(); err != nil {
+		return err
 	}
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
 	}
-	if removed, err := daemon.RemoveService(ctx, app.stateDir); err != nil {
+	if err := app.inEveryAgentHome(homes, func() error {
+		removed, err := daemon.RemoveService(ctx, app.stateDir)
+		if removed {
+			fmt.Fprintln(out, "Removed the relay service.")
+		}
+		return err
+	}); err != nil {
 		return fmt.Errorf("remove the relay service: %w", err)
-	} else if removed {
-		fmt.Fprintln(out, "Removed the relay service.")
 	}
 	dir := claim.Dir(app.stateDir)
 	daemon.Stop(dir)
@@ -241,7 +234,7 @@ func (app *App) removeProfileRoutingState(profile string) error {
 }
 
 func (app *App) removeHookState(keepToken bool) error {
-	keep := []string{setupDirsFile}
+	keep := []string{config.RecordsDirFile}
 	if keepToken {
 		keep = keptWithoutState
 	}

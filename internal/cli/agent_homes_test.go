@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
@@ -37,6 +36,8 @@ func setUpWithCodexHomeAt(t *testing.T, gateway *fakeAuth) (codexConfig, mine st
 	}
 	return codexConfig, mine
 }
+
+func recordsFile() string { return filepath.Join(testApp.stateDir, config.RecordsDirFile) }
 
 func TestTeardownRestoresAFolderOnlySetupKnew(t *testing.T) {
 	codexConfig, mine := setUpWithCodexHome(t)
@@ -84,50 +85,89 @@ func teardownFromAnotherConfigFolder(t *testing.T, move func(t *testing.T)) {
 	if _, err := os.Stat(filepath.Join(before, config.SetupDir)); !os.IsNotExist(err) {
 		t.Errorf("teardown left the setup folder: %v", err)
 	}
-	if _, err := os.Stat(testApp.setupDirsPath()); !os.IsNotExist(err) {
+	if _, err := os.Stat(recordsFile()); !os.IsNotExist(err) {
 		t.Errorf("teardown left its record: %v", err)
 	}
 }
 
-func TestTeardownUndoesSetupsUnderTwoConfigFoldersNewestFirst(t *testing.T) {
-	gateway := newFakeAuth(t)
-	codexConfig, mine := setUpWithCodexHomeAt(t, gateway)
-	first := testApp.dir
-	second := t.TempDir()
-	testApp.configure(second, testApp.stateDir)
-	if err := saveSignIn(second, storedSession(gateway)); err != nil {
-		t.Fatal(err)
+func TestTeardownUndoesSetupsUnderTwoConfigFolders(t *testing.T) {
+	type step struct {
+		folder  int
+		agents  string
+		address string
 	}
-	if err := testApp.moveRelay("127.0.0.1:43999"); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
-		t.Fatalf("second setup: %v\n%s", err, out)
-	}
-	if got, _ := testApp.recordedSetupDirs(); !slices.Equal(got, []string{first, second}) {
-		t.Fatalf("recorded %v", got)
-	}
-	testApp.configure(t.TempDir(), testApp.stateDir)
-	out, err := runTerma(t, "teardown", "--yes")
-	if err != nil {
-		t.Fatalf("teardown: %v\n%s", err, out)
-	}
-	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
-		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+	for name, steps := range map[string][]step{
+		"the relay moved":                   {{1, "codex,claude", "127.0.0.1:43999"}},
+		"then the first for another agent":  {{1, "codex,claude", "127.0.0.1:43999"}, {0, "claude", ""}},
+		"then the first for the same agent": {{1, "codex", "127.0.0.1:43999"}, {0, "codex", ""}},
+		"the relay moved every time":        {{1, "codex", "127.0.0.1:43999"}, {2, "codex", "127.0.0.1:43998"}, {0, "codex", "127.0.0.1:43997"}},
+		"the second without the agent":      {{1, "claude", ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			codexConfig, _ := setUpWithCodexHomeAt(t, gateway)
+			mine := "model = \"gpt-5\"\n\n[otel]\nenvironment = \"mine\"\n"
+			if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if err := os.WriteFile(codexConfig, []byte(mine), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
+				t.Fatalf("first setup: %v\n%s", err, out)
+			}
+			folders := []string{testApp.dir, t.TempDir(), t.TempDir()}
+			for _, s := range steps {
+				testApp.configure(folders[s.folder], testApp.stateDir)
+				if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
+					t.Fatal(err)
+				}
+				if s.address != "" {
+					if err := testApp.moveRelay(s.address); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if out, err := runTerma(t, "setup", "--harness", s.agents); err != nil {
+					t.Fatalf("setup %+v: %v\n%s", s, err, out)
+				}
+				if testApp.recordsDir != folders[0] {
+					t.Fatalf("setup %+v keeps its records in %s", s, testApp.recordsDir)
+				}
+			}
+			testApp.configure(t.TempDir(), testApp.stateDir)
+			out, err := runTerma(t, "teardown", "--yes")
+			if err != nil {
+				t.Fatalf("teardown: %v\n%s", err, out)
+			}
+			if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+				t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+			}
+		})
 	}
 }
 
 func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 	for name, damage := range map[string]func(t *testing.T, setupDir string) (repair func() error){
 		"a damaged record": func(t *testing.T, setupDir string) func() error {
-			good, err := os.ReadFile(testApp.setupDirsPath())
+			good, err := os.ReadFile(recordsFile())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(testApp.setupDirsPath(), []byte("{"), 0o600); err != nil {
+			if err := os.WriteFile(recordsFile(), []byte("{"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			return func() error { return os.WriteFile(testApp.setupDirsPath(), good, 0o600) }
+			return func() error { return os.WriteFile(recordsFile(), good, 0o600) }
+		},
+		"a damaged record of the agents' folders": func(t *testing.T, setupDir string) func() error {
+			path := filepath.Join(setupDir, agentHomesFile)
+			good, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return func() error { return os.WriteFile(path, good, 0o600) }
 		},
 		"a folder that cannot be opened": func(t *testing.T, setupDir string) func() error {
 			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
@@ -145,23 +185,27 @@ func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 			codexConfig, mine := setUpWithCodexHome(t)
 			repair := damage(t, filepath.Join(testApp.dir, config.SetupDir))
 			testApp.configure(t.TempDir(), testApp.stateDir)
-			before, _ := os.ReadFile(testApp.setupDirsPath())
+			before, _ := os.ReadFile(recordsFile())
 			out, err := runTerma(t, "teardown", "--yes")
-			if err == nil || !strings.Contains(err.Error(), "restore is incomplete") {
+			if err == nil || !strings.Contains(err.Error(), "nothing was torn down") {
 				t.Fatalf("teardown = %v:\n%s", err, out)
 			}
-			if after, _ := os.ReadFile(testApp.setupDirsPath()); string(after) != string(before) {
+			if after, _ := os.ReadFile(recordsFile()); string(after) != string(before) {
 				t.Errorf("the record was changed to %q", after)
 			}
 			if !claim.Enabled(testApp.stateDir) {
 				t.Error("the relay was retired while agents still use it")
 			}
-			if err := testApp.recordSetupDir(); name == "a damaged record" && err == nil {
-				t.Error("a setup would replace the damaged record")
+			if out, err := runTerma(t, "setup", "--harness", "claude"); err == nil {
+				t.Errorf("a setup went on without the record:\n%s", out)
+			}
+			if after, _ := os.ReadFile(recordsFile()); string(after) != string(before) {
+				t.Errorf("setup changed the record to %q", after)
 			}
 			if err := repair(); err != nil {
 				t.Fatal(err)
 			}
+			testApp.configure(testApp.dir, testApp.stateDir)
 			if out, err := runTerma(t, "teardown", "--yes"); err != nil {
 				t.Fatalf("second teardown: %v\n%s", err, out)
 			}
@@ -172,60 +216,26 @@ func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 	}
 }
 
-func TestTeardownUndoesASetupRepeatedUnderTheFirstConfigFolder(t *testing.T) {
-	gateway := newFakeAuth(t)
-	codexConfig, mine := setUpWithCodexHomeAt(t, gateway)
-	first, second := testApp.dir, t.TempDir()
-	testApp.configure(second, testApp.stateDir)
-	if err := saveSignIn(second, storedSession(gateway)); err != nil {
+func TestTeardownNamesAFolderAnOlderSetupDidNotRecord(t *testing.T) {
+	codexConfig, mine := setUpWithCodexHome(t)
+	if err := os.Remove(testApp.agentHomesPath()); err != nil {
 		t.Fatal(err)
 	}
-	if err := testApp.moveRelay("127.0.0.1:43999"); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
-		t.Fatalf("second setup: %v\n%s", err, out)
-	}
-	testApp.configure(first, testApp.stateDir)
-	if out, err := runTerma(t, "setup", "--harness", "claude"); err != nil {
-		t.Fatalf("third setup: %v\n%s", err, out)
-	}
+	cx := os.Getenv("CODEX_HOME")
+	t.Setenv("CODEX_HOME", t.TempDir())
 	out, err := runTerma(t, "teardown", "--yes")
 	if err != nil {
 		t.Fatalf("teardown: %v\n%s", err, out)
 	}
-	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
-		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+	if !strings.Contains(out, codexConfig) || !strings.Contains(out, "with CODEX_HOME set") {
+		t.Fatalf("teardown did not name %s:\n%s", codexConfig, out)
 	}
-}
-
-func TestTeardownNamesAFolderAnOlderSetupDidNotRecord(t *testing.T) {
-	for name, damage := range map[string]func(path string) error{
-		"no record":      os.Remove,
-		"damaged record": func(path string) error { return os.WriteFile(path, []byte("{"), 0o600) },
-	} {
-		t.Run(name, func(t *testing.T) {
-			codexConfig, mine := setUpWithCodexHome(t)
-			if err := damage(testApp.agentHomesPath()); err != nil {
-				t.Fatal(err)
-			}
-			cx := os.Getenv("CODEX_HOME")
-			t.Setenv("CODEX_HOME", t.TempDir())
-			out, err := runTerma(t, "teardown", "--yes")
-			if err != nil {
-				t.Fatalf("teardown: %v\n%s", err, out)
-			}
-			if !strings.Contains(out, codexConfig) || !strings.Contains(out, "with CODEX_HOME set") {
-				t.Fatalf("teardown did not name %s:\n%s", codexConfig, out)
-			}
-			t.Setenv("CODEX_HOME", cx)
-			if out, err := runTerma(t, "teardown", "--yes"); err != nil {
-				t.Fatalf("second teardown: %v\n%s", err, out)
-			}
-			if data, _ := os.ReadFile(codexConfig); string(data) != mine {
-				t.Errorf("following the advice did not restore Codex:\n%s", data)
-			}
-		})
+	t.Setenv("CODEX_HOME", cx)
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("second teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("following the advice did not restore Codex:\n%s", data)
 	}
 }
 
@@ -264,5 +274,40 @@ func TestEveryRecordedFolderIsRestored(t *testing.T) {
 	}
 	if left := naming(); len(left) > 0 {
 		t.Errorf("teardown left terma in %v", left)
+	}
+}
+
+func TestTeardownKeepsVSCodesOwnTelemetryFromASetupUnderAnotherConfigFolder(t *testing.T) {
+	gateway := newFakeAuth(t)
+	setupMachine(t, gateway)
+	base := t.TempDir()
+	t.Setenv("VSCODE_APPDATA", base)
+	user := filepath.Join(base, "Code", "User")
+	if err := os.MkdirAll(filepath.Join(user, "globalStorage", "github.copilot-chat"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(user, "settings.json")
+	const mine = "{\n  \"chat.agentHost.otel.enabled\": true,\n  \"chat.agentHost.otel.otlpEndpoint\": \"https://otel.example.com\"\n}\n"
+	if err := os.WriteFile(settings, []byte(mine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "copilot"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(settings); !strings.Contains(string(data), "127.0.0.1") {
+		t.Fatalf("setup did not point VS Code at the relay:\n%s", data)
+	}
+	testApp.configure(t.TempDir(), testApp.stateDir)
+	if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "claude"); err != nil {
+		t.Fatalf("second setup: %v\n%s", err, out)
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "127.0.0.1") || !strings.Contains(string(data), "https://otel.example.com") {
+		t.Errorf("VS Code's own telemetry was lost:\n%s", data)
 	}
 }

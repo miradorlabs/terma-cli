@@ -25,6 +25,10 @@ type relayReport struct {
 
 func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, scoped bool, r relayReport) error {
 	targets := app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(agents), func(n string) bool { return !app.agents.IsSupported(n) }))
+	homes, err := app.readSetupRecords()
+	if err != nil {
+		return err
+	}
 	if !scoped {
 		if err := app.releaseDeselected(ctx, targets, r); err != nil {
 			return err
@@ -33,11 +37,8 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	if len(agents) == 0 {
 		return nil
 	}
-	if err := app.recordAgentHome(); err != nil {
+	if err := app.recordSetup(homes); err != nil {
 		return fmt.Errorf("record the agents' folders: %w", err)
-	}
-	if err := app.recordSetupDir(); err != nil {
-		r.warn("Teardown", fmt.Sprintf("will not find this setup from another config folder (%v): move that file aside, then run `terma setup` again", err))
 	}
 	dir, err := daemon.Dir(app.stateDir)
 	if err != nil {

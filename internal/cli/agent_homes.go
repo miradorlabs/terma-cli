@@ -25,7 +25,7 @@ type agentHomes struct {
 }
 
 func (app *App) agentHomesPath() string {
-	return filepath.Join(app.dir, config.SetupDir, agentHomesFile)
+	return filepath.Join(app.recordsDir, config.SetupDir, agentHomesFile)
 }
 
 func (app *App) agentHome() (home map[string]string, keys []string) {
@@ -58,23 +58,29 @@ func (app *App) recordedAgentHomes() ([]map[string]string, error) {
 	return rec.Homes, nil
 }
 
-func (app *App) recordAgentHome() error {
+func (app *App) recordSetup(homes []map[string]string) error {
 	home, _ := app.agentHome()
-	homes, _ := app.recordedAgentHomes()
+	if err := config.SaveRecordsDir(app.recordsDir, app.stateDir); err != nil {
+		return err
+	}
 	if slices.ContainsFunc(homes, func(h map[string]string) bool { return maps.Equal(h, home) }) {
 		return nil
 	}
 	return config.WriteJSON(app.agentHomesPath(), agentHomes{Homes: append(homes, home)}, 0o600)
 }
 
-func (app *App) inEveryAgentHome(out io.Writer, undo func() error) error {
+func (app *App) readSetupRecords() ([]map[string]string, error) {
+	homes, err := app.recordedAgentHomes()
+	if err = errors.Join(app.recordsErr, err); err != nil {
+		return nil, fmt.Errorf("the record of what setup changed in your agents cannot be read: %w; make it readable, or move it aside, then run this again", err)
+	}
+	return homes, nil
+}
+
+func (app *App) inEveryAgentHome(homes []map[string]string, undo func() error) error {
 	current, keys := app.agentHome()
 	if err := undo(); err != nil {
 		return err
-	}
-	homes, err := app.recordedAgentHomes()
-	if err != nil {
-		fmt.Fprintf(out, "! Agents: the record of the folders setup wrote to cannot be read (%v), so only the current ones were restored\n", err)
 	}
 	for _, home := range homes {
 		if maps.Equal(home, current) {
@@ -110,7 +116,7 @@ func underEnv(env map[string]string, keys []string, fn func() error) error {
 
 func (app *App) nameUnvisitedConfigs(out io.Writer, visited map[string]bool) {
 	for _, a := range app.agents.With[agents.Exporting]() {
-		for _, path := range harness.JournaledConfigs(app.dir, a.Harness().Name()) {
+		for _, path := range harness.JournaledConfigs(app.recordsDir, a.Harness().Name()) {
 			if visited[path] {
 				continue
 			}
@@ -122,4 +128,14 @@ func (app *App) nameUnvisitedConfigs(out io.Writer, visited map[string]bool) {
 				a.DisplayName(), output.TildePath(path), strings.Join(keys, " and "))
 		}
 	}
+}
+
+func (app *App) removeSetupRecords() error {
+	for _, path := range []string{app.agentHomesPath(), filepath.Join(app.stateDir, config.RecordsDirFile)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove the record of what setup changed: %w", err)
+		}
+	}
+	_ = os.Remove(filepath.Join(app.recordsDir, config.SetupDir))
+	return nil
 }

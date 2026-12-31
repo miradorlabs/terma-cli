@@ -219,6 +219,8 @@ type progressSpinner interface {
 type App struct {
 	dir, stateDir        string
 	agentsFor            func(configDir string) *agents.Registry
+	recordsDir           string
+	recordsErr           error
 	agents               *agents.Registry
 	version              string
 	flags                globalFlags
@@ -291,7 +293,9 @@ func (app *App) updateClient() *selfupdate.Client {
 }
 
 func (app *App) configure(dir, stateDir string) {
-	app.dir, app.stateDir, app.agents = dir, stateDir, app.agentsFor(dir)
+	app.dir, app.stateDir = dir, stateDir
+	app.recordsDir, app.recordsErr = config.RecordsDir(dir, stateDir)
+	app.agents = app.agentsFor(app.recordsDir)
 }
 
 func (app *App) Execute() int {

@@ -79,7 +79,7 @@ func (Agent) WhenHooksOff() map[string]agents.Handler {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		return runPreviousNotify(ctx, env.ConfigDir, env.Args[0])
+		return runPreviousNotify(ctx, env.RecordsDir(), env.Args[0])
 	}}
 }
 

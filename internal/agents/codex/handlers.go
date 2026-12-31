@@ -49,7 +49,7 @@ func notifyHook(ctx context.Context, env hookrun.Env) error {
 	}
 	payload := env.Args[0]
 	defer func() {
-		if err := runPreviousNotify(ctx, env.ConfigDir, payload); err != nil {
+		if err := runPreviousNotify(ctx, env.RecordsDir(), payload); err != nil {
 			env.Logf("previous Codex notify: %v", err)
 		}
 	}()

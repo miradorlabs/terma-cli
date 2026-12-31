@@ -149,6 +149,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			return errors.New("--relay-addr moves the relay every agent uses: run `terma setup --relay-addr " + f.relayAddr + "` without --harness")
 		}
 	}
+	if _, err := app.readSetupRecords(); err != nil {
+		return fmt.Errorf("nothing was set up: %w", err)
+	}
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
 	recorded := false

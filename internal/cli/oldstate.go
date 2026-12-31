@@ -17,7 +17,7 @@ import (
 
 var relayIdentity = []string{daemon.RetiredTokenFile, relay.LaneFileName}
 
-var keptWithoutState = append(slices.Clone(relayIdentity), setupDirsFile)
+var keptWithoutState = append(slices.Clone(relayIdentity), config.RecordsDirFile)
 
 func (app *App) stateReady() bool {
 	return app.stateDir != "" && config.StateReady(app.stateDir)
