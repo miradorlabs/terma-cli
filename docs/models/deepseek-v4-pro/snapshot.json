@@ -51,7 +51,7 @@
     },
     "max_output": {
       "models.dev": 393216,
-      "openrouter": 393216
+      "openrouter": 943718
     },
     "name": {
       "models.dev": "DeepSeek V4 Pro",
@@ -99,7 +99,8 @@
     }
   },
   "disagreements": [
-    "name"
+    "name",
+    "max_output"
   ],
   "sources": {
     "models.dev": "https://models.dev",
