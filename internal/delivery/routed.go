@@ -234,7 +234,7 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 		}
 		out := &outcomes[i]
 		failedBefore := !p.s.RetryAt(job.dest).IsZero()
-		out.retried = failedBefore || p.extra[job.dest] > 0
+		out.retried = failedBefore || p.extra[job.dest] > 0 || slices.ContainsFunc(job.pc.raw, func(e spool.Event) bool { return !e.RefusedAt.IsZero() })
 		out.shipped = ship(reqCtx, func(ctx context.Context, part []spool.Event) ([]spool.Event, error) {
 			return send(ctx, job, part, out)
 		}, job.pc.raw, failedBefore, p.extra[job.dest], p.r.currentTime())

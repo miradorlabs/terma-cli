@@ -131,7 +131,7 @@ func (s *sender) idleQuiet() time.Duration {
 	defer s.mu.Unlock()
 	for _, at := range s.accepted {
 		if time.Since(at) < maxBackoff {
-			return maxBackoff
+			return probeEvery
 		}
 	}
 	return 0
@@ -141,12 +141,12 @@ func (s *sender) retryOldestRefused(quiet time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
+	if quiet == 0 && len(s.paused) > 0 {
+		s.paused = nil
+		return true
+	}
 	if now.Sub(s.probed) < quiet {
 		return false
-	}
-	if quiet < probeEvery && len(s.paused) > 0 {
-		s.paused, s.probed = nil, now
-		return true
 	}
 	var oldest *refusedEntry
 	for _, p := range s.refused {

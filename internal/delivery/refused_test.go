@@ -712,3 +712,32 @@ func TestASignOutDuringASplitStopsTheNextBatchToo(t *testing.T) {
 		t.Errorf("%d requests, %d pending; want the last event kept after the sign-out", n, m.pending())
 	}
 }
+
+func TestASignOutStopsTheHourlyTriesToo(t *testing.T) {
+	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
+	signIn := func(on bool) {
+		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
+			t.Error(err)
+		}
+	}
+	signIn(true)
+	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
+		t.Fatal(err)
+	}
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		posts.Add(1)
+		signIn(false)
+	}))
+	t.Cleanup(srv.Close)
+	for _, name := range eventNames(2) {
+		e := eventFor(enr["p1"], name, "")
+		e.NoPerson, e.RefusedAt = true, time.Now().Add(-2*time.Hour)
+		m.queueRaw(e)
+	}
+	cfg := &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}
+	r.Flush(t.Context(), m.spool, cfg, true, 0)
+	if n := posts.Load(); n != 1 || m.pending() != 1 {
+		t.Errorf("%d requests, %d pending; want the second event kept after the sign-out", n, m.pending())
+	}
+}

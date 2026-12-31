@@ -466,3 +466,22 @@ func TestRetryAfterTakesSecondsOrADate(t *testing.T) {
 		}
 	})
 }
+
+func TestTheOldestRecordIsTriedAgainWhileItsKindKeepsFailing(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		from := time.Now().Add(10 * time.Minute)
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, "rec-000") && !strings.Contains(body, "rec-001") && time.Now().After(from) {
+				return http.StatusOK, nil
+			}
+			return http.StatusInternalServerError, nil
+		}
+		queue(records(0, 100)...)
+		_, stop := start()
+		defer stop()
+		time.Sleep(40 * time.Minute)
+		if len(cloud.missing([]string{"rec-000"})) > 0 {
+			t.Errorf("the oldest record, accepted for 30 minutes, was tried %d times and did not arrive", cloud.tries("rec-000"))
+		}
+	})
+}
