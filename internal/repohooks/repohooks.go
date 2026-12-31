@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -121,6 +122,21 @@ func hooksDirFor(gitDir string) (dir, common string, err error) {
 	return filepath.Join(common, hooksDir), common, nil
 }
 
+func ownedNames(gitDir string) []string {
+	dir, common, err := hooksDirFor(gitDir)
+	if err != nil {
+		return names
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return names
+	}
+	if rel, err := filepath.Rel(common, resolved); err == nil && filepath.IsLocal(rel) {
+		return names
+	}
+	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return name == commitMsg })
+}
+
 var ErrTaken = errors.New("another tool's hook has replaced terma's, and the hook terma set aside is still there")
 
 func Install(stateDir, terma, gitDir string) (changed bool, err error) {
@@ -143,7 +159,7 @@ func current(gitDir, terma string) bool {
 	if !ok {
 		return false
 	}
-	for _, name := range names {
+	for _, name := range ownedNames(gitDir) {
 		path := filepath.Join(dir, name)
 		switch h := hooks[name]; h.state {
 		case hookOurs:
@@ -177,7 +193,7 @@ func install(terma, gitDir string) (changed bool, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, err
 	}
-	for _, name := range names {
+	for _, name := range ownedNames(gitDir) {
 		wrote, err := installOne(dir, name, terma)
 		changed = changed || wrote
 		if err != nil {
