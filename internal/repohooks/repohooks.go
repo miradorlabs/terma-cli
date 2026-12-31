@@ -276,6 +276,10 @@ func Installed(gitDir string) (installed, chained bool) {
 			if _, err := os.Lstat(filepath.Join(dir, name+preTermaSuffix)); err == nil {
 				chained = true
 			}
+		case hookAbsent, hookOther:
+			if name != commitMsg {
+				return false, false
+			}
 		default:
 			return false, false
 		}

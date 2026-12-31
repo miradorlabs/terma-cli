@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,7 +23,17 @@ func TestUncommittedIsShownOnlyWhereACommitClearsIt(t *testing.T) {
 		folder  bool
 		want    bool
 	}{
-		"hooks installed":                        {policy: stamping(), install: true, want: true},
+		"hooks installed": {policy: stamping(), install: true, want: true},
+		"hooks from a terma without commit-msg, beside the person's own": {policy: stamping(), install: true, want: true, setup: func(t *testing.T, root string) {
+			if err := os.WriteFile(filepath.Join(root, ".git", "hooks", "commit-msg"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"hooks from a terma without commit-msg": {policy: stamping(), install: true, want: true, setup: func(t *testing.T, root string) {
+			if err := os.Remove(filepath.Join(root, ".git", "hooks", "commit-msg")); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		"hooks off by policy":                    {policy: unstamped},
 		"hooks off by policy, still installed":   {policy: unstamped, install: true},
 		"a policy not refreshed for over a week": {policy: expired, install: true},
