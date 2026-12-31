@@ -109,6 +109,18 @@ func CommentCharFS(gitDir string) string {
 
 func CommitCleanupFS(gitDir string) string { return repositoryValueFS(gitDir, "commit", "cleanup") }
 
+func CommitTemplateFS(gitDir string) string {
+	path := repositoryValueFS(gitDir, "commit", "template")
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		return filepath.Join(home, rest)
+	}
+	return path
+}
+
 func repositoryValueFS(gitDir, section string, keys ...string) string {
 	value := ""
 	for _, path := range append(globalConfigPaths(), filepath.Join(CommonDirFS(gitDir), "config")) {

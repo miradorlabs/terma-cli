@@ -29,17 +29,9 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		return nil
 	}
 	_, _ = env.takeDraft(r)
-	message, err := os.ReadFile(msgPath)
-	if err != nil {
-		env.Logf("read message: %v", err)
-		return nil
-	}
-	template := ""
 	switch source {
 	case "merge", "squash":
 		return nil
-	case "template":
-		template = env.takeTemplate(r, string(message))
 	}
 	if !env.mayStamp(r) {
 		return nil
@@ -48,11 +40,21 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if !ok {
 		return nil
 	}
-	comments, wait := messageRulesFor(r).beforeEditor(source, string(message))
+	message, err := os.ReadFile(msgPath)
+	if err != nil {
+		env.Logf("read message: %v", err)
+		return nil
+	}
+	hintChar := trailer.HintChar(string(message))
+	rules := messageRulesFor(r)
+	if trailer.HasEditorHints(string(message), hintChar) {
+		rules.commentChar = hintChar
+	}
+	comments, wait := rules.beforeEditor(source, string(message))
 	if wait && repohooks.StampsAfterEditor(r.GitDir) {
-		d := draft{Source: source, CommentChar: trailer.HintChar(string(message)), credit: c}
+		d := draft{Source: source, CommentChar: hintChar, credit: c}
 		if source == "template" {
-			d.Template = template
+			d.Template = templateOf(r, string(message))
 		}
 		env.saveDraft(r, d)
 		return nil

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
@@ -44,16 +45,19 @@ func (e Env) takeDraft(r *Repo) (d draft, ok bool) {
 	return d, json.Unmarshal(data, &d) == nil
 }
 
-func (e Env) takeTemplate(r *Repo, message string) string {
-	path := repohooks.TemplatePath(r.GitDir)
-	data, err := os.ReadFile(path)
-	if err != nil {
+func templateOf(r *Repo, message string) string {
+	path := gitx.CommitTemplateFS(r.GitDir)
+	if path == "" {
 		return message
 	}
-	if err := os.Remove(path); err != nil {
-		e.Logf("commit template: %v", err)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(r.Root, path)
 	}
-	return string(data)
+	template, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(message, string(template)) {
+		return message
+	}
+	return string(template)
 }
 
 func CommitMsg(ctx context.Context, env Env) error {

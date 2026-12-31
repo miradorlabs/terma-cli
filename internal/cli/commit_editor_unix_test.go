@@ -341,6 +341,7 @@ func TestTheRepositorysSubjectAboveATemplateIsStamped(t *testing.T) {
 	if err := os.WriteFile(form, []byte("Ticket: none\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	gitOut(t, r.root, "config", "commit.template", form)
 	own := filepath.Join(r.root, ".git", "hooks", "prepare-commit-msg.pre-terma")
 	write := func(body string) {
 		if err := os.WriteFile(own, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
@@ -349,16 +350,13 @@ func TestTheRepositorysSubjectAboveATemplateIsStamped(t *testing.T) {
 	}
 	write(`{ echo 'ABC-1 from the branch'; cat "$1"; } > "$1.new" && mv "$1.new" "$1"`)
 	r.edit()
-	if got, committed := r.commit("true", "commit", "-t", form); !committed || !strings.HasPrefix(got, "ABC-1 from the branch\nTicket: none\n\nAgent-Session-Id: sess-editor") {
+	if got, committed := r.commit("true", "commit"); !committed || !strings.HasPrefix(got, "ABC-1 from the branch\nTicket: none\n\nAgent-Session-Id: sess-editor") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
 	}
 	write("exit 0")
 	r.edit()
-	if got, committed := r.commit("true", "commit", "-t", form); committed {
+	if got, committed := r.commit("true", "commit"); committed {
 		t.Fatalf("an untouched template made a commit:\n%s", got)
-	}
-	if _, err := os.Stat(repohooks.TemplatePath(filepath.Join(r.root, ".git"))); !os.IsNotExist(err) {
-		t.Fatalf("the copy of the template was left behind: %v", err)
 	}
 }
 
@@ -382,5 +380,14 @@ func TestEditorCommitsWhenGitPicksTheCommentCharacter(t *testing.T) {
 		if !committed || !strings.HasPrefix(got, "# subject\n# Heading\nplaceholder\n\nAgent-Session-Id: sess-editor") {
 			t.Fatalf("%v: committed = %v:\n%s", args, committed, got)
 		}
+	}
+}
+
+func TestAnAmendIsStampedAboveTheDiffWhateverTheCommentCharacter(t *testing.T) {
+	r := newAgentRepo(t)
+	gitOut(t, r.root, "commit", "--no-verify", "--allow-empty", "-m", "first")
+	r.edit()
+	if got, committed := r.commit(":", "-c", "core.commentChar=;", "commit", "--amend", "-v"); !committed || !strings.HasPrefix(got, "first\n\nAgent-Session-Id: sess-editor") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
 	}
 }
