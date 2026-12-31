@@ -475,7 +475,7 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 }
 
 func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
-	for _, way := range []string{"retry", "resume", "unreadable", "manual upload"} {
+	for _, way := range []string{"retry", "resume", "queued again", "unreadable", "manual upload"} {
 		t.Run(way, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
@@ -510,6 +510,9 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer func() { _ = os.Chmod(dir, 0o700) }()
+				if _, err := os.ReadDir(dir); err == nil {
+					t.Skip("this user reads every folder")
+				}
 				on.Store(false)
 				supervisedPass(t, fx)
 				_, _, _ = termaRun{}.exec(t, "history", "upload")
@@ -526,6 +529,11 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 					t.Fatal(err)
 				}
 				if _, _, err := (termaRun{}).exec(t, "history", "resume"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if way == "queued again" {
+				if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "claude"); err != nil {
 					t.Fatal(err)
 				}
 			}

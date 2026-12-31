@@ -130,6 +130,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
 	discoveryCwd, _ := os.Getwd()
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
+		before := *j
 		*j = backfillmeta.Job{
 			Environment:      cfg.Environment,
 			ExpectUser:       expectUser,
@@ -147,6 +148,9 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			OfflineWait:      args.offlineWait,
 			Harnesses:        names,
 			MaxRate:          args.maxRate,
+		}
+		if !jobSetupChanged(before, cfg, lane) && sameHistory(before, *j) {
+			j.Refused.Whole = before.Refused.Whole
 		}
 		return nil
 	})

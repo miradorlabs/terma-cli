@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -80,6 +81,11 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 		}
 		return done, issues
 	}
+}
+
+func sameHistory(a, b backfillmeta.Job) bool {
+	return a.FullWindow == b.FullWindow && a.DiscoveryHome == b.DiscoveryHome &&
+		slices.Equal(a.Harnesses, b.Harnesses) && maps.Equal(a.DiscoveryEnv, b.DiscoveryEnv)
 }
 
 func jobSetupChanged(job backfillmeta.Job, cfg *config.Config, lane string) bool {
