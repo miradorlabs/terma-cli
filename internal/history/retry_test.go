@@ -184,12 +184,13 @@ func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
 	for name, tc := range map[string]struct {
 		since   time.Time
 		answers string
+		passes  int
 		want    int
 	}{
-		"rejected":                 {start, "xxxx-", 5},
-		"one accepted between":     {start, "xxxx.xxx-", 9},
-		"not a retry":              {time.Time{}, "xxxx-", 9},
-		"rejected by an older job": {start.Add(30 * time.Minute), "xxxx-", 9},
+		"rejected":                 {start, "xxxx-", 4, 5},
+		"one accepted between":     {start, "xxxx.xxx-", 2, 9},
+		"not a retry":              {time.Time{}, "xxxx-", 2, 9},
+		"rejected by an older job": {start.Add(30 * time.Minute), "xxxx-", 2, 9},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -206,7 +207,7 @@ func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
 			t.Cleanup(srv.Close)
 			stateDir, now := t.TempDir(), start
 			failed := 0
-			for range 2 {
+			for range tc.passes {
 				opts := uploadOpts(stateDir, singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repo, 20, start))
 				opts.Supervised, opts.CountFailedSince = true, tc.since
 				opts.Now = func() time.Time { now = now.Add(time.Second); return now }
@@ -218,7 +219,7 @@ func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
 				now = now.Add(time.Hour)
 			}
 			if failed != tc.want {
-				t.Errorf("%d sessions failed over two passes, want %d", failed, tc.want)
+				t.Errorf("%d sessions failed over %d passes, want %d", failed, tc.passes, tc.want)
 			}
 		})
 	}

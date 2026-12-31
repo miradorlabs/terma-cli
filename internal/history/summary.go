@@ -143,7 +143,6 @@ type ProjectIssue struct {
 	Reason       string    `json:"reason"`
 	Retryable    bool      `json:"-"`
 	RefusedAt    time.Time `json:"-"`
-	Rejected     bool      `json:"-"`
 }
 
 type Summary struct {

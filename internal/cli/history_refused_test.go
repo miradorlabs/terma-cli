@@ -600,23 +600,6 @@ func TestARefusalIsNotSavedOnceSetupIsLost(t *testing.T) {
 	}
 }
 
-func TestAnotherProjectsRejectionsEndTheUpload(t *testing.T) {
-	first := time.Now().Add(-6 * 24 * time.Hour)
-	before := backfillmeta.Refusal{Since: first, Reason: "a: not now", By: map[string]string{"enr-a": "a: not now"}}
-	sum := history.Summary{ProjectIssues: []history.ProjectIssue{
-		{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}, {EnrollmentID: "enr-b", ProjectLabel: "b", Rejected: true},
-	}}
-	s := &supervisedRun{job: backfillmeta.Job{Refused: before}}
-	ended := supervisedOutcome{idle: true}
-	if after, pause := s.afterRefusal(&ended, sum, nil, true); !ended.idle || pause || !after.Since.IsZero() {
-		t.Errorf("outcome %+v, refusal %+v, want the upload ended", ended, after)
-	}
-	waiting := supervisedOutcome{state: backfillmeta.StateDeferredRetry}
-	if after, _ := s.afterRefusal(&waiting, sum, nil, true); !reflect.DeepEqual(after, before) {
-		t.Errorf("refusal %+v while another project still waits, want its first day kept", after)
-	}
-}
-
 func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := first.Add(time.Hour)
@@ -762,19 +745,5 @@ func TestTheSameHistoryMeansTheSameFolders(t *testing.T) {
 	}
 	if b.DiscoveryCwd = "/b"; !sameHistory(a, b, false) || sameHistory(a, b, true) {
 		t.Error("the folder of the command counts only for relative agent folders")
-	}
-}
-
-func TestARefusedReportStaysOpenWhileASessionIsActive(t *testing.T) {
-	sum := history.Summary{
-		ProjectIssues:   []history.ProjectIssue{{ProjectLabel: "a", RefusedAt: time.Now()}, {ProjectLabel: "b", Rejected: true}},
-		SkippedSessions: map[string]int{history.SkipActive: 1},
-	}
-	if done, _ := (&supervisedRun{}).statusOutcome(sum, nil, backfillmeta.Status{}); done {
-		t.Error("reported as finished, but the upload is tried again for the active session")
-	}
-	sum.SkippedSessions = nil
-	if done, _ := (&supervisedRun{}).statusOutcome(sum, nil, backfillmeta.Status{}); !done {
-		t.Error("not reported as finished when the rejections end it")
 	}
 }

@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 )
@@ -41,6 +42,12 @@ func runRouteLegacy(
 			Skipped: totalSkip, Reason: reason,
 		})
 		b.markStopped(SkipOrgAccessLost, len(sum.ProjectIssues)-1)
+		return nil
+	}
+
+	if b.rejected >= maxConsecutiveRejections {
+		reason := fmt.Sprintf("the server rejected %d sessions in a row; fix the cause and run `terma history upload --retry-failed`", b.rejected)
+		stopRouteRetryable(b, len(w.resume)+len(candidateQueue), SkipSendFailed, reason, BlockPhaseUpload, false, report, sum)
 		return nil
 	}
 

@@ -43,10 +43,6 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 	return before, refused
 }
 
-func rejected(sum history.Summary) bool {
-	return slices.ContainsFunc(sum.ProjectIssues, func(i history.ProjectIssue) bool { return i.Rejected })
-}
-
 func (s *supervisedRun) afterRefusal(out *supervisedOutcome, sum history.Summary, uploadErr error, complete bool) (after backfillmeta.Refusal, pause bool) {
 	after, refused := refusal(s.job.Refused, sum, complete)
 	if refused {
@@ -55,7 +51,7 @@ func (s *supervisedRun) afterRefusal(out *supervisedOutcome, sum history.Summary
 	switch {
 	case !out.idle:
 		return after, false
-	case uploadErr != nil, rejected(sum):
+	case uploadErr != nil:
 		return backfillmeta.Refusal{}, false
 	case !refused:
 		return after, false
@@ -73,8 +69,7 @@ func (s *supervisedRun) statusOutcome(sum history.Summary, err error, prev backf
 	s.whole = true
 	done, issues = uploadStatusOutcome(sum, err, prev)
 	_, refused := refusal(backfillmeta.Refusal{}, sum, true)
-	ends := rejected(sum) && classifySupervisedOutcome(sum, err, false, prev, true, s.job.Generation, false).idle
-	return done && (!refused || ends), issues
+	return done && !refused, issues
 }
 
 func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {
