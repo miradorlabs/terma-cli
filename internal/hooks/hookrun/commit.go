@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/repohooks"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -44,11 +45,13 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	commentChar := commentsIn(r, source, string(message))
-	if env.leftToEditor(r, source, trailer.Content(string(message), commentChar), c) {
+	rules := messageRulesFor(r)
+	comments, wait := rules.beforeEditor(source, string(message))
+	if wait && repohooks.StampsAfterEditor(r.GitDir) {
+		env.saveDraft(r, draft{Source: source, Content: rules.templateHash(string(message)), credit: c})
 		return nil
 	}
-	return c.stamp(env, r, msgPath, source, string(message), commentChar)
+	return c.stamp(env, r, msgPath, source, string(message), comments)
 }
 
 type credit struct {

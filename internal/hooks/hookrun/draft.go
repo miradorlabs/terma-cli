@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/repohooks"
-	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
 type draft struct {
@@ -24,21 +23,8 @@ func contentHash(content string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
 }
 
-func commentsIn(r *Repo, source, message string) string {
-	commentChar := gitx.CommentCharFS(r.GitDir)
-	given := source == "message" || source == "commit"
-	if given && os.Getenv("GIT_EDITOR") == ":" && gitx.CommitCleanupFS(r.GitDir) != "strip" && !trailer.HasEditorHints(message, commentChar) {
-		return trailer.NoComments
-	}
-	return commentChar
-}
-
-func (e Env) leftToEditor(r *Repo, source, content string, c credit) bool {
-	written := source != "" && source != "template"
-	if content != "" && written || !repohooks.StampsAfterEditor(r.GitDir) {
-		return false
-	}
-	data, err := json.Marshal(draft{Source: source, Content: contentHash(content), credit: c})
+func (e Env) saveDraft(r *Repo, d draft) {
+	data, err := json.Marshal(d)
 	path := repohooks.DraftPath(r.GitDir)
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(path), 0o700)
@@ -49,7 +35,6 @@ func (e Env) leftToEditor(r *Repo, source, content string, c credit) bool {
 	if err != nil {
 		e.Logf("commit draft: %v", err)
 	}
-	return true
 }
 
 func (e Env) takeDraft(r *Repo) (d draft, ok bool) {
@@ -82,13 +67,9 @@ func CommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	commentChar := gitx.CommentChar(ctx, r.Root)
-	if trailer.Content(string(message), commentChar) == "" {
+	comments, stamp := messageRulesFor(r).afterEditor(d, string(message), gitx.CommentChar(ctx, r.Root))
+	if !stamp {
 		return nil
 	}
-	unchanged := contentHash(trailer.Content(string(message), gitx.CommentCharFS(r.GitDir))) == d.Content
-	if d.Source == "template" && unchanged {
-		return nil
-	}
-	return d.stamp(env, r, msgPath, d.Source, string(message), commentChar)
+	return d.stamp(env, r, msgPath, d.Source, string(message), comments)
 }

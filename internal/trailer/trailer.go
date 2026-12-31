@@ -12,6 +12,12 @@ const (
 
 const NoComments = "\x00"
 
+func OnlyScissors(commentChar string) string { return NoComments + commentChar }
+
+func cutsHere(line, commentChar string) bool {
+	return commentChar != NoComments && strings.HasPrefix(line, strings.TrimPrefix(commentChar, NoComments)) && strings.Contains(line, scissors)
+}
+
 type Trailer struct {
 	SessionID string
 	Tool      string
@@ -116,10 +122,10 @@ func Content(message, commentChar string) string {
 	}
 	var kept []string
 	for line := range strings.SplitSeq(message, "\n") {
+		if cutsHere(line, commentChar) {
+			break
+		}
 		if strings.HasPrefix(line, commentChar) {
-			if strings.Contains(line, scissors) {
-				break
-			}
 			continue
 		}
 		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, signOff) {
@@ -148,7 +154,7 @@ func splitComments(message, commentChar string) (body, tail string) {
 	lines := strings.Split(message, "\n")
 	cut := len(lines)
 	for i, line := range lines {
-		if strings.HasPrefix(line, commentChar) && strings.Contains(line, scissors) {
+		if cutsHere(line, commentChar) {
 			cut = i
 			break
 		}

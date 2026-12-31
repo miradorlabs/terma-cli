@@ -139,6 +139,10 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		{what: "an amend keeping the message", editor: closed, args: []string{"commit", "--amend"}, want: "fixup! "},
 		{what: "an amend reworded in the editor", editor: writes("reworded"), args: []string{"commit", "--amend"}, want: "reworded"},
 		{what: "written past the hooks that may refuse", editor: writes("subject"), args: []string{"commit", "--no-verify"}, want: "subject", plain: true},
+		{what: "written with an issue number, whitespace cleanup", editor: writes("#123 fix"), args: []string{"commit"}, want: "#123 fix", config: []string{"commit.cleanup", "whitespace"}},
+		{what: "written with an issue number, verbatim cleanup", editor: writes("#123 fix"), args: []string{"commit", "-v"}, want: "#123 fix", config: []string{"commit.cleanup", "verbatim"}},
+		{what: "written with an issue number, scissors cleanup", editor: writes("#123 fix"), args: []string{"commit"}, want: "#123 fix", config: []string{"commit.cleanup", "scissors"}},
+		{what: "closed without a message, scissors configured", editor: closed, args: []string{"commit"}, aborted: true, config: []string{"commit.cleanup", "scissors"}},
 		{what: "-m after a draft was left behind", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
