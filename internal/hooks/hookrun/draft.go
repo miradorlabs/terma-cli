@@ -17,6 +17,7 @@ import (
 type draft struct {
 	Source  string `json:"source,omitempty"`
 	Content string `json:"content"`
+	credit
 }
 
 func contentHash(content string) string {
@@ -31,7 +32,7 @@ func commentsIn(r *Repo, source string) string {
 	return gitx.CommentCharFS(r.GitDir)
 }
 
-func (e Env) leftToEditor(r *Repo, msgPath, source string) bool {
+func (e Env) leftToEditor(r *Repo, msgPath, source string, c credit) bool {
 	message, err := os.ReadFile(msgPath)
 	if err != nil {
 		return false
@@ -40,7 +41,7 @@ func (e Env) leftToEditor(r *Repo, msgPath, source string) bool {
 	if content != "" && source != "template" || !repohooks.StampsAfterEditor(r.GitDir) {
 		return false
 	}
-	data, err := json.Marshal(draft{Source: source, Content: contentHash(content)})
+	data, err := json.Marshal(draft{Source: source, Content: contentHash(content), credit: c})
 	path := repohooks.DraftPath(r.GitDir)
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(path), 0o700)
@@ -88,5 +89,5 @@ func CommitMsg(ctx context.Context, env Env) error {
 	if content == "" || contentHash(content) == d.Content {
 		return nil
 	}
-	return stampMessage(ctx, env, r, msgPath, d.Source)
+	return d.stamp(env, r, msgPath, d.Source)
 }

@@ -32,10 +32,25 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	case "merge", "squash":
 		return nil
 	}
-	if !env.mayStamp(r) || env.leftToEditor(r, msgPath, source) {
+	if !env.mayStamp(r) {
 		return nil
 	}
-	return stampMessage(ctx, env, r, msgPath, source)
+	c, ok := env.creditStaged(ctx, r)
+	if !ok || env.leftToEditor(r, msgPath, source, c) {
+		return nil
+	}
+	return c.stamp(env, r, msgPath, source)
+}
+
+type credit struct {
+	Sessions []creditedSession `json:"sessions"`
+	Staged   int               `json:"staged"`
+}
+
+type creditedSession struct {
+	ID      string `json:"id"`
+	Tool    string `json:"tool,omitempty"`
+	Account string `json:"account,omitempty"`
 }
 
 func (e Env) manifestCutoff() time.Time { return e.Time().Add(-ManifestRetention) }
@@ -51,9 +66,8 @@ func (e Env) mayStamp(r *Repo) bool {
 	return r.Store.HasManifestsSince(cutoff)
 }
 
-func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string) error {
-	env.Cwd = ""
-	cutoff := env.manifestCutoff()
+func (e Env) creditStaged(ctx context.Context, r *Repo) (c credit, ok bool) {
+	cutoff := e.manifestCutoff()
 	type stagedResult struct {
 		files []gitx.StagedFile
 		err   error
@@ -67,19 +81,19 @@ func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string)
 	}()
 	manifests, err := r.Store.Manifests()
 	if err != nil {
-		env.Logf("manifests: %v", err)
+		e.Logf("manifests: %v", err)
 	}
 	manifests = slices.DeleteFunc(manifests, func(m session.Manifest) bool { return m.UpdatedAt.Before(cutoff) })
 	if len(manifests) == 0 {
 		cancelStaged()
 		<-stagedCh
-		return nil
+		return credit{}, false
 	}
 	sr := <-stagedCh
 	staged, err := sr.files, sr.err
 	if err != nil {
-		env.Logf("staged files: %v", err)
-		return nil
+		e.Logf("staged files: %v", err)
+		return credit{}, false
 	}
 	paths := make([]string, 0, len(staged))
 	for _, f := range staged {
@@ -88,18 +102,25 @@ func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string)
 			paths = append(paths, f.OldPath)
 		}
 	}
-	attributions := session.Attribute(paths, manifests)
-	if len(attributions) == 0 {
-		return nil
+	c.Staged = len(staged)
+	for _, a := range session.Attribute(paths, manifests) {
+		c.Sessions = append(c.Sessions, creditedSession{ID: a.SessionID, Tool: a.Tool, Account: a.Account})
 	}
+	return c, len(c.Sessions) > 0
+}
+
+func (c credit) stamp(env Env, r *Repo, msgPath, source string) error {
+	env.Cwd = ""
 	original, err := os.ReadFile(msgPath)
 	if err != nil {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	trailers := make([]trailer.Trailer, 0, len(attributions))
-	for _, a := range attributions {
-		trailers = append(trailers, trailer.Trailer{SessionID: a.SessionID, Tool: a.Tool})
+	trailers := make([]trailer.Trailer, 0, len(c.Sessions))
+	accounts := make([]string, 0, len(c.Sessions))
+	for _, s := range c.Sessions {
+		trailers = append(trailers, trailer.Trailer{SessionID: s.ID, Tool: s.Tool})
+		accounts = append(accounts, s.Account)
 	}
 	stamped, changed := trailer.Stamp(string(original), trailers, commentsIn(r, source))
 	if !changed {
@@ -112,16 +133,12 @@ func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string)
 	ids := sessionIDs(trailers)
 	attrs := map[string]any{
 		semconv.TermaCommitSessionIDsKey: ids, semconv.TermaCommitSessionsKey: sessionsAttr(trailers),
-		semconv.TermaCommitSessionCountKey: len(trailers), semconv.TermaCommitStagedCountKey: len(staged),
+		semconv.TermaCommitSessionCountKey: len(trailers), semconv.TermaCommitStagedCountKey: c.Staged,
 	}
 	if source != "" {
 		attrs[semconv.TermaCommitMessageSourceKey] = source
 	}
 	vcsAttrs(attrs, r)
-	accounts := make([]string, 0, len(attributions))
-	for _, a := range attributions {
-		accounts = append(accounts, a.Account)
-	}
 	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitStampedEvent, SessionID: ids[0], Attrs: attrs}, accounts)
 	return nil
 }

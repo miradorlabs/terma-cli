@@ -200,20 +200,35 @@ func TestADraftNeverStampsAMerge(t *testing.T) {
 	r.edit()
 	r.commit("true", "commit", "-m", "side")
 	gitOut(t, r.root, "checkout", "-q", "main")
-	other := filepath.Join(r.root, "other.txt")
-	if err := os.WriteFile(other, []byte("by hand\n"), 0o644); err != nil {
-		t.Fatal(err)
+	r.edit()
+	if got, committed := r.commit("false", "commit"); committed {
+		t.Fatalf("an editor that failed committed:\n%s", got)
 	}
-	gitOut(t, r.root, "add", "other.txt")
-	r.commit(writes("by hand"), "commit", "--no-verify")
 	if _, err := os.Stat(repohooks.DraftPath(filepath.Join(r.root, ".git"))); err != nil {
 		t.Fatalf("no draft was left behind, so this proves nothing: %v", err)
 	}
-	r.edits++
+	gitOut(t, r.root, "reset", "-q", "--hard")
 	gitOut(t, r.root, "merge", "-q", "--no-commit", "--no-ff", "side")
 	r.edit()
 	if got, committed := r.commit(writes("merged"), "commit"); !committed || strings.Contains(got, "Agent-Session-Id") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnEditMadeWhileTheEditorIsOpenBelongsToTheNextCommit(t *testing.T) {
+	r := newAgentRepo(t)
+	r.edit()
+	path := filepath.Join(r.root, "agent.txt")
+	hook := `printf '%s' '{"session_id":"sess-later","cwd":"` + r.root + `","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"` + path + `"}}' | '` + r.bin + `' hook post-tool-use`
+	editor := `f() { echo later >> '` + path + `'; ` + hook + `; printf 'first\n' > "$1"; }; f`
+	got, committed := r.commit(editor, "commit")
+	if !committed || strings.Contains(got, "sess-later") || strings.Count(got, "Agent-Session-Id: sess-editor") != 1 {
+		t.Fatalf("committed = %v; the first commit is credited to\n%s", committed, got)
+	}
+	gitOut(t, r.root, "add", "agent.txt")
+	got, committed = r.commit("true", "commit", "-m", "second")
+	if !committed || strings.Count(got, "Agent-Session-Id: sess-later") != 1 {
+		t.Fatalf("committed = %v; the second commit lost its session:\n%s", committed, got)
 	}
 }
 
