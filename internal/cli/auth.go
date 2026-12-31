@@ -162,7 +162,7 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}
 	if !slices.ContainsFunc(listed, func(p project) bool { return p.ID == projectID }) {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: fmt.Sprintf("project %s, recorded at setup, is not in your account: run `terma setup` again", projectID)}
+			Message: fmt.Sprintf("project %s is not in your account: run `terma setup` again, without --project", projectID)}
 	}
 	projects := make([]tokenProject, 0, len(listed))
 	for _, p := range listed {

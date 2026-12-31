@@ -87,7 +87,7 @@ Every command is safe to run again.`,
 	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
 		_ = pf.MarkHidden(name)
 	}
-	pf.StringVarP(&app.flags.projectID, "project", "p", "", "run this command for the project with this id")
+	pf.StringVarP(&app.flags.projectID, "project", "p", "", "project id to use where a command takes one; where sessions are sent does not change")
 	pf.StringVarP(&app.flags.output, "output", "o", "", "output format: table, json, yaml, csv")
 
 	root.AddCommand(

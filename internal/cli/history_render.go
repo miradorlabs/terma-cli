@@ -82,14 +82,14 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 		}
 		fmt.Fprintf(w, "Skipped segments: %s\n", strings.Join(parts, ", "))
 		if sum.SkippedSegments[history.SkipMissingCwd] > 0 {
-			fmt.Fprintln(w, "missing_cwd counts parts of sessions whose working folders were unavailable and whose projects could not be verified.")
+			fmt.Fprintln(w, "missing_cwd counts parts of sessions whose working folders were unavailable and whose repositories could not be verified.")
 		}
 	}
 	if len(sum.Unreadable) > 0 {
 		fmt.Fprintf(w, "Could not read: %s (sessions that may depend on them were skipped)\n", strings.Join(sum.Unreadable, ", "))
 	}
 	if len(sum.ProjectIssues) > 0 {
-		fmt.Fprintln(w, "Project issues:")
+		fmt.Fprintln(w, "Upload issues:")
 		for _, issue := range sum.ProjectIssues {
 			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, issue.Reason)
 		}

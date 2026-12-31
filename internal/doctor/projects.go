@@ -106,7 +106,7 @@ func refusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return "your account no longer has access to it"
 	case routing.Terminal:
-		return "it no longer exists"
+		return "Terma could not find it"
 	}
 	return "its refreshes were refused"
 }

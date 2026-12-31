@@ -277,7 +277,7 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }
 
-const NoRepositoriesStep = "List repositories, or collect every session, in the Terma web app; until then, nothing is collected."
+const NoRepositoriesStep = "List repositories in the Terma web app; until then, nothing is collected."
 
 const NoPolicyStep = "Set up your collection policy in the Terma web app; until then, nothing is collected."
 

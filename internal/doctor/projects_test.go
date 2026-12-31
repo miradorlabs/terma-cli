@@ -138,7 +138,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Projects[0].Refusals = 1
 	r.State.Projects[0].LastError = routing.Terminal
 	c = ProjectsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (it no longer exists)") || !strings.Contains(c.Detail, "blocks what it lists") {
+	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (Terma could not find it)") || !strings.Contains(c.Detail, "blocks what it lists") {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 

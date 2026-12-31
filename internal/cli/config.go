@@ -91,14 +91,14 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
 			}
-			if format == output.FormatTable && cfg.SendsToUserProfile() {
+			switch {
+			case format == output.FormatTable && cfg.SendsToUserProfile():
 				rows = append(rows, [2]string{"sends to", doctor.UserProfile})
-			} else {
-				project := cmp.Or(cfg.ProjectName, cfg.ProjectID)
-				if cfg.ProjectID != "" && cfg.ProjectID != cfg.Project {
-					project = cfg.ProjectID
-				}
-				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)}, [2]string{"project", project})
+			case format == output.FormatTable && cfg.ProjectID != "" && cfg.ProjectID != cfg.Project:
+				rows = append(rows, [2]string{"project", cfg.ProjectID})
+			default:
+				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
+					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})
 			}
 			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
@@ -133,8 +133,12 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				}
 				p := file.Profiles[name]
 				sendsTo := cmp.Or(p.OrganizationName, p.OrganizationID)
-				if format == output.FormatTable && p.SendsToUserProfile() {
+				switch {
+				case format != output.FormatTable:
+				case p.SendsToUserProfile():
 					sendsTo = doctor.UserProfile
+				case p.Project != "":
+					sendsTo = doctor.ProjectName(sendsTo, cmp.Or(p.ProjectName, p.Project))
 				}
 				rows = append(rows, []string{marker, name, sendsTo})
 			}

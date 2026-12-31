@@ -257,7 +257,7 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return orgInaccessibleNote
 	case routing.Terminal:
-		return "it no longer exists"
+		return "Terma could not find it"
 	}
 	return "its refreshes were refused"
 }

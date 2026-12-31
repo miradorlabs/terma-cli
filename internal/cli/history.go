@@ -44,10 +44,10 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
-		Short: "Send past local sessions that Terma does not already hold",
+		Short: "Send past local sessions that are not uploaded yet",
 		Long: `Discovers past local coding agent sessions, splits each session by its
 recorded working directory, routes each part through your policy,
-skips sessions Terma already holds, and uploads the rest tagged as
+skips sessions already uploaded there, and uploads the rest tagged as
 historical, newest first.
 
 By default every past session is included (--since all). Sessions modified

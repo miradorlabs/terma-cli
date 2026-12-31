@@ -81,7 +81,7 @@ func refusedNote(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return "your account has no access, skipped"
 	case routing.Terminal:
-		return "project removed, skipped"
+		return "not found, skipped"
 	}
 	return "refused, skipped"
 }

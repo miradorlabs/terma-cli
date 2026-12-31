@@ -216,7 +216,7 @@ func TestOwnershipIsStrictEverywhere(t *testing.T) {
 	b, err = json.Marshal(stale)
 	must(t, err)
 	must(t, os.WriteFile(path, b, 0o600))
-	if _, _, err := Load(dir, "default"); err == nil || !strings.Contains(err.Error(), "fetched for another") {
+	if _, _, err := Load(dir, "default"); err == nil || !strings.Contains(err.Error(), "meant for somewhere else") {
 		t.Fatalf("loaded a state whose project holds another organization's policy: %v", err)
 	}
 }

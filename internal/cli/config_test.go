@@ -57,7 +57,7 @@ func TestConfigProfilesNameAPersonsDestination(t *testing.T) {
 		}
 	}
 	out, err := runTerma(t, "config", "profiles", "-o", "table")
-	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci") || strings.Contains(out, "org-mine") {
+	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci › Personal") || strings.Contains(out, "org-mine") {
 		t.Fatalf("config profiles: %v\n%s", err, out)
 	}
 	out, err = runTerma(t, "config", "profiles", "-o", "csv")
@@ -81,6 +81,8 @@ func TestConfigShowSaysWhereDataGoes(t *testing.T) {
 		{"a person's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv"}},
 		{"a server key", "ter_srv_x", "TERMA_API_KEY", "your user profile", []string{"-o", "table"}},
 		{"another project", "", "p2", "your user profile", []string{"-o", "table", "--project", "p2"}},
+		{"another project hides the saved organization", "", "p2", "Acme", []string{"-o", "table", "--project", "p2"}},
+		{"another project's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv", "--project", "p2"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TERMA_API_KEY", tc.key)
