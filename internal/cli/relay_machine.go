@@ -48,11 +48,19 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	if unusable {
 		daemon.Stop(dir)
 	}
-	if daemon.AddrDamaged(dir) {
+	damaged := daemon.AddrDamaged(dir)
+	if damaged {
 		if err := app.moveRelay(claim.DefaultAddr); err != nil {
 			return err
 		}
 		r.warn("Relay", "its saved address was damaged, so it is back on "+claim.DefaultAddr)
+	}
+	if scoped && (unusable || damaged) {
+		cfg, err := app.loadConfig()
+		if err != nil {
+			return err
+		}
+		targets = app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(cfg.Harnesses), func(n string) bool { return !app.agents.IsSupported(n) }))
 	}
 	addr := daemon.Addr(dir)
 	err = app.pointAgentsAtRelay(ctx, targets, addr, token, func(agent, detail string) {

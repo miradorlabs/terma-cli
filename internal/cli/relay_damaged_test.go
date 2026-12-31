@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -34,6 +35,46 @@ func TestSetupRepairsADamagedRelayAddress(t *testing.T) {
 				t.Errorf("Codex is not pointed at the relay:\n%s", data)
 			}
 		})
+	}
+}
+
+func TestARelayRepairReachesEveryChosenAgent(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	if out, err := runTerma(t, "setup", "--harness", "codex,opencode"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	put(t, claim.TokenPath(testApp.stateDir), "\x00\x00\x00")
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	token, err := daemon.Token(testApp.stateDir)
+	if err != nil || !validRelayToken(token) {
+		t.Fatalf("setup left the token %q, %v", token, err)
+	}
+	opencode, _ := testApp.agents.Find[agents.Exporting]("opencode")
+	path, err := opencode.Harness().ConfigPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), token) {
+		t.Errorf("OpenCode still presents the old token (%v)", err)
+	}
+}
+
+func TestADamagedRelayTokenDoesNotComeBackAfterTeardown(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	put(t, claim.TokenPath(testApp.stateDir), "\x00\x00\x00")
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if token, err := daemon.Token(testApp.stateDir); err != nil || !validRelayToken(token) {
+		t.Fatalf("setup left the token %q, %v", token, err)
 	}
 }
 

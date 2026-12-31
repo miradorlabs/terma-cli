@@ -141,7 +141,7 @@ func (app *App) ensureRelayToken() (string, error) {
 	}
 	if cfg, err := app.loadConfig(); err == nil {
 		account, authURL := daemon.Identity(cfg)
-		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok {
+		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok && validRelayToken(token) {
 			return token, nil
 		}
 	}
