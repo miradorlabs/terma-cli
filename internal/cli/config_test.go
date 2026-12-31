@@ -60,4 +60,34 @@ func TestConfigProfilesNameAPersonsDestination(t *testing.T) {
 	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci") || strings.Contains(out, "org-mine") {
 		t.Fatalf("config profiles: %v\n%s", err, out)
 	}
+	out, err = runTerma(t, "config", "profiles", "-o", "csv")
+	if err != nil || !strings.Contains(out, ",PROFILE,ORGANIZATION\n") || !strings.Contains(out, "mine,org-mine\n") {
+		t.Fatalf("config profiles -o csv: %v\n%s", err, out)
+	}
+}
+
+func TestConfigShowSaysWhereDataGoes(t *testing.T) {
+	useConfigDir(t, t.TempDir())
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
+		p.OrganizationName, p.Project, p.ProjectName = "Acme", "p1", config.PersonalProjectName
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, key, want, unwanted string
+		args                      []string
+	}{
+		{"a person", "", "your user profile", "Acme", []string{"-o", "table"}},
+		{"a person's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv"}},
+		{"a server key", "ter_srv_x", "TERMA_API_KEY", "your user profile", []string{"-o", "table"}},
+		{"another project", "", "p2", "your user profile", []string{"-o", "table", "--project", "p2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TERMA_API_KEY", tc.key)
+			out, err := runTerma(t, append([]string{"config", "show"}, tc.args...)...)
+			if err != nil || !strings.Contains(out, tc.want) || strings.Contains(out, tc.unwanted) {
+				t.Fatalf("config show: %v; want %q, not %q\n%s", err, tc.want, tc.unwanted, out)
+			}
+		})
+	}
 }

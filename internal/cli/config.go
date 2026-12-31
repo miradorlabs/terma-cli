@@ -91,11 +91,14 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
 			}
-			if cfg.SendsToUserProfile() {
+			if format == output.FormatTable && cfg.SendsToUserProfile() {
 				rows = append(rows, [2]string{"sends to", doctor.UserProfile})
 			} else {
-				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
-					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})
+				project := cmp.Or(cfg.ProjectName, cfg.ProjectID)
+				if cfg.ProjectID != "" && cfg.ProjectID != cfg.Project {
+					project = cfg.ProjectID
+				}
+				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)}, [2]string{"project", project})
 			}
 			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
@@ -118,6 +121,10 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				return err
 			}
 
+			destination := "ORGANIZATION"
+			if format == output.FormatTable {
+				destination = "SENDS TO"
+			}
 			rows := make([][]string, 0, len(file.Profiles))
 			for _, name := range slices.Sorted(maps.Keys(file.Profiles)) {
 				marker := " "
@@ -126,14 +133,14 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				}
 				p := file.Profiles[name]
 				sendsTo := cmp.Or(p.OrganizationName, p.OrganizationID)
-				if p.SendsToUserProfile() {
+				if format == output.FormatTable && p.SendsToUserProfile() {
 					sendsTo = doctor.UserProfile
 				}
 				rows = append(rows, []string{marker, name, sendsTo})
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", "SENDS TO"},
+				Headers: []string{"", "PROFILE", destination},
 				Rows:    rows,
 			}, file)
 		},

@@ -89,16 +89,6 @@ func (ws workspace) routingNotice() string {
 	return "this version of Terma CLI sends session data to your user profile only."
 }
 
-func withoutOrgWording(err error) error {
-	refused, ok := errors.AsType[*api.Error](err)
-	if !ok || !refused.OrgNotAccessible() {
-		return err
-	}
-	reworded := *refused
-	reworded.Message = "you do not have access"
-	return &reworded
-}
-
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {
 	orgs, err := fetchOrganizations(ctx, client)
 	if err != nil {
@@ -110,7 +100,7 @@ func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) 
 	}
 	projects, err := fetchProjects(ctx, client, org.ID)
 	if err != nil {
-		return workspace{}, fmt.Errorf("look up your user profile: %w", withoutOrgWording(err))
+		return workspace{}, fmt.Errorf("look up your user profile: %w", err)
 	}
 	p, err := defaultProject(projects)
 	if err != nil {

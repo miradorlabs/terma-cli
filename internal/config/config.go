@@ -345,7 +345,8 @@ func CredentialsPath(dir string) string { return filepath.Join(dir, credentialsF
 func LegacyCredentialsPath(dir string) string { return filepath.Join(dir, legacyCredentialsFileName) }
 
 func (c *Config) SendsToUserProfile() bool {
-	return sendsToUserProfile(c.ServerKeySignIn, c.Project, c.ProjectName)
+	overridden := c.APIKey != "" || c.ProjectID != "" && c.ProjectID != c.Project
+	return !overridden && sendsToUserProfile(c.ServerKeySignIn, c.Project, c.ProjectName)
 }
 
 func (p *Profile) SendsToUserProfile() bool {

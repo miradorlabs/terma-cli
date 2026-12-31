@@ -318,7 +318,7 @@ func TestDoctorBackendFailsOnThisProjectsRefusal(t *testing.T) {
 	}
 
 	check := doctor.BackendCheck(context.Background(), testApp.doctorProbes(cfg), routeDevProject)
-	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "this project's events were not delivered: refused by "+dev.URL) {
+	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "your session data was not delivered: refused by "+dev.URL) {
 		t.Fatalf("this project's refusal must fail, naming the host: %+v", check)
 	}
 	if !strings.Contains(check.Fix, "project "+routeDevProject+" was refused by "+dev.URL) {

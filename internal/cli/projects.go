@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -16,7 +17,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to use your user profile")
+var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: to use your user profile, unset TERMA_API_KEY and run `terma setup` to sign in as yourself")
 
 func (app *App) newProjectsCommand() *cobra.Command {
 	var asJSON bool
@@ -118,7 +119,7 @@ func renderProjects(w io.Writer, v projectsView) {
 		for _, t := range o.Projects {
 			if t.Selected {
 				if label, action := projectAttention(t); label != "" {
-					u.Warn(label, projectLabel(names, routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: o.Type == "personal"})+". "+action)
+					u.Warn(label, projectLabel(names, routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: strings.EqualFold(o.Type, "personal")})+". "+action)
 				}
 			}
 		}

@@ -304,9 +304,9 @@ func (s State) check() error {
 		case t.EnrollmentID == "" || seen[t.EnrollmentID]:
 			return fmt.Errorf("project %d has a missing or repeated enrollment", i)
 		case t.Personal && i != len(s.Projects)-1:
-			return errors.New("the personal project must be last")
+			return errors.New("the user profile must be last")
 		case t.Policy.Global() && !t.Personal:
-			return fmt.Errorf("project %s collects everything but is not personal", t.ProjectID)
+			return fmt.Errorf("project %s collects everything but is not a user profile", t.ProjectID)
 		case !t.owns(t.Policy):
 			return fmt.Errorf("project %s holds a policy fetched for another project, organization or environment", t.ProjectID)
 		}

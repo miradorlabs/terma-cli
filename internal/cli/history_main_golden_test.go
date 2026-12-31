@@ -670,11 +670,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: org_access_lost=1\n" +
 				"Project issues:\n" +
-				"  - project-b (1 skipped): organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
+				"  - project-b (1 skipped): you do not have access (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
 			textStderr: "Checking project-a (1 session(s))...\n" +
 				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
 				"Checking project-b (1 session(s))...\n" +
-				"  skipped project-b: organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
+				"  skipped project-b: you do not have access (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 1,
@@ -707,7 +707,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
       "project_id": "project-b",
       "project_label": "project-b",
       "skipped": 1,
-      "reason": "organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)"
+      "reason": "you do not have access (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)"
     }
   ]
 }

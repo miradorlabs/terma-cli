@@ -325,4 +325,12 @@ func TestSendsToUserProfileOnlyForAPersonsOwnSignIn(t *testing.T) {
 			t.Errorf("%s: profile %v, config %v; want %v", name, got, cfg.SendsToUserProfile(), tc.want)
 		}
 	}
+	for name, cfg := range map[string]Config{
+		"a server key in the environment": {Project: "p1", ProjectID: "p1", ProjectName: PersonalProjectName, APIKey: "ter_srv_x"},
+		"another project for one command": {Project: "p1", ProjectID: "p2", ProjectName: PersonalProjectName},
+	} {
+		if cfg.SendsToUserProfile() {
+			t.Errorf("%s: the saved user profile is not where this command sends", name)
+		}
+	}
 }

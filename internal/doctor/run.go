@@ -335,7 +335,7 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if res.Err != nil {
 		if i := slices.IndexFunc(res.Failures, func(f Failure) bool { return f.ProjectID == projectID }); i >= 0 {
 			f := res.Failures[i]
-			return Check{Status: Fail, Detail: "this project's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
+			return Check{Status: Fail, Detail: "your session data was not delivered: " + describeFailure(f), Fix: failureFix(f)}
 		}
 		if len(res.Failures) == 0 {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
@@ -391,7 +391,7 @@ func failureFix(f Failure) string {
 		return "the key this machine holds for project " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
 	}
 	if f.SignInRefused {
-		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check your account still has access, or run `terma setup` again"
+		return "your sign-in was refused by " + f.Endpoint + " — check your account still has access, or run `terma setup` again"
 	}
 	if f.TokenRefused {
 		return "your sign-in's token was refused by " + f.Endpoint + " — run `terma doctor` again, or `terma login` to sign in again"

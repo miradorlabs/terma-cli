@@ -21,7 +21,7 @@ func matchSetupWorkspace(ws workspace, wantOrg orgRef, wantProject string) error
 		return fmt.Errorf("--org %s is not the account you are signed in to", wantOrg)
 	}
 	if wantProject != "" && wantProject != ws.project.ID {
-		return fmt.Errorf("--project %s is not your user profile", wantProject)
+		return fmt.Errorf("--project %s does not match your user profile", wantProject)
 	}
 	return nil
 }
@@ -33,7 +33,7 @@ func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *aut
 	}
 	pol, err := app.fetchSetupPolicy(ctx, cfg, cred, ws)
 	if err != nil {
-		return nil, fmt.Errorf("read your collection policy: %w", withoutOrgWording(err))
+		return nil, fmt.Errorf("read your collection policy: %w", err)
 	}
 	disc.project = routing.Project{
 		OrganizationID: ws.org.ID,
