@@ -39,7 +39,8 @@ func (e Env) leftToEditor(r *Repo, msgPath, source string, c credit) bool {
 		return false
 	}
 	content := trailer.Content(string(message), commentsIn(r, source, string(message)))
-	if content != "" && source != "template" || !repohooks.StampsAfterEditor(r.GitDir) {
+	written := source != "" && source != "template"
+	if content != "" && written || !repohooks.StampsAfterEditor(r.GitDir) {
 		return false
 	}
 	data, err := json.Marshal(draft{Source: source, Content: contentHash(content), credit: c})

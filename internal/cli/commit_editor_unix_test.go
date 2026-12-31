@@ -226,6 +226,18 @@ func TestAnAmendWithNoEditorStampsAMessageOpeningWithAnIssueNumber(t *testing.T)
 	}
 }
 
+func TestAnEditorClosedWithoutAMessageAbortsUnderAnyCommentChar(t *testing.T) {
+	r := newAgentRepo(t)
+	r.edit()
+	if got, committed := r.commit("true", "-c", "core.commentChar=;", "commit"); committed {
+		t.Fatalf("closing the editor made a commit:\n%s", got)
+	}
+	got, committed := r.commit(writes("subject"), "-c", "core.commentChar=;", "commit")
+	if !committed || !strings.HasPrefix(got, "subject\n") || !strings.Contains(got, "Agent-Session-Id: sess-editor") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
 func TestACallersEditorThatDoesNothingKeepsTheStamp(t *testing.T) {
 	for _, args := range [][]string{{"commit", "--amend"}, {"commit", "--amend", "-v"}} {
 		r := newAgentRepo(t)
