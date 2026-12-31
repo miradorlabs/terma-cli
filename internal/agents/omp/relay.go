@@ -21,15 +21,10 @@ var (
 	legacyPaths   = []string{filepath.Join("extensions", "terma-relay.ts"), filepath.Join("hooks", "pre", "terma.ts")}
 )
 
-func (Agent) RelayRefusal(ctx context.Context) error {
-	if why, old := tooOld(ctx); old {
-		return errors.New(why)
-	}
-	return nil
-}
+func (Agent) TooOld(ctx context.Context) error { return agents.RefuseOld(tooOld(ctx)) }
 
 func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
-	if err := a.RelayRefusal(ctx); err != nil {
+	if err := a.TooOld(ctx); err != nil {
 		return agents.RelayResult{}, err
 	}
 	dir, err := ompAgentDir()
@@ -172,7 +167,7 @@ func (Agent) HookPluginInstalled() bool {
 var (
 	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
-	_ agents.RelayRefuser      = Agent{}
+	_ agents.MinimumVersioned  = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )

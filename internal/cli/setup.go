@@ -211,7 +211,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		ChooseAgents: func(ctx context.Context, cfg *config.Config) ([]string, error) {
 			names, err := app.chooseHarnesses(cmd, f, cfg.Harnesses)
 			if err == nil {
-				err = app.relayRefusal(ctx, names)
+				err = app.tooOldToConnect(ctx, names)
 			}
 			if err != nil {
 				return nil, err

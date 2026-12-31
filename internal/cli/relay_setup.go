@@ -78,14 +78,13 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 	return cmd
 }
 
-func (app *App) relayRefusal(ctx context.Context, selected []string) error {
-	for _, name := range app.agents.RelayTargets(selected) {
-		r, ok := app.agents.Find[agents.RelayRefuser](name)
-		if !ok {
-			continue
-		}
-		if err := r.RelayRefusal(ctx); err != nil {
-			return fmt.Errorf("%s: %w", r.DisplayName(), err)
+func (app *App) tooOldToConnect(ctx context.Context, selected []string) error {
+	for _, name := range selected {
+		agent, _ := app.agents.Selected(name)
+		if a, ok := agent.(agents.MinimumVersioned); ok {
+			if err := a.TooOld(ctx); err != nil {
+				return fmt.Errorf("%s: %w", a.DisplayName(), err)
+			}
 		}
 	}
 	return nil

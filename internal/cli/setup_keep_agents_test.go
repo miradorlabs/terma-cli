@@ -68,7 +68,11 @@ func TestSetupYesLeavesOutASavedAgentTooOldToConnect(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the agent")
 	}
-	for agent, version := range map[string]string{"grok": "grok 1.0.1", "omp": "omp/18.17.0", "opencode": "1.15.0", "pi": "1.4.0"} {
+	for command, version := range map[string]string{"agy": "1.1.0", "grok": "grok 1.0.1", "omp": "omp/18.17.0", "opencode": "1.15.0", "pi": "1.4.0"} {
+		agent := command
+		if command == "agy" {
+			agent = "antigravity"
+		}
 		t.Run(agent, func(t *testing.T) {
 			setupMachine(t, newFakeAuth(t))
 			bin := t.TempDir()
@@ -77,7 +81,7 @@ func TestSetupYesLeavesOutASavedAgentTooOldToConnect(t *testing.T) {
 			if out, err := runTerma(t, "setup", "--harness", "claude,"+agent); err != nil {
 				t.Fatalf("setup: %v\n%s", err, out)
 			}
-			if err := os.WriteFile(filepath.Join(bin, agent), []byte("#!/bin/sh\necho "+version+"\n"), 0o755); err != nil {
+			if err := os.WriteFile(filepath.Join(bin, command), []byte("#!/bin/sh\necho "+version+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			out, err := runTerma(t, "setup", "--yes", "--no-browser")

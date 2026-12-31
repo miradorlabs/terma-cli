@@ -2,6 +2,7 @@ package antigravity
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/tailscale/hujson"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
@@ -35,6 +37,13 @@ var antigravityHooks = []struct {
 func (Agent) UserHooksPath() (string, error) {
 	home, err := os.UserHomeDir()
 	return filepath.Join(home, ".gemini", "config", "hooks.json"), err
+}
+
+func (Agent) TooOld(ctx context.Context) error {
+	if clients, _ := clientHomes(); len(clients) > 0 {
+		return nil
+	}
+	return agents.RefuseOld(tooOld(ctx))
 }
 
 func (Agent) PlanUserHooks(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {

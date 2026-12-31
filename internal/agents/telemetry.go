@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,9 +36,16 @@ func (e *ForeignFileError) Error() string {
 	return e.Path + " is not terma's, so it was left as it is"
 }
 
-type RelayRefuser interface {
-	RelayExporter
-	RelayRefusal(ctx context.Context) error
+type MinimumVersioned interface {
+	Agent
+	TooOld(ctx context.Context) error
+}
+
+func RefuseOld(why string, old bool) error {
+	if !old {
+		return nil
+	}
+	return errors.New(why)
 }
 
 type RelayChecker interface {

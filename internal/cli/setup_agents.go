@@ -36,7 +36,7 @@ func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags, saved []string
 	}
 	if f.assumeYes || !canAsk() {
 		for _, name := range saved {
-			if app.relayRefusal(cmd.Context(), []string{name}) == nil {
+			if app.tooOldToConnect(cmd.Context(), []string{name}) == nil {
 				detected[name] = true
 			}
 		}
