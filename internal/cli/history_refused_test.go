@@ -3,6 +3,7 @@ package cli
 import (
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -85,6 +86,9 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 				if n.Kind == "finished" {
 					finished.Add(1)
 				}
+				if tc.status == http.StatusNotFound {
+					return http.StatusNotFound
+				}
 				return http.StatusNoContent
 			})
 			if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload", "--background"}, tc.flags...)...); err != nil {
@@ -112,7 +116,7 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			if code := supervisedPass(t, fx); code != 0 {
 				t.Errorf("accepted again, the worker exited %d", code)
 			}
-			if n := finished.Load(); n != 2 {
+			if n := finished.Load(); n != 2 && tc.status != http.StatusNotFound {
 				t.Errorf("%d of 2 projects were told that the upload finished", n)
 			}
 			if n := fx.receivedBy("project-a") + fx.receivedBy("project-b"); n != 2 {
@@ -464,6 +468,33 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 		if got := jobSetupChanged(job, cfg, sendas.NoPersonLane); got != (name != "") {
 			t.Errorf("%q: setup changed = %v", name, got)
 		}
+	}
+}
+
+func TestARefusalIsNotSavedOnceSetupIsLost(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	var asked atomic.Int32
+	refusing(fx, http.StatusForbidden, func(path string) bool {
+		if !strings.HasPrefix(path, "/v1/ai/sessions") {
+			return false
+		}
+		if asked.Add(1) == 2 {
+			if err := os.WriteFile(filepath.Join(fx.stateDir, config.StateFormatFile), []byte("invalid"), 0o600); err != nil {
+				t.Error(err)
+			}
+			return false
+		}
+		return true
+	})
+	queueHistory(t)
+	job := currentJob(t, fx)
+	_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
+	if code, _ := exitCodeOf(err); code != ExitNotSetUp || asked.Load() != 2 {
+		t.Fatalf("exit %v after %d checks, want lost setup after 2", err, asked.Load())
+	}
+	if after := currentJob(t, fx); after.UpdatedAtNS != job.UpdatedAtNS || !after.Refused.Since.IsZero() {
+		t.Errorf("job rewritten without setup: %+v", after)
 	}
 }
 

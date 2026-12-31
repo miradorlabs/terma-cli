@@ -71,6 +71,9 @@ func (s *supervisedRun) statusOutcome(sum history.Summary, err error, prev backf
 func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(history.Summary, error, backfillmeta.Status) (done, issues bool) {
 	return func(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 		done, issues = uploadStatusOutcome(sum, err, prev)
+		if !app.stateReady() {
+			return done, issues
+		}
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
 		waits := jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane)
 		return done && !waits, issues

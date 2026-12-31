@@ -144,7 +144,7 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	if st.CurrentRateBps > 0 && st.WorkerAlive {
 		fmt.Fprintf(w, "  Rate: %s/s\n", formatBytes(st.CurrentRateBps))
 	}
-	if !st.NextAttemptAt.IsZero() {
+	if !st.NextAttemptAt.IsZero() && st.Refused.Since.IsZero() {
 		fmt.Fprintf(w, "  Next attempt: %s\n", st.NextAttemptAt.Local().Format(time.RFC1123))
 	}
 	if st.LastError != "" && st.LastError != st.Refused.Reason {

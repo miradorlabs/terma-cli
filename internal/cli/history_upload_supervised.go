@@ -380,7 +380,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.WorkerPID, next.CurrentRateBps = 0, 0
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
-	if err == nil {
+	if err == nil && s.app.stateReady() && (pause || refusal != s.job.Refused) {
 		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refusal, pause)
 	}
 	if err == nil {
