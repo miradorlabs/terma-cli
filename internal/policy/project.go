@@ -16,7 +16,7 @@ import (
 
 const projectRefreshTimeout = 10 * time.Second
 
-var ErrOtherEnvironment = errors.New("the project was selected in another environment than this profile's")
+var ErrOtherEnvironment = errors.New("it was set up in another environment than this profile's")
 
 var ErrCredentialAccount = errors.New("stored sign-in belongs to another account")
 
@@ -25,7 +25,7 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 		return config.Policy{}, errors.New("a project is fetched only with its project, organization and environment")
 	}
 	if t.AuthURL != cfg.AuthURL {
-		return config.Policy{}, fmt.Errorf("project %s: %w (%s, not %s)", t.ProjectID, ErrOtherEnvironment, t.AuthURL, cfg.AuthURL)
+		return config.Policy{}, fmt.Errorf("fetch the collection policy: %w (%s, not %s)", ErrOtherEnvironment, t.AuthURL, cfg.AuthURL)
 	}
 	scoped := *cfg
 	scoped.ProjectID, scoped.OrganizationID, scoped.APIKey = t.ProjectID, t.OrganizationID, ""
@@ -62,7 +62,7 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 	}
 	pol, err := client.CollectionPolicy(ctx)
 	if err != nil {
-		return config.Policy{}, fmt.Errorf("fetch project %s's collection policy: %w", t.ProjectID, err)
+		return config.Policy{}, fmt.Errorf("fetch the collection policy: %w", err)
 	}
 	pol.OrganizationID, pol.AuthURL, pol.ProjectID = t.OrganizationID, t.AuthURL, t.ProjectID
 	if pol.Global() && config.PolicyStub() == "" {
@@ -73,14 +73,14 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 
 func (s Source) personClient(scoped *config.Config, account string, t routing.Project) (*api.Client, error) {
 	if account == "" || account == sendas.NoPersonLane {
-		return nil, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
+		return nil, fmt.Errorf("fetch the collection policy: %w", ErrCredentialAccount)
 	}
 	cred, err := auth.LoadCredential(scoped.Dir, scoped.ProfileName)
 	if err != nil {
 		return nil, err
 	}
 	if cred.Account() != account {
-		return nil, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
+		return nil, fmt.Errorf("fetch the collection policy: %w", ErrCredentialAccount)
 	}
 	return api.New(scoped, api.Options{Version: s.Version, ProjectID: t.ProjectID, Credential: cred})
 }

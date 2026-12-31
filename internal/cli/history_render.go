@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
@@ -18,6 +19,13 @@ func hasNewHistoryFailures(sum history.Summary) bool {
 		}
 	}
 	return false
+}
+
+func skipWords(key string) string {
+	if key == history.SkipOrgAccessLost {
+		return "access_lost"
+	}
+	return strings.TrimPrefix(key, "project_")
 }
 
 func renderHistoryProgress(w io.Writer, ev history.ProgressEvent) {
@@ -71,27 +79,27 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 	if keys := history.SortedSkipKeys(sum.SkippedSessions); len(keys) > 0 {
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSessions[k]))
+			parts = append(parts, fmt.Sprintf("%s=%d", skipWords(k), sum.SkippedSessions[k]))
 		}
 		fmt.Fprintf(w, "Skipped sessions: %s\n", strings.Join(parts, ", "))
 	}
 	if keys := history.SortedSkipKeys(sum.SkippedSegments); len(keys) > 0 {
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSegments[k]))
+			parts = append(parts, fmt.Sprintf("%s=%d", skipWords(k), sum.SkippedSegments[k]))
 		}
 		fmt.Fprintf(w, "Skipped segments: %s\n", strings.Join(parts, ", "))
 		if sum.SkippedSegments[history.SkipMissingCwd] > 0 {
-			fmt.Fprintln(w, "missing_cwd counts parts of sessions whose working folders were unavailable and whose projects could not be verified.")
+			fmt.Fprintln(w, "missing_cwd counts parts of sessions whose working folders were unavailable and whose repositories could not be verified.")
 		}
 	}
 	if len(sum.Unreadable) > 0 {
 		fmt.Fprintf(w, "Could not read: %s (sessions that may depend on them were skipped)\n", strings.Join(sum.Unreadable, ", "))
 	}
 	if len(sum.ProjectIssues) > 0 {
-		fmt.Fprintln(w, "Project issues:")
+		fmt.Fprintln(w, "Upload issues:")
 		for _, issue := range sum.ProjectIssues {
-			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, issue.Reason)
+			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, api.PlainWords(issue.Reason))
 		}
 	}
 	if len(sum.Failed) > 0 {
@@ -101,7 +109,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 			if f.Previously {
 				prev = " [previous run]"
 			}
-			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, f.Reason)
+			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, api.PlainWords(f.Reason))
 		}
 	}
 	if len(sum.Failed) > 0 || sum.SkippedSessions[history.SkipFailedPreviously] > 0 {

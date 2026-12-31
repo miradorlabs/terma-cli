@@ -73,7 +73,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			continue
 		}
 		dest := retryDest(pc.enrollment)
-		if p.skipSend(dest, pc.project.ProjectID) {
+		if p.skipSend(dest, pc.project) {
 			undelivered = append(undelivered, pc.raw...)
 			continue
 		}
@@ -89,7 +89,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			key, err = userKey, userKeyErr
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", pc.project.ProjectID, err))
+			errs = append(errs, fmt.Errorf("%s: %w", destinationName(pc.project), err))
 			undelivered = append(undelivered, pc.raw...)
 			continue
 		}
@@ -113,7 +113,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			if !out.sent {
 				continue
 			}
-			if recErr := p.recordOutcome(ctx, job.dest, out.project.ProjectID, job.key, out.endpoint, out.sendCount, out.err); recErr != nil {
+			if recErr := p.recordOutcome(ctx, job.dest, out.project, job.key, out.endpoint, out.sendCount, out.err); recErr != nil {
 				undelivered = append(undelivered, out.sendRaw...)
 				errs = append(errs, recErr)
 			}

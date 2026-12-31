@@ -52,11 +52,11 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&body)
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		return true, "this machine reported to your organization"
+		return true, "this machine reported to Terma"
 	case strings.Contains(body.Error, relay.ErrNoKey.Error()):
 		return true, "the relay will report once a repository is connected here"
 	case body.Error != "":
-		return false, "the relay could not reach your organization: " + body.Error
+		return false, "the relay could not reach Terma: " + body.Error
 	}
 	return false, fmt.Sprintf("the relay answered %d", resp.StatusCode)
 }

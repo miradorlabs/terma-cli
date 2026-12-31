@@ -167,7 +167,7 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 		return fmt.Errorf("move the sign-in credentials to where secrets are kept: %w", err)
 	}
 	if err := keystore.Relocate(app.dir); err != nil {
-		return fmt.Errorf("move the project keys to where secrets are kept: %w", err)
+		return fmt.Errorf("move the server keys to where secrets are kept: %w", err)
 	}
 	if !insecure && (keystore.StoredInFile(app.dir, cfg.Project) || auth.StoredInFile(app.dir, cfg.ProfileName)) {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {

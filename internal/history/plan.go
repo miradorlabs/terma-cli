@@ -263,7 +263,7 @@ func emitDiscoveryBlocked(held map[string]*heldRoute, report func(ProgressEvent)
 			ProjectID:    hr.project.ProjectID,
 			SkipReason:   hr.skipReason,
 			Phase:        BlockPhaseDiscovery,
-			Reason:       "project is currently blocked (" + state + ")",
+			Reason:       "sending is currently blocked (" + state + ")",
 			Skipped:      len(hr.sessions),
 		})
 	}

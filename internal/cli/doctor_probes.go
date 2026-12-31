@@ -196,7 +196,7 @@ func doctorFailure(f delivery.Failure, serverKey bool) doctor.Failure {
 	retired := refused && ingest.Retired()
 	credRefused := refused && ingest.KeyRefused() && !retired
 	signIn := credRefused && !serverKey
-	return doctor.Failure{ProjectID: f.ProjectID, Endpoint: f.Endpoint, Err: f.Err, Refused: refused,
+	return doctor.Failure{ProjectID: f.ProjectID, Destination: f.Destination, Endpoint: f.Endpoint, Err: f.Err, Refused: refused,
 		KeyRefused: credRefused && serverKey, Retired: retired,
 		SignInRefused: signIn && ingest.Status == http.StatusForbidden, TokenRefused: signIn && ingest.Status == http.StatusUnauthorized}
 }

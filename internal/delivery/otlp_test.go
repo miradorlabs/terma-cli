@@ -314,3 +314,15 @@ func TestOTLPSenderGzipsOnlyForTerma(t *testing.T) {
 		}
 	}
 }
+
+func TestIngestErrorRewordsRefusedAccess(t *testing.T) {
+	for reason, want := range map[string]string{
+		"ORG_NOT_ACCESSIBLE": "otlp ingest returned 403: you do not have access (ORG_NOT_ACCESSIBLE)",
+		"PROJECT_NOT_FOUND":  "otlp ingest returned 403: Terma could not find it (PROJECT_NOT_FOUND)",
+		"OTHER":              "otlp ingest returned 403: Terma could not tell which account this is",
+	} {
+		if got := (&IngestError{Status: http.StatusForbidden, Reason: reason, Detail: "missing project identity"}).Error(); got != want {
+			t.Errorf("%s: %q, want %q", reason, got, want)
+		}
+	}
+}

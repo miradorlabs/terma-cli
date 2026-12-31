@@ -188,17 +188,17 @@ func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (rout
 	}
 	project, ok := st.Project(enrollmentID)
 	if !ok {
-		return routing.State{}, routing.Project{}, SkipDeselected, "project is no longer selected", false, nil
+		return routing.State{}, routing.Project{}, SkipDeselected, "it is no longer set up", false, nil
 	}
 	if state := project.StateAt(now); state != routing.Active {
 		reason := string(state)
-		return routing.State{}, routing.Project{}, SkipProjectBlockedPrefix + reason, "project is currently blocked (" + reason + ")", false, nil
+		return routing.State{}, routing.Project{}, SkipProjectBlockedPrefix + reason, "sending is currently blocked (" + reason + ")", false, nil
 	}
 	if project.Policy.CollectsNothing || project.Policy.Unset {
-		return routing.State{}, routing.Project{}, SkipNotCollected, "project policy no longer collects telemetry", false, nil
+		return routing.State{}, routing.Project{}, SkipNotCollected, "your policy no longer collects telemetry", false, nil
 	}
 	if opts.AuthURL != "" && project.AuthURL != "" && !sameHost(project.AuthURL, opts.AuthURL) {
-		return routing.State{}, routing.Project{}, SkipWrongEnvironment, "project belongs to another environment", false, nil
+		return routing.State{}, routing.Project{}, SkipWrongEnvironment, "it belongs to another environment", false, nil
 	}
 	if opts.ServerKey {
 		if opts.AuthURL != "" && !sameHost(opts.ServerKeyAuthURL, opts.AuthURL) {

@@ -29,6 +29,8 @@ const (
 	dirName                   = "terma"
 )
 
+const PersonalProjectName = "Personal"
+
 type Profile struct {
 	Environment         string   `json:"environment,omitempty"`
 	APIURL              string   `json:"api_url,omitempty"`
@@ -341,3 +343,15 @@ func Path(dir string) string { return filepath.Join(dir, configFileName) }
 func CredentialsPath(dir string) string { return filepath.Join(dir, credentialsFileName) }
 
 func LegacyCredentialsPath(dir string) string { return filepath.Join(dir, legacyCredentialsFileName) }
+
+func (c *Config) SendsToUserProfile() bool {
+	return sendsToUserProfile(c.ServerKeySignIn, c.Project, c.ProjectName)
+}
+
+func (p *Profile) SendsToUserProfile() bool {
+	return sendsToUserProfile(p.ServerKeySignIn, p.Project, p.ProjectName)
+}
+
+func sendsToUserProfile(serverKey bool, project, projectName string) bool {
+	return !serverKey && project != "" && projectName == PersonalProjectName
+}

@@ -62,7 +62,7 @@ func (s State) enrollmentFor(t Project) (id string, epoch int64, err error) {
 		if d.Account == s.Account && d.OrganizationID == t.OrganizationID && d.AuthURL == t.AuthURL &&
 			d.ProjectID == t.ProjectID && d.Personal == t.Personal {
 			if t.Policy.Revision < d.Revision {
-				return "", 0, errors.New("the project's policy is an older revision than the one this account last had")
+				return "", 0, errors.New("the policy is an older revision than the one this account last had")
 			}
 			return d.EnrollmentID, d.Epoch + 1, nil
 		}
@@ -168,7 +168,7 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 	switch {
 	case r.Policy != nil:
 		if !t.owns(*r.Policy) || r.Policy.Revision < t.Policy.Revision {
-			return false, errors.New("the refreshed policy is another project's, organization's or environment's, or an older revision")
+			return false, errors.New("the refreshed policy is meant for somewhere else, or an older revision")
 		}
 		pol := sanitizeProjectPolicy(*r.Policy, t.Personal)
 		t.Policy, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = pol, 0, time.Time{}, false, ""
@@ -254,17 +254,17 @@ func (s State) Project(id string) (Project, bool) {
 
 func (s *State) Select(t Project) (string, error) {
 	if t.Policy.FetchedAt.IsZero() || t.OrganizationID == "" || !t.owns(t.Policy) {
-		return "", errors.New("a project is selected only with its organization and its own validated policy")
+		return "", errors.New("a destination is selected only with its own validated policy")
 	}
 	if t.Policy.Global() && !t.Personal {
-		return "", errors.New("only a personal organization's policy may collect everything")
+		return "", errors.New("only a user profile's policy may collect everything")
 	}
 	for _, have := range s.Projects {
 		if have.ProjectID == t.ProjectID {
-			return "", fmt.Errorf("project %s is already selected", t.ProjectID)
+			return "", fmt.Errorf("destination %s is already selected", t.ProjectID)
 		}
 		if t.Personal && have.Personal {
-			return "", errors.New("only one personal project can be selected")
+			return "", errors.New("only one user profile can be selected")
 		}
 	}
 	id, epoch, err := s.enrollmentFor(t)
@@ -302,13 +302,13 @@ func (s State) check() error {
 	for i, t := range s.Projects {
 		switch {
 		case t.EnrollmentID == "" || seen[t.EnrollmentID]:
-			return fmt.Errorf("project %d has a missing or repeated enrollment", i)
+			return fmt.Errorf("destination %d has a missing or repeated enrollment", i)
 		case t.Personal && i != len(s.Projects)-1:
-			return errors.New("the personal project must be last")
+			return errors.New("the user profile must be last")
 		case t.Policy.Global() && !t.Personal:
-			return fmt.Errorf("project %s collects everything but is not personal", t.ProjectID)
+			return fmt.Errorf("destination %s collects everything but is not a user profile", t.ProjectID)
 		case !t.owns(t.Policy):
-			return fmt.Errorf("project %s holds a policy fetched for another project, organization or environment", t.ProjectID)
+			return fmt.Errorf("destination %s holds a policy meant for somewhere else", t.ProjectID)
 		}
 		seen[t.EnrollmentID] = true
 	}

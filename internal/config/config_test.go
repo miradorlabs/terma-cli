@@ -309,3 +309,20 @@ func TestUpdateProfileConcurrentChoices(t *testing.T) {
 		t.Fatalf("lost concurrent preferences: got %d, want %d", got, updates)
 	}
 }
+
+func TestSendsToUserProfileOnlyForAPersonsOwnSignIn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		profile Profile
+		want    bool
+	}{
+		"a person":                        {Profile{Project: "p1", ProjectName: PersonalProjectName}, true},
+		"a server key's project so named": {Profile{Project: "p1", ProjectName: PersonalProjectName, ServerKeySignIn: true}, false},
+		"a project an older terma chose":  {Profile{Project: "p1", ProjectName: "Acme Web"}, false},
+		"nothing set up":                  {Profile{}, false},
+	} {
+		cfg := Config{Project: tc.profile.Project, ProjectName: tc.profile.ProjectName, ServerKeySignIn: tc.profile.ServerKeySignIn}
+		if got := tc.profile.SendsToUserProfile(); got != tc.want || cfg.SendsToUserProfile() != tc.want {
+			t.Errorf("%s: profile %v, config %v; want %v", name, got, cfg.SendsToUserProfile(), tc.want)
+		}
+	}
+}

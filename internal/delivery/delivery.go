@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -50,14 +51,14 @@ type Result struct {
 }
 
 type Failure struct {
-	ProjectID, Endpoint string
-	Err                 error
-	RetryAt             time.Time
+	ProjectID, Destination, Endpoint string
+	Err                              error
+	RetryAt                          time.Time
 }
 
 type Wait struct {
-	ProjectID string
-	RetryAt   time.Time
+	ProjectID, Destination string
+	RetryAt                time.Time
 }
 
 func (r Result) Lost() bool {
@@ -118,30 +119,30 @@ type pass struct {
 	prunedNoDest              bool
 }
 
-func (p *pass) skipSend(dest, id string) bool {
+func (p *pass) skipSend(dest string, project routing.Project) bool {
 	if p.failed[dest] {
 		return true
 	}
 	if next := p.s.RetryAt(dest); !p.force && p.now.Before(next) {
 		if !p.waiting[dest] {
 			p.waiting[dest] = true
-			p.res.Waiting = append(p.res.Waiting, Wait{ProjectID: id, RetryAt: next})
+			p.res.Waiting = append(p.res.Waiting, Wait{ProjectID: project.ProjectID, Destination: destinationName(project), RetryAt: next})
 		}
 		return true
 	}
 	return false
 }
 
-func (p *pass) recordOutcome(ctx context.Context, dest, id, key, endpoint string, count int, err error) error {
+func (p *pass) recordOutcome(ctx context.Context, dest string, project routing.Project, key, endpoint string, count int, err error) error {
 	if err != nil {
 		p.r.refused(ctx, p.serverKey, key, err)
 		p.failed[dest] = true
-		f := Failure{ProjectID: id, Endpoint: endpoint, Err: err}
+		f := Failure{ProjectID: project.ProjectID, Destination: destinationName(project), Endpoint: endpoint, Err: err}
 		if ctx.Err() == nil || !isContextErr(err) {
 			f.RetryAt = p.s.DestinationFailed(dest, p.r.currentTime())
 		}
 		p.res.Failures = append(p.res.Failures, f)
-		return fmt.Errorf("%s (%s): %w", id, endpoint, err)
+		return fmt.Errorf("%s (%s): %w", f.Destination, endpoint, err)
 	}
 	p.s.DestinationDelivered(dest, p.r.currentTime())
 	p.accepted[endpoint] = true
@@ -197,4 +198,11 @@ func (r Router) Endpoint(cfg *config.Config, projectID string) string {
 		return h.OTLP
 	}
 	return cfg.OTLPURL
+}
+
+func destinationName(p routing.Project) string {
+	if p.Personal {
+		return destination.UserProfile
+	}
+	return p.ProjectID
 }

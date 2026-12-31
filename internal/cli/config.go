@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -48,10 +49,12 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 		Short: "Show the resolved configuration",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := app.loadProjectConfig()
+			cfg, err := app.loadConfig()
 			if err != nil {
 				return err
 			}
+			override := cfg.ProjectID
+			cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
 			format, err := app.resolveFormat()
 			if err != nil {
 				return err
@@ -81,7 +84,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				Auth:             authMode,
 			}
 
-			return output.KeyValues(cmd.OutOrStdout(), format, [][2]string{
+			rows := [][2]string{
 				{"profile", cfg.ProfileName},
 				{"config file", path},
 				{"api url", cfg.APIURL},
@@ -89,10 +92,20 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"app url", cfg.AppURL},
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
-				{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
-				{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
-				{"auth", authMode},
-			}, view)
+			}
+			if format == output.FormatTable {
+				rows = append(rows, [2]string{"saved destination", destination.Resolved(cfg, cfg.Project).SavedName()})
+				if override != "" {
+					rows = append(rows, [2]string{"requested project", override})
+				}
+				if lane, active := app.profileIdentity(cfg); cfg.APIKey == "" && !cfg.ServerKeySignIn && (lane == "" || !active) {
+					authMode = "not signed in"
+				}
+			} else {
+				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
+					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})
+			}
+			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
 	}
 }
@@ -113,17 +126,26 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				return err
 			}
 
+			header := "ORGANIZATION"
+			if format == output.FormatTable {
+				header = "SAVED DESTINATION"
+			}
 			rows := make([][]string, 0, len(file.Profiles))
 			for _, name := range slices.Sorted(maps.Keys(file.Profiles)) {
 				marker := " "
 				if name == file.ActiveProfile {
 					marker = "*"
 				}
-				rows = append(rows, []string{marker, name, cmp.Or(file.Profiles[name].OrganizationName, file.Profiles[name].OrganizationID)})
+				p := file.Profiles[name]
+				value := cmp.Or(p.OrganizationName, p.OrganizationID)
+				if format == output.FormatTable {
+					value = destination.Saved(p).SavedName()
+				}
+				rows = append(rows, []string{marker, name, value})
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", "ORGANIZATION"},
+				Headers: []string{"", "PROFILE", header},
 				Rows:    rows,
 			}, file)
 		},

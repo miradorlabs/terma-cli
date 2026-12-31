@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -60,9 +61,9 @@ func (app *App) newRouteCommand() *cobra.Command {
 	var asJSON bool
 	explain := &cobra.Command{
 		Use:   "explain [path]",
-		Short: "Explain which project a session started in path would go to",
-		Long: `Says whether a session started in path (default: here) would go to your project: the
-policy entry that matched, and whether a record whose location is unknown may go to it.`,
+		Short: "Explain where a session started in path would go",
+		Long: `Says whether a session started in path (default: here) would be collected: the
+policy entry that matched, and whether a record whose location is unknown is collected too.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := "."
@@ -185,7 +186,7 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 		Reason:            string(d.Reason),
 		Blocked:           d.Blocked,
 		Entry:             d.Entry,
-		Unknown:           unknownRule(st, now),
+		Unknown:           unknownRule(st, now, serverKey),
 		UnknownToPersonal: routing.UnknownToPersonal(st, now),
 		ServerKey:         serverKey,
 	}
@@ -198,7 +199,7 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 			OrganizationID:   t.OrganizationID,
 			OrganizationName: names.Orgs[t.OrganizationID],
 			Personal:         t.Personal,
-			Label:            projectLabel(names, t),
+			Label:            names.destination(t).Name(),
 		}
 		if d.Outcome == routing.Hold {
 			v.Fix = routeHoldFix(d, serverKey)
@@ -234,7 +235,7 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 	case v.Outcome == routing.Hold && v.Project != nil && v.Blocked == routing.SignInNeeded:
 		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but needs you to sign in again\n", v.Project.Label)
 	case v.Outcome == routing.Hold && v.Project != nil && (v.Blocked == routing.Suspended || v.Blocked == routing.Refused):
-		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s (%s)\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "), routeRefusalWords(v.LastError))
+		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s (%s)\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "), destination.Problem(v.LastError))
 	case v.Outcome == routing.Hold && v.Project != nil:
 		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "))
 	default:
@@ -252,29 +253,23 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 	fmt.Fprintf(w, "Unknown:   %s\n", v.Unknown)
 }
 
-func routeRefusalWords(c routing.ErrorClass) string {
-	switch c {
-	case routing.OrgAccessLost:
-		return orgInaccessibleNote
-	case routing.Terminal:
-		return "its organization says the project is gone"
-	}
-	return "its refreshes were refused"
-}
-
-func unknownRule(st routing.State, now time.Time) string {
+func unknownRule(st routing.State, now time.Time, serverKey bool) string {
 	if routing.UnknownToPersonal(st, now) {
-		return "a record whose location is unknown goes to personal, which collects everything"
+		return "a record whose location is unknown goes to your user profile, which collects everything"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
 	n := len(st.Projects)
 	switch {
+	case serverKey:
+		return held + "this machine is set up with a server key"
 	case n == 0 || !st.Projects[n-1].Personal:
-		return held + "personal is not set up"
+		return held + "your user profile is not set up"
+	case n > 1:
+		return held + "more than one destination is set up"
 	case !st.Projects[0].Policy.Global():
-		return held + "personal collects only the repositories it lists"
+		return held + "your user profile collects only the repositories it lists"
 	case st.Projects[0].StateAt(now) != routing.Active:
-		return held + "personal cannot send now"
+		return held + "your user profile cannot send now"
 	}
-	return held + "personal cannot take it"
+	return held + "your user profile cannot take it"
 }

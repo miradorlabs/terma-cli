@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
@@ -14,35 +15,23 @@ import (
 const KeyProjects = "projects"
 
 type Routing struct {
-	State              routing.State
-	Err                error
-	Missing            bool
-	ActiveAccount      string
-	ServerKey          bool
-	SingleProjectLabel string
-	Projects, Orgs     map[string]string
-	Blocked            map[string]int
+	State          routing.State
+	Err            error
+	Missing        bool
+	ActiveAccount  string
+	ServerKey      bool
+	Environment    string
+	Projects, Orgs map[string]string
+	Blocked        map[string]int
 }
 
-func (r Routing) label(t routing.Project) string {
-	if t.Personal {
-		return "Personal"
-	}
-	return ProjectName(r.Orgs[t.OrganizationID], cmp.Or(r.Projects[t.ProjectID], t.ProjectID))
+func (r Routing) destination(t routing.Project) destination.Destination {
+	d := destination.Routed(t, r.Orgs[t.OrganizationID], r.Projects[t.ProjectID])
+	d.Environment = r.Environment
+	return d
 }
 
-func ProjectName(org, project string) string {
-	first, _, _ := strings.Cut(org, " ")
-	switch {
-	case org == "" || project == org || strings.HasPrefix(project, first+" "):
-		return project
-	case strings.HasSuffix(org, " "+project) || genericProjects[strings.ToLower(project)]:
-		return org
-	}
-	return org + " › " + project
-}
-
-var genericProjects = map[string]bool{"default": true, "general": true, "main": true, "project": true}
+func (r Routing) label(t routing.Project) string { return r.destination(t).Name() }
 
 func (r Routing) setupFix() string {
 	if r.ServerKey {
@@ -68,7 +57,7 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 	case r.State.Account != r.ActiveAccount:
 		return Check{Status: Fail, Detail: "this profile's routing state belongs to another account, so nothing is sent", Fix: r.setupFix()}
 	case len(r.State.Projects) == 0:
-		return Check{Status: Warn, Detail: "no project is set up, so nothing is collected", Fix: r.setupFix()}
+		return Check{Status: Warn, Detail: "nothing is set up, so nothing is collected", Fix: r.setupFix()}
 	}
 	var parts, failing, warning []string
 	var signInFix, failFix, warnFix string
@@ -77,7 +66,7 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 		parts = append(parts, r.label(t)+" ("+words(string(st))+")")
 		switch st {
 		case routing.Suspended, routing.Refused:
-			failing = append(failing, r.label(t)+" is "+words(string(st))+" ("+refusalWords(t.LastError)+"), and "+pick(st == routing.Refused, "is skipped", "blocks what it lists"))
+			failing = append(failing, r.label(t)+" is "+words(string(st))+" ("+destination.Problem(t.LastError)+"), and "+pick(st == routing.Refused, "is skipped", "blocks what it lists"))
 			failFix = r.setupFix()
 		case routing.SignInNeeded:
 			warning = append(warning, r.label(t)+" needs you to sign in again, and blocks what it lists")
@@ -98,16 +87,6 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 }
 
 func words(s string) string { return strings.ReplaceAll(s, "_", " ") }
-
-func refusalWords(c routing.ErrorClass) string {
-	switch c {
-	case routing.OrgAccessLost:
-		return "you no longer have access to its organization"
-	case routing.Terminal:
-		return "its organization says the project is gone"
-	}
-	return "its refreshes were refused"
-}
 
 func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (Check, *routing.Project) {
 	if repoErr != nil {
@@ -132,13 +111,13 @@ func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (C
 	case hasProject && d.Blocked == routing.SignInNeeded:
 		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but needs you to sign in again", Fix: r.setupFix()}, nil
 	case hasProject && (d.Blocked == routing.Suspended || d.Blocked == routing.Refused):
-		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)) + " (" + refusalWords(project.LastError) + ")", Fix: r.setupFix()}, nil
+		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)) + " (" + destination.Problem(project.LastError) + ")", Fix: r.setupFix()}, nil
 	case hasProject:
 		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)), Fix: r.setupFix()}, nil
 	case len(r.State.Projects) == 1 && r.State.Projects[0].Policy.Unset:
-		return Check{Status: Warn, Detail: cmp.Or(r.SingleProjectLabel, r.label(r.State.Projects[0])) + " has no collection policy", Fix: NoPolicyStep}, nil
+		return Check{Status: Warn, Detail: r.destination(r.State.Projects[0]).Detail() + " has no collection policy", Fix: NoPolicyStep}, nil
 	}
-	return Check{Status: Warn, Detail: where + ": your project does not collect it, so nothing here is collected"}, nil
+	return Check{Status: Warn, Detail: where + ": your policy does not collect it, so nothing here is collected"}, nil
 }
 
 func routedProjectID(r Routing, project *routing.Project, now time.Time) string {
@@ -160,7 +139,7 @@ func (d *run) collectionChecks(timed func(key, name string, fn func() Check)) {
 	if d.env.Routing != nil {
 		r := *d.env.Routing
 		now := time.Now()
-		timed(KeyProjects, "projects", func() Check { return ProjectsCheck(r, now) })
+		timed(KeyProjects, "session destination", func() Check { return ProjectsCheck(r, now) })
 		timed(KeyProject, "repository collected", func() Check {
 			c, project := RoutedRepository(r, d.env.GitDir, d.env.RepoErr, now)
 			d.project, d.admitted = project, c.Status == Pass
@@ -179,7 +158,7 @@ func (d *run) collectionChecks(timed func(key, name string, fn func() Check)) {
 		if d.env.RepoErr == nil && d.pol.Global() {
 			return unlessCaptureOff(d.pol, Check{Status: Pass, Detail: "every session, in global mode: " + GlobalDestination(d.cfg)})
 		}
-		c := RepositoryCheck(d.pol, ProjectLabel(d.cfg), d.env.GitDir, d.env.RepoErr)
+		c := RepositoryCheck(d.pol, destination.Resolved(d.cfg, d.cfg.Policy.Project()).Detail(), d.env.GitDir, d.env.RepoErr)
 		d.admitted = c.Status == Pass
 		return unlessCaptureOff(d.pol, c)
 	})

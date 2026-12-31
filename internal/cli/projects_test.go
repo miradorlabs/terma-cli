@@ -128,7 +128,7 @@ func TestProjectsShowsThePersonalProject(t *testing.T) {
 		}
 	}
 	text, err := runTerma(t, "projects")
-	if err != nil || !strings.Contains(text, "Personal") || strings.Contains(text, "--release") {
+	if err != nil || !strings.Contains(text, "your user profile") || accountModelPattern.MatchString(text) || strings.Contains(text, "--release") {
 		t.Fatalf("projects = %v\n%s", err, text)
 	}
 	for _, bad := range []string{"yaml", "csv", "bogus"} {
@@ -142,8 +142,9 @@ func TestProjectsRefusesServerKeyProfiles(t *testing.T) {
 	t.Run("TERMA_API_KEY env", func(t *testing.T) {
 		routedMachine(t, "alice", nil)
 		t.Setenv("TERMA_API_KEY", testServerKey)
-		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "server key") {
-			t.Fatalf("err = %v, want server key refusal", err)
+		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "unset TERMA_API_KEY") ||
+			strings.Contains(err.Error(), "terma setup") || strings.Contains(err.Error(), "signs in with") {
+			t.Fatalf("err = %v, want only the variable to unset", err)
 		}
 	})
 
@@ -191,7 +192,7 @@ func TestProjectsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		if err != nil {
 			t.Fatalf("projects: %v\n%s", err, text)
 		}
-		if !strings.Contains(flat(text), "! Signed out Personal. Run `terma setup` to sign in again.") {
+		if !strings.Contains(flat(text), "! Signed out your user profile. Run `terma setup` to sign in again.") {
 			t.Errorf("unexpected SignInNeeded wording:\n%s", text)
 		}
 	})

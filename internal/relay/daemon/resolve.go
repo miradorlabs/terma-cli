@@ -62,7 +62,7 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 		} else if p != nil {
 			chosen, serverKey = p.Harnesses, p.ServerKeySignIn
 			if p.OrganizationID != cfg.OrganizationID {
-				return relay.Policy{}, errors.New("organization changed; restart the relay")
+				return relay.Policy{}, errors.New("account changed; restart the relay")
 			}
 			if p.Account != cfg.Account {
 				return relay.Policy{}, errors.New("signed in as someone else; restart the relay")
@@ -90,7 +90,7 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 		globalPrimary := org.Global() && (org.ProjectID == "" || org.ProjectID == c.ProjectID)
 		org = routing.EffectivePolicy(cfg.StateDir, org, c.ProjectID)
 		if cfg.ProfileName != "" && org.FetchedAt.IsZero() && config.PolicyStub() == "" {
-			return relay.Policy{}, errors.New("no validated collection policy for this project")
+			return relay.Policy{}, errors.New("no validated collection policy")
 		}
 		in := Capture{Org: org, Primary: globalPrimary, Agents: r.RelayTargets(chosen), Repository: c.Repository}
 		if c.Tool != "" {

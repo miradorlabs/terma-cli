@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -107,7 +108,11 @@ type IngestError struct {
 }
 
 func (e *IngestError) Error() string {
-	return fmt.Sprintf("otlp ingest returned %d: %s", e.Status, e.Detail)
+	detail := api.PlainWords(e.Detail)
+	if refusal := api.Refusal(e.Reason); refusal != "" {
+		detail = refusal + " (" + e.Reason + ")"
+	}
+	return fmt.Sprintf("otlp ingest returned %d: %s", e.Status, detail)
 }
 
 func (e *IngestError) Retired() bool { return e.Reason == sendas.ReasonSignInRetired }

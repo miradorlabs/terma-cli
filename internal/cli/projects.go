@@ -5,30 +5,33 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to see your project")
+var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: to use your user profile, unset TERMA_API_KEY and run `terma setup` to sign in as yourself")
+
+var errServerKeySet = errors.New("TERMA_API_KEY is set, and `terma projects` does not work with a server key: unset TERMA_API_KEY to see where this machine sends session data")
 
 func (app *App) newProjectsCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "projects",
-		Short: "Show the project this machine sends telemetry to",
-		Long: `Show your personal workspace's project, which this machine sends telemetry to, and what
-its policy collects; --json prints it as JSON.`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, asJSON) },
+		Short: "Show where this machine sends session data",
+		Long:  `Show where this machine sends your session data. --json also lists what is collected.`,
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, asJSON) },
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the project as JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print it as JSON")
 	return cmd
 }
 
@@ -50,7 +53,7 @@ func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	if cfg.APIKey != "" || cfg.ServerKeySignIn {
+	if cfg.ServerKeySignIn {
 		return errServerKeyProjects
 	}
 	st, err := loadRoutingState(app.stateDir, cfg.ProfileName)
@@ -59,6 +62,9 @@ func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
 	}
 	if st.Account == sendas.NoPersonLane {
 		return errServerKeyProjects
+	}
+	if cfg.APIKey != "" {
+		return errServerKeySet
 	}
 	if err := verifyProjectsAccount(app.dir, cfg, st); err != nil {
 		return err
@@ -102,32 +108,31 @@ func renderProjects(w io.Writer, v projectsView) {
 		}
 	}
 	u := newSetupUI(w, false)
-	var dests []orgProject
+	var dests []destination.Destination
 	now := time.Now()
 	for _, t := range v.state.Projects {
-		if t.StateAt(now) == routing.Refused {
-			continue
+		if t.StateAt(now) == routing.Active {
+			dests = append(dests, names.destination(t))
 		}
-		dests = append(dests, orgProject{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Projects[t.ProjectID], t.ProjectID), t.Personal})
 	}
 	if len(dests) == 0 {
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")
 	} else {
-		u.Summary("Sending to", sendingTo(dests))
+		u.Summary("Sending to", destination.List(dests))
 	}
 	for _, o := range v.Organizations {
 		for _, t := range o.Projects {
 			if t.Selected {
 				if label, action := projectAttention(t); label != "" {
-					u.Warn(label, projectLabel(names, routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: o.Type == "personal"})+". "+action)
+					u.Warn(label, names.destination(routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: strings.EqualFold(o.Type, "personal")}).Name()+". "+action)
 				}
 			}
 		}
 	}
 	if v.Unlisted != "" {
-		u.Caution("Note", "Your organizations could not be listed.")
+		u.Caution("Note", "Your account could not be checked just now.")
 	}
-	u.title, u.warnTitle = "All set.", "Your project needs you."
+	u.title, u.warnTitle = "All set.", "Your setup needs attention."
 	if len(dests) == 0 {
 		u.warnTitle = "Nothing is sent from this machine."
 	}

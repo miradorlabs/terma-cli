@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,7 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
@@ -50,14 +49,9 @@ type projectRow struct {
 	Unreadable   string               `json:"unreadable,omitempty"`
 }
 
-const personalLabel = "Personal"
-
 const projectNamesDir = "project-names"
 
-const (
-	personalCollects    = "everything"
-	orgInaccessibleNote = "you no longer have access to this organization"
-)
+const personalCollects = "everything"
 
 func collectsSummary(pol config.Policy, personal bool) string {
 	switch {
@@ -159,43 +153,9 @@ func (v *projectsView) org(id string, names projectNames) *orgRow {
 	return &v.Organizations[len(v.Organizations)-1]
 }
 
-func projectLabel(names projectNames, t routing.Project) string {
-	if t.Personal {
-		return personalLabel
-	}
-	return orgProjectLabel(names.Orgs[t.OrganizationID], cmp.Or(names.Projects[t.ProjectID], t.ProjectID))
+func (n projectNames) destination(t routing.Project) destination.Destination {
+	return destination.Routed(t, n.Orgs[t.OrganizationID], n.Projects[t.ProjectID])
 }
-
-func sendingTo(projects []orgProject) string {
-	var orgs []string
-	byOrg := map[string][]string{}
-	personal := false
-	for _, t := range projects {
-		if t.personal {
-			personal = true
-			continue
-		}
-		if _, ok := byOrg[t.org]; !ok {
-			orgs = append(orgs, t.org)
-		}
-		byOrg[t.org] = append(byOrg[t.org], t.project)
-	}
-	lines := make([]string, 0, len(orgs)+1)
-	for _, o := range orgs {
-		lines = append(lines, o+" › "+strings.Join(byOrg[o], ", "))
-	}
-	if personal {
-		lines = append(lines, "You › "+personalLabel)
-	}
-	return strings.Join(lines, "\n")
-}
-
-type orgProject struct {
-	org, project string
-	personal     bool
-}
-
-func orgProjectLabel(org, project string) string { return doctor.ProjectName(org, project) }
 
 type projectNames struct {
 	Projects map[string]string `json:"projects"`

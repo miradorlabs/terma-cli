@@ -131,7 +131,7 @@ func (r *Repo) workTree() string {
 	return r.Root
 }
 
-var ErrNotAdmitted = errors.New("not among the project's repositories")
+var ErrNotAdmitted = errors.New("not among the repositories your policy lists")
 
 func (e *Env) Open(ctx context.Context, sessionID, cwd string) (*Repo, bool) {
 	if !session.ValidID(sessionID) {

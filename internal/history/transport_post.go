@@ -57,7 +57,7 @@ func inspectSuccess(status int, respBody []byte) error {
 	if rejected > 0 {
 		reason := fmt.Sprintf("gateway rejected %d record(s)", rejected)
 		if errMsg != "" {
-			reason += ": " + errMsg
+			reason += ": " + api.PlainWords(errMsg)
 		}
 		return &PermanentError{Status: status, Rejected: rejected, Reason: reason}
 	}
@@ -78,7 +78,7 @@ func (t *Transport) responseError(ctx context.Context, req SendRequest, status i
 		return &SignInRetiredError{Detail: fmt.Sprintf("HTTP %d %s: sign-in retired", status, reason)}
 	}
 	if status == http.StatusForbidden && nameProject && reason == reasonOrgNotAccessible {
-		return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: organization not accessible", reason)}
+		return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: your account no longer has access", reason)}
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
 		return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}
@@ -232,7 +232,11 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 }
 
 func formatHTTPFailure(status int, body []byte) string {
-	detail := strings.TrimSpace(string(body))
+	reason := sendas.Reason(body)
+	if refusal := api.Refusal(reason); refusal != "" {
+		return fmt.Sprintf("HTTP %d %s: %s", status, reason, refusal)
+	}
+	detail := api.PlainWords(strings.TrimSpace(string(body)))
 	if len(detail) > 200 {
 		detail = detail[:200] + "..."
 	}

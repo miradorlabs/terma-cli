@@ -79,9 +79,9 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	out, _ = explainText(st, names, "https://github.com/clientco/app")
 	wantRouteLines(t, out, "Goes to:   Beta Labs › Contractors", "Entry:     github.com/clientco/app")
 	out, _ = explainText(st, names, "github.com/dawson/side")
-	wantRouteLines(t, out, "Goes to:   Personal\n")
+	wantRouteLines(t, out, "Goes to:   your user profile\n")
 	out, _ = explainText(st, names, "")
-	wantRouteLines(t, out, "Location:  outside any repository", "Goes to:   Personal\n")
+	wantRouteLines(t, out, "Location:  outside any repository", "Goes to:   your user profile\n")
 
 	signInSt, _ := routePlanState(t)
 	signInSt.Projects[0].SignInNeeded = true
@@ -95,7 +95,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	suspSt.Projects[0].Refusals = 1
 	suspSt.Projects[0].LastError = routing.Terminal
 	out, v = explainText(suspSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is suspended (its organization says the project is gone)", "Fix:       terma setup (or wait for its policy to come back)")
+	wantRouteLines(t, out, "is suspended (Terma could not find it)", "Fix:       terma setup (or wait for its policy to come back)")
 	if v.Blocked != routing.Suspended {
 		t.Fatalf("suspended view = %+v", v)
 	}
@@ -114,7 +114,7 @@ func TestRouteExplainUnknownRule(t *testing.T) {
 	st.Deselect(st.Projects[0].EnrollmentID)
 	st.Deselect(st.Projects[0].EnrollmentID)
 	out, v := explainText(st, names, "")
-	wantRouteLines(t, out, "Unknown:   a record whose location is unknown goes to personal")
+	wantRouteLines(t, out, "Unknown:   a record whose location is unknown goes to your user profile")
 	if !v.UnknownToPersonal {
 		t.Fatalf("expected UnknownToPersonal=true, got %+v", v)
 	}
@@ -213,7 +213,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server-key route explain: %v\n%s", err, out)
 	}
-	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one project)")
+	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one project)", "held, then dropped: this machine is set up with a server key")
 	stdout, _, err = termaRun{}.exec(t, "route", "explain", "--json")
 	if err != nil {
 		t.Fatalf("server-key route explain --json: %v", err)

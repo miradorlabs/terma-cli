@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,13 +48,12 @@ func (app *App) NewRootCommand() *cobra.Command {
 		Short: "Attribute AI coding spend to the sessions, files, and commits that produced it",
 		Long: `terma connects your coding agents to Terma and stamps the commits they produce.
 
-  terma setup      once per developer: signs you in, connects your personal
-                   workspace's project, chooses your coding agents, and writes
-                   machine-wide hooks. Your project's policy lists the repositories
-                   it collects; nothing is written into a repository's files.
+  terma setup      once per developer: signs you in, connects your user
+                   profile, chooses your coding agents, and writes machine-wide
+                   hooks. Nothing is written into a repository's files.
                    Run it again to repair the machine.
-  terma projects   shows your project and what it collects.
-  terma history    uploads past coding agent sessions to your project.
+  terma projects   shows where your session data goes.
+  terma history    uploads past coding agent sessions to Terma.
   terma doctor     verifies the whole chain end to end; every failure names its fix.
   terma update     installs the latest release and refreshes what terma installed.
   terma teardown   undoes setup on this machine (--sign-out also signs out).
@@ -88,7 +86,7 @@ Every command is safe to run again.`,
 	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
 		_ = pf.MarkHidden(name)
 	}
-	pf.StringVarP(&app.flags.projectID, "project", "p", "", "project override for this command (default: the project chosen at setup)")
+	pf.StringVarP(&app.flags.projectID, "project", "p", "", "project id to use where a command takes one; where sessions are sent does not change")
 	pf.StringVarP(&app.flags.output, "output", "o", "", "output format: table, json, yaml, csv")
 
 	root.AddCommand(
@@ -410,15 +408,6 @@ func (app *App) loadConfig() (*config.Config, error) {
 
 func (app *App) resolveFormat() (output.Format, error) {
 	return output.Resolve(app.flags.output)
-}
-
-func (app *App) loadProjectConfig() (*config.Config, error) {
-	cfg, err := app.loadConfig()
-	if err != nil {
-		return nil, err
-	}
-	cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
-	return cfg, nil
 }
 
 func (app *App) newClient(cfg *config.Config) (*api.Client, error) {

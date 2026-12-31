@@ -123,7 +123,7 @@ var (
 )
 
 func refuseRedirects(req *http.Request, _ []*http.Request) error {
-	return fmt.Errorf("refusing to follow redirect to %s: %w", req.URL.Redacted(), ErrRedirectRefused)
+	return fmt.Errorf("refusing to follow redirect to %s: %w", req.URL.Host, ErrRedirectRefused)
 }
 
 func (c *Client) BaseURL() string { return c.baseURL }
@@ -333,7 +333,7 @@ func (c *Client) attempt(ctx context.Context, h host, method, path string, query
 			return nil, err
 		}
 	}
-	return c.send(req, method, path)
+	return c.send(req)
 }
 
 func (c *Client) attemptAs(ctx context.Context, h host, method, path string, body any, withCredential bool) (*http.Response, error) {
@@ -344,16 +344,19 @@ func (c *Client) attemptAs(ctx context.Context, h host, method, path string, bod
 	if !withCredential {
 		req.Header.Del("Authorization")
 	}
-	return c.send(req, method, path)
+	return c.send(req)
 }
 
-func (c *Client) send(req *http.Request, method, path string) (*http.Response, error) {
+func (c *Client) send(req *http.Request) (*http.Response, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
 		if req.Context().Err() == nil {
 			c.http.CloseIdleConnections()
 		}
-		return nil, fmt.Errorf("%s %s: %w", method, path, err)
+		if urlErr, ok := errors.AsType[*url.Error](err); ok {
+			urlErr.URL = req.URL.Scheme + "://" + req.URL.Host
+		}
+		return nil, err
 	}
 	return resp, nil
 }

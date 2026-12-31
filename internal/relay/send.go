@@ -78,7 +78,7 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 		if reason == "ORG_NOT_ACCESSIBLE" && enrollment != "" {
 			s.r.nudgeRefresh(enrollment)
 		}
-		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this project", reason), 0
+		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send this", reason), 0
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
 		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
 	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:

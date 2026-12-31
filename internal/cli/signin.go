@@ -395,7 +395,7 @@ func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool, ke
 		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", relocated)
 	}
 	if moved != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", moved)
+		fmt.Fprintf(ui.Detail(), "  could not move the server keys: %v\n", moved)
 	}
 }
 
@@ -422,10 +422,9 @@ func (app *App) withKeychainHint(errOut io.Writer, fn func() error) error {
 	return err
 }
 
-func signedInAs(cfg *config.Config, org organization) string {
-	who := "signed in"
+func signedInAs(cfg *config.Config) string {
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
-		who = cred.UserEmail
+		return cred.UserEmail
 	}
-	return who + " (" + cmp.Or(org.Name, org.ID) + ")"
+	return "your account"
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
@@ -67,7 +68,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		} else if cred.ServerKey != "" {
 			add("Account", "server key %s in %s", cred.ServerKey, cmp.Or(cfg.OrganizationName, cred.OrganizationID))
 		} else {
-			add("Account", "%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage())
+			add("Account", "%s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cred.Origin(), cred.Storage())
 		}
 	}
 	rep.Rows = append(rep.Rows, machineRows(cfg, env.Routing != nil)...)
@@ -114,7 +115,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 	} else {
 		admission.Detail = "every session, in global mode: " + GlobalDestination(cfg)
 		if !pol.Global() {
-			admission = RepositoryCheck(pol, ProjectLabel(cfg), gitDir, nil)
+			admission = RepositoryCheck(pol, destination.Resolved(cfg, cfg.Policy.Project()).Detail(), gitDir, nil)
 		}
 		add("Repository", "%s", admission.Detail)
 		if gitDir == "" {
@@ -174,14 +175,14 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				line += fmt.Sprintf(", delivery failing (retry at %s)", s.NextAttempt.Local().Format(time.Kitchen))
 				backendOK = false
 			} else if next, open := s.Windows[projectID]; open && projectID != "" {
-				line += fmt.Sprintf(", delivery failing for this project (retry at %s)", next.Local().Format(time.Kitchen))
+				line += fmt.Sprintf(", delivery failing (retry at %s)", next.Local().Format(time.Kitchen))
 				backendOK = false
 			}
 			if projectID != "" {
 				if key := keyOf(p.Keys, projectID); key != "" {
 					line += ", sent with " + key
 				} else {
-					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
+					line += ", no sign-in or server key (run `" + p.signInFix() + "`)"
 					backendOK = false
 				}
 			}
@@ -302,7 +303,7 @@ func agentLine(v HarnessVerdict, bound bool) string {
 	case RouteGlobal:
 		return "→ connected"
 	case RouteOtherProject:
-		return "→ reporting to project " + v.OtherProject + ", not this one — run `terma setup`"
+		return "→ reporting to another destination (" + v.OtherProject + ") — run `terma setup`"
 	case RouteRepoDecides:
 		if bound && !v.RepoAsks {
 			return "→ no telemetry: sessions here send nothing (run `terma setup`)"
@@ -365,14 +366,14 @@ func PolicySummary(p config.Policy) string {
 	for i, raw := range p.Repositories {
 		entries[i] = entryLabel(p, raw)
 	}
-	scope := "sessions in the project's repositories (" + strings.Join(entries, ", ") + ")"
+	scope := "sessions in your policy's repositories (" + strings.Join(entries, ", ") + ")"
 	switch {
 	case p.Global():
 		scope = "every session on this machine"
 	case p.Unset:
-		return "nothing yet: your project has no collection policy"
+		return "nothing yet: you have no collection policy"
 	case p.AdmitsNone():
-		return "nothing yet: your project lists no repositories"
+		return "nothing yet: your policy lists no repositories"
 	}
 	switch {
 	case p.IncludePrompts && p.IncludeToolContent:

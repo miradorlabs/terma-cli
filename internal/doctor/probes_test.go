@@ -108,7 +108,7 @@ func TestDoctorTellsALockedKeychainFromNoSignIn(t *testing.T) {
 	for cred, want := range map[Credential]string{
 		{Email: "dev@example.com", OrganizationID: "org_a"}:                   "credentials in the system keychain",
 		{Email: "dev@example.com", OrganizationID: "org_a", InFile: true}:     "credentials in plain text",
-		{Email: "dev@example.com", OrganizationID: "org_a", ViaDesktop: true}: "dev@example.com in org_a, signed in through Terma Desktop, credentials in the system keychain",
+		{Email: "dev@example.com", OrganizationID: "org_a", ViaDesktop: true}: "dev@example.com, signed in through Terma Desktop, credentials in the system keychain",
 	} {
 		probe := func() (Credential, error) { return cred, nil }
 		if c := check(Run(t.Context(), env(t, Probes{Credential: probe, Spool: func() SpoolState { return SpoolState{} }}), Progress{}), KeyAuth); c.Status != Pass || !strings.Contains(c.Detail, want) {
@@ -179,7 +179,7 @@ func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 		detail string
 	}{
 		"unwritable": {SpoolState{Open: true, WriteErr: errors.New("read-only file system")}, keyed, Fail, "cannot be written"},
-		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a project key"},
+		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a server key"},
 		"closed":     {SpoolState{}, keyed, Fail, "cannot open"},
 		"healthy":    {SpoolState{Open: true, Queued: 3}, keyed, Pass, "3 queued"},
 	} {
@@ -222,8 +222,8 @@ func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	for _, r := range rep.Rows {
 		rows[r.Label] = r.Value
 	}
-	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the project's repositories") ||
-		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or project key") {
+	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in your policy's repositories") ||
+		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or server key") {
 		t.Fatalf("rows = %v", rows)
 	}
 	fixes := map[string]bool{}
@@ -242,9 +242,9 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 		want Status
 		text string
 	}{
-		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the project's repositories"},
-		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to the project in the Terma web app"},
-		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project chosen at setup (p9)"},
+		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in your policy's repositories"},
+		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to your collection policy in the Terma web app"},
+		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "its sessions report to project p9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true} }})
@@ -255,28 +255,6 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 				t.Fatalf("repository = %+v, want %s with %q", c, tc.want, tc.text)
 			}
 		})
-	}
-}
-
-func TestProjectLabel(t *testing.T) {
-	t.Parallel()
-	const id, other = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
-	for _, c := range []struct {
-		name string
-		cfg  config.Config
-		want string
-	}{
-		{"named", config.Config{Project: id, ProjectName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
-		{"off production", config.Config{Project: id, ProjectName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
-		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
-		{"no project", config.Config{}, "your project"},
-	} {
-		if c.name != "no project" {
-			c.cfg.Policy = config.Policy{ProjectID: id}
-		}
-		if got := ProjectLabel(&c.cfg); got != c.want {
-			t.Errorf("%s: ProjectLabel = %q, want %q", c.name, got, c.want)
-		}
 	}
 }
 
@@ -330,28 +308,12 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 			}
 			asks := false
 			for _, c := range rep.Checks {
-				asks = asks || strings.Contains(c.Fix, "to the project in the Terma web app")
+				asks = asks || strings.Contains(c.Fix, "to your collection policy in the Terma web app")
 			}
 			if asks != wantAsk {
 				t.Fatalf("%s mode: asks for the list = %v, rows %v", mode, asks, rep.Rows)
 			}
 		})
-	}
-}
-
-func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		cfg  config.Config
-		want string
-	}{
-		{config.Config{ProjectID: "p9", ProjectName: "Engineering", Policy: config.Policy{DefaultProjectID: "p9"}}, "report to Engineering"},
-		{config.Config{ProjectID: "p1", ProjectName: "Other", Policy: config.Policy{DefaultProjectID: "p9"}}, "setup (p9)"},
-		{config.Config{}, "the project chosen at setup"},
-	} {
-		if got := GlobalDestination(&tc.cfg); !strings.HasSuffix(got, tc.want) {
-			t.Errorf("GlobalDestination(%+v) = %q, want suffix %q", tc.cfg, got, tc.want)
-		}
 	}
 }
 
@@ -572,7 +534,7 @@ func TestARetiredDeliveryIsNoRefusedKey(t *testing.T) {
 func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 	t.Parallel()
 	signIn := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, SignInRefused: true})
-	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "organization") {
+	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "your account still has access") {
 		t.Errorf("a refused sign-in's fix = %q", signIn)
 	}
 	if token := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, TokenRefused: true}); strings.Contains(token, "key") || !strings.Contains(token, "terma login") {
@@ -603,5 +565,24 @@ func TestADeliveryThatFailsAfterAnInterruptionKeepsItsOwnFix(t *testing.T) {
 		if c := check(rep, KeyBackend); c.Status == Skip || !strings.HasPrefix(c.Fix, want) {
 			t.Errorf("backend fix = %q, want %q", c.Fix, want)
 		}
+	}
+}
+
+func TestDoctorNamesWhereAnUndeliverableSpoolWouldGo(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cfg  config.Config
+		want string
+	}{
+		"a person":     {config.Config{Project: "p1", ProjectID: "p1", ProjectName: config.PersonalProjectName}, "send them to your user profile:"},
+		"a server key": {config.Config{Project: "p1", ProjectID: "p1", ProjectName: "Acme Web", ServerKeySignIn: true}, "send them to Acme Web:"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true, Queued: 3} }})
+			e.Config = &tc.cfg
+			if c := check(Run(t.Context(), e, Progress{}), KeySpool); c.Status != Fail || !strings.Contains(c.Detail, tc.want) {
+				t.Fatalf("event spool = %+v, want %q", c, tc.want)
+			}
+		})
 	}
 }

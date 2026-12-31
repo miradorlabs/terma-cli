@@ -31,7 +31,7 @@ func (app *App) newHistoryCommand() *cobra.Command {
 		Use:   "history",
 		Short: "Upload past coding agent sessions to Terma",
 		Long: `Upload past local coding agent sessions to Terma, routed through your
-project's collection and content policy.`,
+collection and content policy.`,
 	}
 	cmd.AddCommand(app.newHistoryUploadCommand(), app.newHistoryStatusCommand(), app.newHistoryPauseCommand(), app.newHistoryResumeCommand())
 	return cmd
@@ -44,10 +44,10 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
-		Short: "Send past local sessions that your project does not already hold",
+		Short: "Send past local sessions that are not uploaded yet",
 		Long: `Discovers past local coding agent sessions, splits each session by its
-recorded working directory, routes each part through your project's policy,
-skips sessions the project already holds, and uploads the rest tagged as
+recorded working directory, routes each part through your policy,
+skips sessions already uploaded, and uploads the rest tagged as
 historical, newest first.
 
 By default every past session is included (--since all). Sessions modified
@@ -59,7 +59,7 @@ sleep or a restart; see terma history status, pause and resume.
 
 --json-stream prints one JSON object per line on stdout as the upload goes,
 each with a "type": start, discover, holdings, plan (what is left to send, in
-all and per project, before the first session is sent), session_start,
+all and per destination, before the first session is sent), session_start,
 session_done, session_failed, session_skipped, project_blocked, summary (the
 summary -o json prints), retry_wait (at least every 30 seconds while waiting
 on the server), and error. The last line is always summary or error;
@@ -100,8 +100,8 @@ selected.`,
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return historyUsageError(cmd, jsonStream, err)
 	})
-	cmd.Flags().BoolVar(&args.dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
-	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
+	cmd.Flags().BoolVar(&args.dryRun, "dry-run", false, "list what would be uploaded, where it would go, and its estimated size without sending or writing state")
+	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions Terma rejected in an earlier run")
 	cmd.Flags().StringVar(&args.expectUser, "expect-user", "", "stop before sending anything unless terma is signed in as this user id")
 	cmd.Flags().StringArrayVar(&args.harnesses, "harness", nil, "only upload these agents' history (comma-separated, repeatable: "+strings.Join(app.supportedAgentNames(), ", ")+"); default: all")
 	registerHistoryExtraFlags(cmd, &args)
@@ -331,7 +331,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			}
 			return ""
 		},
-		ProjectLabel:     func(project routing.Project) string { return projectLabel(names, project) },
+		ProjectLabel:     func(project routing.Project) string { return names.destination(project).Name() },
 		Since:            since,
 		ActiveWindow:     &activeWindow,
 		DryRun:           dryRun,

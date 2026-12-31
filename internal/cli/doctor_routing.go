@@ -18,14 +18,14 @@ func (app *App) routingFacts(cfg *config.Config) *doctor.Routing {
 	st, ok, err := routing.Load(app.stateDir, cfg.ProfileName)
 	names := app.routeNames(cfg)
 	r := &doctor.Routing{
-		State:              st,
-		Err:                err,
-		Missing:            err == nil && !ok,
-		ActiveAccount:      app.profileLane(cfg),
-		ServerKey:          cfg.ServerKeySignIn,
-		SingleProjectLabel: doctor.ProjectLabel(cfg),
-		Projects:           names.Projects,
-		Orgs:               names.Orgs,
+		State:         st,
+		Err:           err,
+		Missing:       err == nil && !ok,
+		ActiveAccount: app.profileLane(cfg),
+		ServerKey:     cfg.ServerKeySignIn,
+		Environment:   cfg.Environment,
+		Projects:      names.Projects,
+		Orgs:          names.Orgs,
 	}
 	r.Blocked = relayBlocked(app.stateDir)
 	return r

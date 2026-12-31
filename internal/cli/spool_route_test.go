@@ -197,7 +197,7 @@ func TestSpoolFlushOneRefusedProjectDoesNotHoldUpAnother(t *testing.T) {
 		t.Fatalf("a refused project must fail the flush:\n%s", out)
 	}
 	said := out + err.Error()
-	for _, want := range []string{"Flushed 1 event", "keeping 2 queued after a failed delivery", "retrying project " + routeDevProject + " after", dev.URL, "403"} {
+	for _, want := range []string{"Flushed 1 event", "keeping 2 queued after a failed delivery", "retrying " + routeDevProject + " after", dev.URL, "403"} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("flush does not say %q:\n%s", want, said)
 		}
@@ -232,7 +232,7 @@ func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 	if code, ok := exitCodeOf(err); !ok || code != ExitIncomplete {
 		t.Fatalf("a pass that only waited on a project must exit %d (left work), got %v:\n%s", ExitIncomplete, err, out)
 	}
-	for _, want := range []string{"Flushed 1 event", "keeping 1 queued after a failed delivery", "retrying project " + routeDevProject + " after"} {
+	for _, want := range []string{"Flushed 1 event", "keeping 1 queued after a failed delivery", "retrying " + routeDevProject + " after"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("flush does not say %q:\n%s", want, out)
 		}
@@ -297,7 +297,7 @@ func TestDoctorBackendWarnsForAnotherProjectsRefusal(t *testing.T) {
 	if check.Status == doctor.Fail {
 		t.Fatalf("another project's refusal must not fail this repository's check: %+v", check)
 	}
-	for _, want := range []string{"flushed 1 event to " + prod.URL, "another project's events were not delivered", routeDevProject, dev.URL} {
+	for _, want := range []string{"flushed 1 event to " + prod.URL, "events for another destination were not delivered", routeDevProject, dev.URL} {
 		if !strings.Contains(check.Detail, want) {
 			t.Fatalf("detail does not say %q: %s", want, check.Detail)
 		}
@@ -318,7 +318,7 @@ func TestDoctorBackendFailsOnThisProjectsRefusal(t *testing.T) {
 	}
 
 	check := doctor.BackendCheck(context.Background(), testApp.doctorProbes(cfg), routeDevProject)
-	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "this project's events were not delivered: refused by "+dev.URL) {
+	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "your session data was not delivered: refused by "+dev.URL) {
 		t.Fatalf("this project's refusal must fail, naming the host: %+v", check)
 	}
 	if !strings.Contains(check.Fix, "project "+routeDevProject+" was refused by "+dev.URL) {

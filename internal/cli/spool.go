@@ -76,19 +76,19 @@ func (app *App) newSpoolFlushCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "flush",
 		Short: "Deliver queued events to Terma now",
-		Long: `Deliver everything queued, one request per project.
+		Long: `Deliver everything queued, one request per destination.
 
 The exit status distinguishes the outcomes a script needs apart:
 
   0  everything queued was delivered (including "nothing was queued")
-  1  delivery failed for at least one project; its events stay queued and that
-     project backs off on its own, while every other project's are delivered
+  1  delivery failed for at least one destination; its events stay queued and it
+     backs off on its own, while the rest are delivered
   2  nothing was attempted: an earlier failure's retry window is open (--force overrides)
   3  the pass ran but left work: events held for a sign-in, key, or until their
-     project can send, or waiting out their project's retry window (--force overrides),
+     destination can take them, or waiting out its retry window (--force overrides),
      or given up on for age, disk pressure, no destination, or being unreadable
 
-Events dropped by policy are reported but are not a failure: those a project's
+Events dropped by policy are reported but are not a failure: those your
 policy withholds or no longer collects.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if background {
@@ -140,7 +140,7 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 		undelivered = append(undelivered, fmt.Sprintf("holding %d for a sign-in that may send them (run `%s`)", forSignIn, signInFix))
 	}
 	if res.Blocked > 0 {
-		undelivered = append(undelivered, fmt.Sprintf("holding %d until their project can send again (run `terma doctor`)", res.Blocked))
+		undelivered = append(undelivered, fmt.Sprintf("holding %d until they can be sent again (run `terma doctor`)", res.Blocked))
 	}
 	if res.Unrouted > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("holding %d until this machine's routing state can be read (run `terma doctor`)", res.Unrouted))
@@ -150,11 +150,11 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 	}
 	for _, f := range res.Failures {
 		if !f.RetryAt.IsZero() {
-			undelivered = append(undelivered, fmt.Sprintf("retrying project %s after %s", f.ProjectID, f.RetryAt.Local().Format(time.Kitchen)))
+			undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", f.Destination, f.RetryAt.Local().Format(time.Kitchen)))
 		}
 	}
 	for _, w := range res.Waiting {
-		undelivered = append(undelivered, fmt.Sprintf("retrying project %s after %s", w.ProjectID, w.RetryAt.Local().Format(time.Kitchen)))
+		undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", w.Destination, w.RetryAt.Local().Format(time.Kitchen)))
 	}
 	if res.Expired > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("expired %d past the spool's age limit", res.Expired))
@@ -163,11 +163,7 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 		undelivered = append(undelivered, fmt.Sprintf("pruned %d to stay under the size limit", res.Pruned))
 	}
 	if res.Unroutable > 0 {
-		if res.Routed {
-			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
-		} else {
-			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no project id", res.Unroutable))
-		}
+		undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
 	}
 	if res.Dropped > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("dropped %d unreadable", res.Dropped))
@@ -176,7 +172,7 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 		undelivered = append(undelivered, fmt.Sprintf("withheld %d by capture policy", res.Withheld))
 	}
 	if res.Discarded > 0 {
-		undelivered = append(undelivered, fmt.Sprintf("dropped %d their project no longer collects", res.Discarded))
+		undelivered = append(undelivered, fmt.Sprintf("dropped %d your policy no longer collects", res.Discarded))
 	}
 	return delivered, undelivered
 }

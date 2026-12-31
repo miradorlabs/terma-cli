@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -61,9 +62,9 @@ func (e *Error) Superseded() bool {
 func (e *Error) Error() string {
 	msg := e.Message
 	if e.Code == "INVALID_ARGUMENT" && strings.Contains(msg, "missing X-Mirador-Project header") {
-		msg = "no project selected — run `terma setup` or pass --project"
+		msg = "Terma is not set up here — run `terma setup` or pass --project"
 	}
-	msg = gatewayRemedies.Replace(msg)
+	msg = PlainWords(cmp.Or(refusals[e.Reason], msg))
 	switch {
 	case msg == "" && e.StatusCode != 0:
 		msg = fmt.Sprintf("request failed with status %d", e.StatusCode)
@@ -88,10 +89,42 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s (%s)", msg, strings.Join(detail, ", "))
 }
 
-var gatewayRemedies = strings.NewReplacer(
+const (
+	noAccess      = "you do not have access"
+	notFound      = "Terma could not find it"
+	unknownCaller = "Terma could not tell which account this is"
+)
+
+var refusals = map[string]string{
+	ReasonOrgNotAccessible: noAccess,
+	ReasonProjectNotFound:  notFound,
+}
+
+var plainWords = strings.NewReplacer(
 	"`mirador login`", "`terma setup`",
 	"`mirador project list`", "`terma setup`",
+	"listing organizations requires a user credential", "you need to sign in as yourself",
+	"no such project in this organization", notFound,
+	"organization is not accessible", noAccess,
+	"organization not accessible", noAccess,
+	"project not accessible", noAccess,
+	"organization not found", notFound,
+	"project not found", notFound,
+	"organization is not active", "this account is not active",
+	"your personal organization is suspended", "your account is suspended",
+	"authorization is temporarily unavailable, or this team or organization isn't known to be yours yet; retry, and check the id",
+	"your access could not be checked just now; try again in a moment",
+	"missing user or organization in context", unknownCaller,
+	"missing organization in context", unknownCaller,
+	"missing organization headers", unknownCaller,
+	"missing organization identity", unknownCaller,
+	"missing project in context", unknownCaller,
+	"missing project identity", unknownCaller,
 )
+
+func PlainWords(message string) string { return plainWords.Replace(message) }
+
+func Refusal(reason string) string { return refusals[reason] }
 
 func (e *Error) Unauthenticated() bool { return e.StatusCode == http.StatusUnauthorized }
 

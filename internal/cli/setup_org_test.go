@@ -31,16 +31,15 @@ func TestSetupEnrollsThePersonalWorkspacesDefaultProject(t *testing.T) {
 func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefault(t *testing.T) {
 	acme := projectsIn(orgA().ID)[0]
 	second := project{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: orgA().ID}
-	personal := " This version of Terma CLI sends session data to your personal project only."
-	orgs := personal + " To keep recording for your other organizations, use the latest Terma CLI 0.3 release."
+	notice := "this version of Terma CLI sends session data to your user profile only."
 	for _, tc := range []struct {
 		name     string
 		orgs     []organization
 		projects []project
 		want     string
 	}{
-		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also belong to 1 other organization." + orgs},
-		{"two projects, the default last", nil, []project{second, acme}, "you also have 1 other project in your personal workspace." + personal},
+		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, notice},
+		{"two projects, the default last", nil, []project{second, acme}, notice},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway := newFakeAuth(t)
@@ -97,10 +96,10 @@ func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 		projects []project
 		want     string
 	}{
-		{"only a shared organization", []organization{orgB()}, nil, "no personal workspace yet: sign in to Terma on the web to create it"},
-		{"two personal organizations", []organization{orgA(), asPersonal(orgB())}, nil, "more than one personal workspace"},
-		{"no default project", nil, []project{notDefault}, "has no default project yet: sign in to Terma on the web"},
-		{"many projects, none the default", []organization{orgA(), orgB()}, []project{notDefault, second}, "has no default project"},
+		{"only a shared organization", []organization{orgB()}, nil, "no user profile yet: sign in to Terma on the web to create it"},
+		{"two personal organizations", []organization{orgA(), asPersonal(orgB())}, nil, "more than one user profile"},
+		{"no default project", nil, []project{notDefault}, "is not ready yet: sign in to Terma on the web"},
+		{"many projects, none the default", []organization{orgA(), orgB()}, []project{notDefault, second}, "user profile is not ready yet"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway := newFakeAuth(t)
@@ -135,7 +134,7 @@ func TestDesktopGrantForAnIncompatibleAccountKeepsNoSignIn(t *testing.T) {
 	gateway.orgs = []organization{orgB()}
 	gateway.grant("c1", deskUser)
 	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalProject())
-	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput || !strings.Contains(stdout, "no personal workspace") {
+	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput || !strings.Contains(stdout, desktopRefusal+"your account has no user profile yet:") {
 		t.Fatalf("code = %s, want %s naming the missing personal workspace:\n%s", code, auth.GrantBadInput, stdout)
 	}
 	if org, _, n := selected(t); org != "" || n != 0 || gateway.revokes.Load() != 1 {
@@ -151,7 +150,7 @@ func TestDesktopGrantForAnAccountInOtherOrganizationsSetsUpAndWarns(t *testing.T
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
-	if flat := strings.Join(strings.Fields(stdout), " "); !strings.Contains(flat, "Routing you also belong to 1 other organization.") || strings.Contains(flat, "! Warning:") {
+	if flat := strings.Join(strings.Fields(stdout), " "); !strings.Contains(flat, "Routing this version of Terma CLI sends session data to your user profile only.") || strings.Contains(flat, "! Warning:") {
 		t.Fatalf("a desktop grant carries the routing warning in its summary only, not as a banner:\n%s", stdout)
 	}
 	if org, project, n := selected(t); org != personalOrg().ID || project != personalProject() || n != 1 || gateway.revokes.Load() != 0 {
@@ -181,7 +180,7 @@ func TestSetupStoppedAtTheOrganizationStepKeepsTheCredentialWhereItWas(t *testin
 		t.Skip("no keychain to keep the credential in")
 	}
 	out, err := runTerma(t, "setup", "--harness", "codex", "--insecure-storage")
-	if err == nil || !strings.Contains(err.Error(), "list your organizations") {
+	if err == nil || !strings.Contains(err.Error(), "look up your account") {
 		t.Fatalf("setup should stop at the organization step: %v\n%s", err, out)
 	}
 	if config.InsecureStorage(testApp.dir) || auth.StoredInFile(testApp.dir, config.DefaultProfile) {
@@ -195,9 +194,9 @@ func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 		unnamed bool
 		want    string
 	}{
-		{orgB().ID, false, "--org " + orgB().ID + " is not your personal organization (Acme)"},
-		{orgB().ID, true, "--org " + orgB().ID + " is not your personal organization (" + orgA().ID + ")"},
-		{"Beta Labs", false, "--org Beta Labs is not your personal organization (Acme)"},
+		{orgB().ID, false, "--org " + orgB().ID + " does not match your user profile"},
+		{orgB().ID, true, "--org " + orgB().ID + " does not match your user profile"},
+		{"Beta Labs", false, "--org Beta Labs does not match your user profile"},
 		{"acme", false, ""},
 		{orgA().ID, false, ""},
 	} {
@@ -221,6 +220,29 @@ func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 			}
 			if _, found, _ := routing.Load(testApp.stateDir, config.DefaultProfile); found {
 				t.Fatal("routing state written for another organization")
+			}
+		})
+	}
+}
+
+func TestSetupRefusedAccessDoesNotMentionAnOrganization(t *testing.T) {
+	for want, refuse := range map[string]func(*fakeAuth){
+		"look up your user profile: you do not have access (":   func(f *fakeAuth) { f.orgGone = orgA().ID },
+		"read your collection policy: you do not have access (": func(f *fakeAuth) { f.orgGonePolicyOnly = orgA().ID },
+		"read your collection policy: Terma could not find it (": func(f *fakeAuth) {
+			f.goneProjects = map[string]bool{personalProject(): true}
+		},
+	} {
+		t.Run(want, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			refuse(gateway)
+			setupMachine(t, gateway)
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("setup = %v, want %q\n%s", err, want, out)
+			}
+			if found := accountModelPattern.FindString(out + err.Error()); found != "" {
+				t.Fatalf("setup mentions %q: %v\n%s", found, err, out)
 			}
 		})
 	}

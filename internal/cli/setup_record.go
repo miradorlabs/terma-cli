@@ -33,7 +33,7 @@ func (app *App) recordSetupProject(cfg *config.Config, account, orgID, orgName, 
 	var rejected error
 	err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) {
 		if account != sendas.NoPersonLane && p.Account != account {
-			rejected = errors.New("signed in as someone else while setting up projects")
+			rejected = errors.New("signed in as someone else during setup")
 			return
 		}
 		if orgID != "" {

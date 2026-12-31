@@ -161,6 +161,28 @@ func TestDesktopGrantIsAHiddenSetupFlag(t *testing.T) {
 	}
 }
 
+var accountModelPattern = regexp.MustCompile(`(?i)personal|organi[sz]ation|default project|workspace|--org\b|your project\b|projects? (already|rejected|collects)`)
+
+func TestHelpHidesHowAccountsAreOrganized(t *testing.T) {
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if found := accountModelPattern.FindString(c.Short + "\n" + c.Long + "\n" + c.UsageString()); found != "" {
+			t.Errorf("`%s --help` mentions %q", c.CommandPath(), found)
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(testApp.NewRootCommand())
+}
+
+func TestSetupHelpDoesNotRecommendTheRetiredRelease(t *testing.T) {
+	help, err := runTerma(t, "setup", "--help")
+	if err != nil || !strings.Contains(strings.Join(strings.Fields(help), " "), "your user profile. Your session data goes there.") || strings.Contains(help, "0.3") {
+		t.Fatalf("`terma setup --help` does not say where session data goes, or names terma 0.3 (%v):\n%s", err, help)
+	}
+}
+
 var hiddenEnvHelpPattern = regexp.MustCompile(`(?i)\b(?:TERMA_ENV|dev)\b|--env\b|local\s+env|env\S*[^\n]*\blocal\b|dev\.terma\.ai`)
 
 func TestHelpHidesInternalEnvironments(t *testing.T) {

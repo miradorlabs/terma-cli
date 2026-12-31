@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -109,7 +110,7 @@ type Delivery struct {
 }
 
 type Failure struct {
-	ProjectID, Endpoint                                       string
+	ProjectID, Destination, Endpoint                          string
 	Err                                                       error
 	Refused, KeyRefused, SignInRefused, TokenRefused, Retired bool
 }
@@ -260,7 +261,10 @@ func (d *run) signedIn() Check {
 	if cfg.Environment != config.EnvProd {
 		env = " [" + cfg.Environment + "]"
 	}
-	detail := who + " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID) + env + storage
+	if cred.ServerKey != "" {
+		who += " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID)
+	}
+	detail := who + env + storage
 	if cfg.ProfileEnvironment != "" && cfg.ProfileEnvironment != cfg.Environment {
 		return Check{Status: Warn, Detail: detail + ", but the profile records " + cfg.ProfileEnvironment +
 			", so hooks, which run without TERMA_ENV, hold this environment's events",
@@ -307,14 +311,25 @@ func (d *run) eventSpool() Check {
 		return Check{Status: Fail, Detail: "events cannot be written to the spool: " + s.WriteErr.Error(), Fix: "check permissions and free space on " + output.TildePath(d.env.StateDir)}
 	}
 	if d.projectID != "" && !d.env.Probes.Keys.has("", d.projectID) {
-		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a project key", n, cmp.Or(d.cfg.ProjectName, d.projectID)), Fix: d.env.Probes.signInFix()}
+		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a server key", n, d.destination()), Fix: d.env.Probes.signInFix()}
 	}
 	return Check{Status: Pass, Detail: fmt.Sprintf("%d queued, spool writable", n)}
 }
 
+func (d *run) destination() string {
+	if d.env.Routing != nil {
+		for _, t := range d.env.Routing.State.Projects {
+			if t.ProjectID == d.projectID {
+				return d.env.Routing.label(t)
+			}
+		}
+	}
+	return destination.Resolved(d.cfg, d.projectID).Name()
+}
+
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if projectID != "" && !p.Keys.has("", projectID) {
-		return Check{Status: Skip, Inconclusive: true, Detail: "no sign-in or project key on this machine; nothing can be delivered", Fix: p.signInFix()}
+		return Check{Status: Skip, Inconclusive: true, Detail: "no sign-in or server key on this machine; nothing can be delivered", Fix: p.signInFix()}
 	}
 	res, err := p.Deliver(ctx)
 	if err != nil {
@@ -325,13 +340,13 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if res.Err != nil {
 		if i := slices.IndexFunc(res.Failures, func(f Failure) bool { return f.ProjectID == projectID }); i >= 0 {
 			f := res.Failures[i]
-			return Check{Status: Fail, Detail: "this project's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
+			return Check{Status: Fail, Detail: "your session data was not delivered: " + describeFailure(f), Fix: failureFix(f)}
 		}
 		if len(res.Failures) == 0 {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
 		}
 		for _, f := range res.Failures {
-			others = append(others, "another project's events were not delivered: "+f.ProjectID+" "+describeFailure(f))
+			others = append(others, "events for another destination were not delivered: "+cmp.Or(f.Destination, f.ProjectID)+" "+describeFailure(f))
 		}
 		othersFix = failureFix(res.Failures[0])
 	}
@@ -381,7 +396,7 @@ func failureFix(f Failure) string {
 		return "the key this machine holds for project " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
 	}
 	if f.SignInRefused {
-		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` again"
+		return "your sign-in was refused by " + f.Endpoint + " — check your account still has access, or run `terma setup` again"
 	}
 	if f.TokenRefused {
 		return "your sign-in's token was refused by " + f.Endpoint + " — run `terma doctor` again, or `terma login` to sign in again"

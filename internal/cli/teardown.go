@@ -39,7 +39,7 @@ func (app *App) newTeardownCommand() *cobra.Command {
      (its address and any telemetry not yet delivered). Its token is set aside, so
      the hooks of agents still running start nothing and send nothing.
   3. Deletes what the hooks kept on this machine: session records, cursors and any
-     events not yet delivered, and the projects' collection policies, which the next
+     events not yet delivered, and the collection policies, which the next
      setup fetches again.
 
 Your sign-in is kept, so ` + "`terma setup`" + ` sets this machine up again in seconds,

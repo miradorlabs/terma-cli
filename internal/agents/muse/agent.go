@@ -87,7 +87,7 @@ func (Agent) PlanUserHooks(dir string, command func(string) string, install bool
 
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 	return agents.CapabilitySupport{Level: agents.SupportPartial, Note: "files its write_file, edit_file and apply_patch tools write; a file a shell command writes is not recorded"},
-		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "hooks and its session log, no OTLP export: each model call's tokens, thinking included, every turn, tool call, subagent and reminder; under the project's content policy, each prompt, reply, tool call's arguments and tool's result, cut at 16 KiB; no thinking text, session title, cost, plan or quota"}
+		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "hooks and its session log, no OTLP export: each model call's tokens, thinking included, every turn, tool call, subagent and reminder; under your content policy, each prompt, reply, tool call's arguments and tool's result, cut at 16 KiB; no thinking text, session title, cost, plan or quota"}
 }
 
 func (Agent) ContentConsented(c hookrun.Consent) bool { return contentConsented(c) }
