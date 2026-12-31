@@ -140,3 +140,14 @@ func TestSetupReplacesARelayTokenCutShort(t *testing.T) {
 		t.Errorf("Codex was not given the new token:\n%s", data)
 	}
 }
+
+func TestProjectsSaysASignInForAnotherHostSendsNothing(t *testing.T) {
+	setUpWithCodexHome(t)
+	if out, err := runTerma(t, "projects"); err != nil || !strings.Contains(out, "All set") {
+		t.Fatalf("projects: %v\n%s", err, out)
+	}
+	out, err := runTerma(t, "projects", "--auth-url", "http://127.0.0.1:1")
+	if err != nil || strings.Contains(out, "All set") || !strings.Contains(out, "signed in against a different environment") {
+		t.Errorf("projects: %v\n%s", err, out)
+	}
+}

@@ -208,6 +208,8 @@ func SignIn(cfg *config.Config, p Probes) (detail string, ok bool) {
 		return damaged.Error(), false
 	case err != nil:
 		return "not signed in — run `terma setup`", false
+	case cred.ServerKey == "" && cred.OtherEnvironment:
+		return "signed in against a different environment — run `terma setup`", false
 	case cred.Interrupted:
 		return cmp.Or(cred.Email, "signed in") + ", but the sign-in was interrupted and what is collected waits here — run `terma setup`", false
 	case cred.ServerKey != "" && cred.OtherEnvironment:
