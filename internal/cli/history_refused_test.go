@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -116,7 +117,7 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			if code := supervisedPass(t, fx); code != 0 {
 				t.Errorf("accepted again, the worker exited %d", code)
 			}
-			if n := finished.Load(); n < 2 || n > 2 && tc.status != http.StatusNotFound {
+			if n := finished.Load(); n != 2 {
 				t.Errorf("%d of 2 projects were told that the upload finished", n)
 			}
 			if n := fx.receivedBy("project-a") + fx.receivedBy("project-b"); n != 2 {
@@ -472,7 +473,7 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 }
 
 func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
-	for _, way := range []string{"retry", "resume", "manual upload"} {
+	for _, way := range []string{"retry", "resume", "unreadable", "manual upload"} {
 		t.Run(way, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
@@ -497,6 +498,24 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 			}
 			if err := os.Rename(later, fx.cxPath); err != nil {
 				t.Fatal(err)
+			}
+			if way == "unreadable" {
+				if runtime.GOOS == "windows" {
+					t.Skip("no unreadable folders here")
+				}
+				dir := filepath.Dir(filepath.Dir(fx.ccPath))
+				if err := os.Chmod(dir, 0); err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = os.Chmod(dir, 0o700) }()
+				supervisedPass(t, fx)
+				_, _, _ = termaRun{}.exec(t, "history", "upload")
+				if n := finished.Load(); n != 0 {
+					t.Errorf("%d projects were told that an unread upload finished", n)
+				}
+				if err := os.Chmod(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
 			}
 			on.Store(false)
 			if way == "resume" {

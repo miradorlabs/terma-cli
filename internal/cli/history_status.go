@@ -94,7 +94,9 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 		return out, nil
 	}
 	out.Queued, out.DesiredState, out.Generation = job.DesiredState != backfillmeta.DesiredIdle, job.DesiredState, job.Generation
-	out.Refused = job.Refused
+	if !job.Refused.Since.IsZero() {
+		out.Refused = job.Refused
+	}
 	var prev backfillmeta.Status
 	if path, err := backfillmeta.DBPath(app.stateDir, account, profile); err == nil {
 		rctx, cancel := context.WithTimeout(ctx, historyStatusRead)

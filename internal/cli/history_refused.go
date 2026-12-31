@@ -30,7 +30,7 @@ func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (a
 		complete = complete && !issue.Retryable
 	}
 	if complete {
-		return backfillmeta.Refusal{}, false
+		return backfillmeta.Refusal{Whole: before.Whole}, false
 	}
 	return before, false
 }
@@ -76,7 +76,7 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 		}
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
 		_, refused := refusal(backfillmeta.Refusal{}, sum, true)
-		left := refused || sum.SkippedSessions[history.SkipActive] > 0
+		left := refused || sum.SkippedSessions[history.SkipActive]+sum.SkippedSessions[history.SkipUnreadable]+sum.UnreadableRoots+sum.RetryableDiscoveryBlocked > 0
 		if left && jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
 			return false, issues
 		}
