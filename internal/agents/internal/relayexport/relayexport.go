@@ -93,8 +93,10 @@ func Owned(path string) (bool, error) {
 	if err != nil {
 		return false, config.WrapReadOnly(path, err)
 	}
-	return len(bytes.TrimSpace(data)) == 0 || bytes.HasPrefix(data, []byte(ownHeader)), nil
+	return len(bytes.TrimSpace(data)) == 0 || HasOwnHeader(data), nil
 }
+
+func HasOwnHeader(data []byte) bool { return bytes.HasPrefix(data, []byte(ownHeader)) }
 
 func RefuseForeign(path string) error {
 	owned, err := Owned(path)

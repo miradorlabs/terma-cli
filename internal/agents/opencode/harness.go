@@ -279,7 +279,7 @@ func (exporter) RefreshPlugin() (string, bool, error) {
 	}
 	return relayexport.RefreshTemplate(path, func(data []byte) ([]byte, bool, error) {
 		cfg, ok := readPluginConfig(data)
-		if !ok {
+		if !ok || !relayexport.HasOwnHeader(data) {
 			return nil, false, nil
 		}
 		if len(cfg.HookCommand) == 0 || !filepath.IsAbs(cfg.HookCommand[0]) || !executable(cfg.HookCommand[0]) {

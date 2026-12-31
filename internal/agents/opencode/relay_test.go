@@ -380,7 +380,7 @@ func TestRefreshPluginRepairsTheHookCommand(t *testing.T) {
 			r := newRelayRig(t, "1.19.6")
 			r.setup(t, c.hook(r)...)
 			data, _ := os.ReadFile(r.plugin)
-			if err := os.WriteFile(r.plugin, append([]byte("// an earlier build\n"), data...), 0o600); err != nil {
+			if err := os.WriteFile(r.plugin, append(data, "// an earlier build\n"...), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if _, changed, err := (exporter{}).RefreshPlugin(); err != nil || !changed {
