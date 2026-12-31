@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -193,7 +194,7 @@ func TestASignInThatCannotBeRenewedIsNotAProjectsRefusal(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":{"code":"DENIED","message":"not now"}}`))
 	})
 	supervisedPass(t, fx)
-	if got := currentJob(t, fx).Refused; !asked.Load() || got != (backfillmeta.Refusal{}) {
+	if got := currentJob(t, fx).Refused; !asked.Load() || !got.Since.IsZero() {
 		t.Errorf("renewal asked = %v, refusals = %+v; want no project blamed", asked.Load(), got)
 	}
 }
@@ -204,7 +205,7 @@ func TestARequestTheServerCallsInvalidIsNotRetriedForAWeek(t *testing.T) {
 	projectAnswers(fx, map[string]int{"project-a": http.StatusBadRequest, "project-b": http.StatusBadRequest})
 	queueHistory(t)
 	supervisedPass(t, fx)
-	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues || currentJob(t, fx).Refused != (backfillmeta.Refusal{}) {
+	if st := backgroundStatus(t); st.Queued || st.State != backfillmeta.StateCompleteWithIssues || !currentJob(t, fx).Refused.Since.IsZero() {
 		t.Errorf("status = %+v, want it ended with issues as before", st)
 	}
 }
@@ -601,17 +602,17 @@ func TestARefusalIsNotSavedOnceSetupIsLost(t *testing.T) {
 
 func TestAnotherProjectsRejectionsEndTheUpload(t *testing.T) {
 	first := time.Now().Add(-6 * 24 * time.Hour)
-	before := backfillmeta.Refusal{Since: first, Reason: "a: not now"}
+	before := backfillmeta.Refusal{Since: first, Reason: "a: not now", By: map[string]string{"enr-a": "a: not now"}}
 	sum := history.Summary{ProjectIssues: []history.ProjectIssue{
-		{ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}, {ProjectLabel: "b", Rejected: true},
+		{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "not now", RefusedAt: time.Now()}, {EnrollmentID: "enr-b", ProjectLabel: "b", Rejected: true},
 	}}
 	s := &supervisedRun{job: backfillmeta.Job{Refused: before}}
 	ended := supervisedOutcome{idle: true}
-	if after, pause := s.afterRefusal(&ended, sum, nil, true); !ended.idle || pause || after != (backfillmeta.Refusal{}) {
+	if after, pause := s.afterRefusal(&ended, sum, nil, true); !ended.idle || pause || !after.Since.IsZero() {
 		t.Errorf("outcome %+v, refusal %+v, want the upload ended", ended, after)
 	}
 	waiting := supervisedOutcome{state: backfillmeta.StateDeferredRetry}
-	if after, _ := s.afterRefusal(&waiting, sum, nil, true); after != before {
+	if after, _ := s.afterRefusal(&waiting, sum, nil, true); !reflect.DeepEqual(after, before) {
 		t.Errorf("refusal %+v while another project still waits, want its first day kept", after)
 	}
 }
@@ -619,7 +620,8 @@ func TestAnotherProjectsRejectionsEndTheUpload(t *testing.T) {
 func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := first.Add(time.Hour)
-	before, none := backfillmeta.Refusal{Since: first, Reason: "a: old", By: "enr-a"}, backfillmeta.Refusal{}
+	before, none := backfillmeta.Refusal{Since: first, Reason: "a: old", By: map[string]string{"enr-a": "a: old"}}, backfillmeta.Refusal{}
+	both := backfillmeta.Refusal{Since: first, Reason: "a: old", By: map[string]string{"enr-a": "a: old", "enr-b": "b: old"}}
 	refused := history.ProjectIssue{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "new", RefusedAt: now}
 	busy := history.ProjectIssue{EnrollmentID: "enr-b", ProjectLabel: "b", Reason: "HTTP 503", Retryable: true}
 	silent := history.ProjectIssue{EnrollmentID: "enr-a", ProjectLabel: "a", Reason: "HTTP 503", Retryable: true}
@@ -629,14 +631,15 @@ func TestAWeekOfRefusalsIsCountedFromTheFirst(t *testing.T) {
 		complete bool
 		want     backfillmeta.Refusal
 	}{
-		"first refusal":              {none, []history.ProjectIssue{busy, refused}, true, backfillmeta.Refusal{Since: now, Reason: "a: new", By: "enr-a"}},
-		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new", By: "enr-a"}},
+		"first refusal":              {none, []history.ProjectIssue{busy, refused}, true, backfillmeta.Refusal{Since: now, Reason: "a: new", By: map[string]string{"enr-a": "a: new"}}},
+		"refused again":              {before, []history.ProjectIssue{refused}, true, backfillmeta.Refusal{Since: first, Reason: "a: new", By: map[string]string{"enr-a": "a: new"}}},
 		"nothing refused":            {before, nil, true, none},
 		"stopped early":              {before, nil, false, before},
 		"no answer from the project": {before, []history.ProjectIssue{silent}, true, before},
 		"another project fails":      {before, []history.ProjectIssue{busy}, true, none},
+		"one of two has recovered":   {both, []history.ProjectIssue{busy}, true, backfillmeta.Refusal{Since: first, Reason: "b: old", By: map[string]string{"enr-b": "b: old"}}},
 	} {
-		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); got != tc.want {
+		if got, _ := refusal(tc.before, history.Summary{ProjectIssues: tc.issues}, tc.complete); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", name, got, tc.want)
 		}
 	}

@@ -223,3 +223,16 @@ func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyServerRejectionsCountOverRetries(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	st := NewRouteState("acc1", "default", "enr", "p")
+	st.MarkFailed("claude", "bad", at, "HTTP 400 Bad Request", 0)
+	st.MarkFailed("claude", "partly", at, "gateway rejected 1 record(s)", 1)
+	st.MarkFailed("claude", "unreadable", at, "read transcript: unexpected EOF", 0)
+	st.MarkFailed("claude", "outage", at, "HTTP 503 Service Unavailable", 0)
+	if n := st.failedInARow(at); n != 2 {
+		t.Errorf("%d failures counted, want the two the server rejected", n)
+	}
+}

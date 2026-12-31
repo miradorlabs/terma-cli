@@ -20,21 +20,27 @@ const (
 )
 
 func refusal(before backfillmeta.Refusal, sum history.Summary, complete bool) (after backfillmeta.Refusal, refused bool) {
+	by := map[string]string{}
+	if !complete {
+		maps.Copy(by, before.By)
+	}
 	for _, issue := range sum.ProjectIssues {
-		if !issue.RefusedAt.IsZero() {
+		reason, waits := before.By[issue.EnrollmentID]
+		switch {
+		case !issue.RefusedAt.IsZero():
 			if before.Since.IsZero() {
 				before.Since = issue.RefusedAt
 			}
-			before.By = issue.EnrollmentID
-			before.Reason = output.SanitizeTerminal(issue.ProjectLabel + ": " + issue.Reason)
-			return before, true
+			by[issue.EnrollmentID], refused = output.SanitizeTerminal(issue.ProjectLabel+": "+issue.Reason), true
+		case waits && issue.Retryable:
+			by[issue.EnrollmentID] = reason
 		}
-		complete = complete && (!issue.Retryable || issue.EnrollmentID != before.By)
 	}
-	if complete {
+	if len(by) == 0 {
 		return backfillmeta.Refusal{Whole: before.Whole}, false
 	}
-	return before, false
+	before.By, before.Reason = by, by[slices.Min(slices.Collect(maps.Keys(by)))]
+	return before, refused
 }
 
 func rejected(sum history.Summary) bool {

@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -353,7 +353,7 @@ func (s *RouteState) failedInARow(since time.Time) int {
 	}
 	n := 0
 	for _, f := range s.Failed {
-		if !f.FailedAt.Before(since) {
+		if !f.FailedAt.Before(since) && (f.RejectedRecords > 0 || strings.HasPrefix(f.Reason, "HTTP 4")) {
 			n++
 		}
 	}
