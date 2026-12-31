@@ -359,7 +359,8 @@ func TestARelativeConfigFolderCanBeTornDown(t *testing.T) {
 func TestASetupThatWaitedUsesTheRecordTheOtherOneMade(t *testing.T) {
 	setupMachine(t, newFakeAuth(t))
 	first := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(first, config.SetupDir), 0o700); err != nil {
+	theirs := map[string]string{"CODEX_HOME": t.TempDir()}
+	if err := config.WriteJSON(filepath.Join(first, config.SetupDir, agentHomesFile), agentHomes{Homes: []map[string]string{theirs}}, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.SaveRecordsDir(first, testApp.stateDir); err != nil {
@@ -376,8 +377,8 @@ func TestASetupThatWaitedUsesTheRecordTheOtherOneMade(t *testing.T) {
 	if testApp.recordsDir != first {
 		t.Fatalf("the second setup keeps its own record in %s", testApp.recordsDir)
 	}
-	if _, err := os.Stat(filepath.Join(first, config.SetupDir, agentHomesFile)); err != nil {
-		t.Error(err)
+	if homes, err := testApp.recordedAgentHomes(); err != nil || len(homes) != 2 {
+		t.Errorf("the shared record holds %v, %v", homes, err)
 	}
 }
 
