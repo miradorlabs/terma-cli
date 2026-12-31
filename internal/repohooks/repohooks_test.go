@@ -273,3 +273,27 @@ func TestInstallSetsAsideAHookWhoseTargetIsMissing(t *testing.T) {
 		t.Errorf("Installed = %v, %v", installed, chained)
 	}
 }
+
+func TestACommitMsgHookGitWouldSkipIsRepaired(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no executable bit on Windows")
+	}
+	_, gitDir := scratch(t)
+	stateDir := t.TempDir()
+	if _, err := Install(stateDir, terma, gitDir); err != nil {
+		t.Fatal(err)
+	}
+	path := hookPath(gitDir, commitMsg)
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if StampsAfterEditor(gitDir) {
+		t.Error("editor commits are left to a hook that git skips")
+	}
+	if changed, err := Install(stateDir, terma, gitDir); err != nil || !changed {
+		t.Fatalf("Install = %v, %v", changed, err)
+	}
+	if !StampsAfterEditor(gitDir) {
+		t.Error("the hook was not made executable again")
+	}
+}

@@ -62,3 +62,41 @@ func TestWorktreesOfOneRepositoryInstallOneAtATime(t *testing.T) {
 		t.Errorf("%s was left behind", e.Name())
 	}
 }
+
+func TestRepositoriesThatShareAHooksFolderInstallOneAtATime(t *testing.T) {
+	shared := t.TempDir()
+	var gitDirs []string
+	for range 2 {
+		_, gitDir := initRepo(t, t.TempDir())
+		if err := os.RemoveAll(filepath.Join(gitDir, hooksDir)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(shared, filepath.Join(gitDir, hooksDir)); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+		gitDirs = append(gitDirs, gitDir)
+	}
+	const mine = "#!/bin/sh\necho mine\n"
+	shareds := []string{"prepare-commit-msg", "post-commit", prePush}
+	stateDir := t.TempDir()
+	for range 40 {
+		for _, name := range shareds {
+			writeExec(t, filepath.Join(shared, name), mine)
+			_ = os.Remove(filepath.Join(shared, name+preTermaSuffix))
+		}
+		var wg sync.WaitGroup
+		for _, dir := range gitDirs {
+			wg.Go(func() {
+				if _, err := Install(stateDir, terma, dir); err != nil {
+					t.Errorf("Install(%s): %v", dir, err)
+				}
+			})
+		}
+		wg.Wait()
+		for _, name := range shareds {
+			if got := readFile(t, filepath.Join(shared, name+preTermaSuffix)); got != mine {
+				t.Fatalf("%s: the developer's own hook was lost:\n%s", name, got)
+			}
+		}
+	}
+}

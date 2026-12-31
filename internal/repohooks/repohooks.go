@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -144,11 +145,14 @@ func Install(stateDir, terma, gitDir string) (changed bool, err error) {
 	if current(gitDir, terma) {
 		return false, nil
 	}
-	_, common, err := hooksDirFor(gitDir)
+	dir, _, err := hooksDirFor(gitDir)
 	if err != nil {
 		return false, err
 	}
-	err = flock.Locked(lockPath(stateDir, common), lockWait, func() error {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	err = flock.Locked(lockPath(stateDir, dir), lockWait, func() error {
 		changed, err = install(terma, gitDir)
 		return err
 	})
@@ -170,15 +174,23 @@ func current(gitDir, terma string) bool {
 			return false
 		}
 		there, present, err := found(path)
-		if err != nil || !present || !bytes.Equal(there, []byte(script(name, terma))) {
+		if err != nil || !present || !bytes.Equal(there, []byte(script(name, terma))) || !gitRuns(name, path) {
 			return false
 		}
 	}
 	return true
 }
 
-func lockPath(stateDir, common string) string {
-	return filepath.Join(stateDir, "repo-hooks-install", fmt.Sprintf("%x", sha256.Sum256([]byte(common))))
+func gitRuns(name, path string) bool {
+	if name != commitMsg || runtime.GOOS == "windows" {
+		return true
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode()&0o111 != 0
+}
+
+func lockPath(stateDir, dir string) string {
+	return filepath.Join(stateDir, "repo-hooks-install", fmt.Sprintf("%x", sha256.Sum256([]byte(dir))))
 }
 
 const lockWait = 2 * time.Second
@@ -213,12 +225,12 @@ func installOne(dir, name, terma string) (bool, error) {
 	}
 	switch h.state {
 	case hookViaTool:
-		if there, _, err := found(h.copy); err == nil && bytes.Equal(there, want) {
+		if there, _, err := found(h.copy); err == nil && bytes.Equal(there, want) && gitRuns(name, h.copy) {
 			return false, nil
 		}
 		return true, config.WriteFileAtomic(h.copy, want, 0o755)
 	case hookOurs:
-		if there, _, err := found(path); err == nil && bytes.Equal(there, want) {
+		if there, _, err := found(path); err == nil && bytes.Equal(there, want) && gitRuns(name, path) {
 			return false, nil
 		}
 	case hookTaken:
@@ -310,5 +322,8 @@ func StampsAfterEditor(gitDir string) bool {
 		return false
 	}
 	h, err := stateOf(dir, commitMsg)
-	return err == nil && (h.state == hookOurs || h.state == hookViaTool) && !OwnHooksPath(gitDir)
+	if err != nil || !gitRuns(commitMsg, filepath.Join(dir, commitMsg)) || OwnHooksPath(gitDir) {
+		return false
+	}
+	return h.state == hookOurs || h.state == hookViaTool && gitRuns(commitMsg, h.copy)
 }
