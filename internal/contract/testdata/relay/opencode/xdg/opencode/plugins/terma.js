@@ -1565,6 +1565,17 @@ function data2(s) {
   return e
 }
 
+function pendingEdit2(s, input) {
+  const edits = data2(s).edits
+  const q = qualify(input.messageID, input.id)
+  if (!edits.has(q)) {
+    const edit = {}
+    edit.recorded = new Promise((seen) => (edit.seen = seen))
+    remember(edits, q, edit, MAX_SMALL)
+  }
+  return edits.get(q)
+}
+
 function begun2(e, turn, t) {
   const stamp = e.stamps.get(turn)
   return stamp !== undefined && t < stamp ? stamp : t
@@ -1954,7 +1965,7 @@ async function setup(ctx) {
         s = see(id, undefined, directory)
     }
     const handled = run(s, () => handle2(s, event))
-    if (event.type === "session.tool.success" || event.type === "session.tool.failed") data2(s).edits.get(qualify(d.assistantMessageID, d.id))?.(handled.then(() => s.edited))
+    if (event.type === "session.tool.success" || event.type === "session.tool.failed") data2(s).edits.get(qualify(d.assistantMessageID, d.id))?.seen(handled.then(() => s.edited))
   }
 
   const hooks = {
@@ -2025,6 +2036,7 @@ async function setup(ctx) {
         if (!s || typeof input.id !== "string") return
         const at = Date.now()
         run(s, () => remember(data2(s).code, qualify(input.messageID, input.id), { at, policy: s.policy }, MAX_SMALL))
+        if (EDIT_TOOLS.has(input.tool) && input.codemode !== true) awaitEdit(pendingEdit2(s, input).recorded)
         await editsRecorded(input.tool)
       },
       "execute.after": async (input) => {
@@ -2034,8 +2046,10 @@ async function setup(ctx) {
         if (input.codemode === true) {
           const at = Date.now()
           run(s, () => codeCall2(s, input, at))
-        } else if (EDIT_TOOLS.has(input.tool) && input.status === "completed") {
-          awaitEdit(new Promise((seen) => remember(data2(s).edits, qualify(input.messageID, input.id), seen, MAX_SMALL)))
+        } else if (EDIT_TOOLS.has(input.tool)) {
+          const edit = pendingEdit2(s, input)
+          if (input.status === "completed") awaitEdit(edit.recorded)
+          else edit.seen()
         }
         await coachTool2(s, input)
         if (input.codemode === true) run(s, () => data2(s).code.delete(qualify(input.messageID, input.id)))
