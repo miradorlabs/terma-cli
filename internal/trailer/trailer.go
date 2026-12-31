@@ -154,8 +154,8 @@ func HintChar(message string) string {
 		if strings.TrimSpace(line) != "" {
 			last = line
 		}
-		if strings.Contains(line, scissors) {
-			break
+		if prefix, ok := strings.CutSuffix(strings.TrimRight(line, "\r"), scissors); ok && prefix != "" {
+			return prefix
 		}
 	}
 	if last == "" || !strings.Contains(autoCommentChars, last[:1]) {

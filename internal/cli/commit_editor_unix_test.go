@@ -392,9 +392,12 @@ func TestEditorCommitsWhenGitPicksTheCommentCharacter(t *testing.T) {
 func TestAnAmendIsStampedAboveTheDiffWhateverTheCommentCharacter(t *testing.T) {
 	r := newAgentRepo(t)
 	gitOut(t, r.root, "commit", "--no-verify", "--allow-empty", "-m", "first")
-	r.edit()
-	if got, committed := r.commit(":", "-c", "core.commentChar=;", "commit", "--amend", "-v"); !committed || !strings.HasPrefix(got, "first\n\nAgent-Session-Id: sess-editor") {
-		t.Fatalf("committed = %v:\n%s", committed, got)
+	for _, char := range []string{";", "/"} {
+		gitOut(t, r.root, "commit", "--no-verify", "--allow-empty", "-m", "first")
+		r.edit()
+		if got, committed := r.commit(":", "-c", "core.commentChar="+char, "commit", "--amend", "-v"); !committed || !strings.HasPrefix(got, "first\n\nAgent-Session-Id: sess-editor") {
+			t.Fatalf("%s: committed = %v:\n%s", char, committed, got)
+		}
 	}
 }
 
@@ -404,15 +407,18 @@ func TestAnAbandonedCommitLeavesNoCopyOfTheDiff(t *testing.T) {
 	if err := os.WriteFile(form, []byte("Ticket: none\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r.edit()
-	if got, committed := r.commit("false", "commit", "-v", "-t", form); committed {
-		t.Fatalf("committed:\n%s", got)
-	}
-	data, err := os.ReadFile(repohooks.DraftPath(filepath.Join(r.root, ".git")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "Ticket: none") || strings.Contains(string(data), "+line") {
-		t.Errorf("the draft holds the diff, or not the template:\n%s", data)
+	for _, char := range []string{"#", "/", "auto"} {
+		gitOut(t, r.root, "config", "core.commentChar", char)
+		r.edit()
+		if got, committed := r.commit("false", "commit", "-v", "-t", form); committed {
+			t.Fatalf("%s: committed:\n%s", char, got)
+		}
+		data, err := os.ReadFile(repohooks.DraftPath(filepath.Join(r.root, ".git")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "Ticket: none") || strings.Contains(string(data), "+line") {
+			t.Errorf("%s: the draft holds the diff, or not the template:\n%s", char, data)
+		}
 	}
 }
