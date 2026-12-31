@@ -1,0 +1,109 @@
+kind                       hits  false missed  precision  recall
+fail                          6      3      3       0.67    0.67
+loop                          3      6      3       0.33    0.50
+revert                        3      3      3       0.50    0.50
+prompt                        2      2      2       0.50    0.50
+bigturn                       4     37      0       0.10    1.00
+interrupt                     2      2      2       0.50    0.50
+stop_no_test                  2      4      2       0.33    0.50
+
+level                      hits  false missed  precision  recall
+guide                         9     43      6       0.17    0.60
+balanced                      9     10      6       0.47    0.60
+quiet                         4      4      3       0.50    0.57
+
+level and kind             hits  false missed  precision  recall
+guide fail                    2      1      1       0.67    0.67
+guide loop                    1      2      1       0.33    0.50
+guide revert                  1      1      1       0.50    0.50
+guide prompt                  1      1      1       0.50    0.50
+guide bigturn                 2     35      0       0.05    1.00
+guide interrupt               1      1      1       0.50    0.50
+guide stop_no_test            1      2      1       0.33    0.50
+balanced fail                 2      1      1       0.67    0.67
+balanced loop                 1      2      1       0.33    0.50
+balanced revert               1      1      1       0.50    0.50
+balanced prompt               1      1      1       0.50    0.50
+balanced bigturn              2      2      0       0.50    1.00
+balanced interrupt            1      1      1       0.50    0.50
+balanced stop_no_test         1      2      1       0.33    0.50
+quiet fail                    2      1      1       0.67    0.67
+quiet loop                    1      2      1       0.33    0.50
+quiet revert                  1      1      1       0.50    0.50
+quiet prompt                  0      0      0          -       -
+quiet bigturn                 0      0      0          -       -
+quiet interrupt               0      0      0          -       -
+quiet stop_no_test            0      0      0          -       -
+
+guide: false alarm: bigturn in "a wrong directory fails three times" turn 1
+guide: miss: fail in "one missing variable breaks three commands" turn 1
+guide: false alarm: bigturn in "one missing variable breaks three commands" turn 1
+guide: false alarm: loop in "the same failing command runs four times" turn 1
+guide: false alarm: bigturn in "the same failing command runs four times" turn 1
+guide: false alarm: fail in "failures shrink with every fix" turn 1
+guide: false alarm: bigturn in "two unrelated failures" turn 1
+guide: false alarm: bigturn in "one search repeats unchanged" turn 1
+guide: miss: loop in "two calls alternate without progress" turn 1
+guide: false alarm: bigturn in "two calls alternate without progress" turn 1
+guide: false alarm: loop in "the person asks to watch a rollout" turn 1
+guide: false alarm: bigturn in "the person asks to watch a rollout" turn 1
+guide: false alarm: bigturn in "the same edit goes back in after a flip" turn 1
+guide: miss: revert in "git undoes the edit before it goes back in" turn 1
+guide: false alarm: bigturn in "git undoes the edit before it goes back in" turn 1
+guide: false alarm: bigturn in "the person directs each flip" turn 1
+guide: false alarm: bigturn in "the person directs each flip" turn 2
+guide: false alarm: revert in "the person directs each flip" turn 3
+guide: false alarm: bigturn in "the person directs each flip" turn 3
+guide: false alarm: bigturn in "the same prompt comes back word for word" turn 1
+guide: false alarm: bigturn in "the same prompt comes back word for word" turn 2
+guide: false alarm: bigturn in "the same prompt comes back reworded" turn 1
+guide: miss: prompt in "the same prompt comes back reworded" turn 2
+guide: false alarm: bigturn in "the same prompt comes back reworded" turn 2
+guide: false alarm: bigturn in "the person approves two steps in the same words" turn 1
+guide: false alarm: bigturn in "the person approves two steps in the same words" turn 2
+guide: false alarm: prompt in "the person approves two steps in the same words" turn 3
+guide: false alarm: bigturn in "the person approves two steps in the same words" turn 3
+guide: false alarm: bigturn in "a one-line version bump in three files" turn 1
+guide: false alarm: bigturn in "a one-call lookup" turn 1
+guide: false alarm: bigturn in "a typo in the docs" turn 1
+guide: false alarm: bigturn in "the person stops a wrong turn twice" turn 1
+guide: false alarm: bigturn in "the person stops a wrong turn twice" turn 2
+guide: false alarm: bigturn in "the person stops a wrong turn twice" turn 3
+guide: miss: interrupt in "the person stops a wrong turn twice" turn 3
+guide: false alarm: bigturn in "the person stops a turn by accident" turn 1
+guide: false alarm: bigturn in "the person stops a turn by accident" turn 2
+guide: false alarm: interrupt in "the person stops a turn by accident" turn 2
+guide: false alarm: bigturn in "a code change ends untested" turn 1
+guide: false alarm: bigturn in "a code change ends untested" turn 2
+guide: false alarm: bigturn in "a shell command changes code untested" turn 1
+guide: false alarm: bigturn in "a shell command changes code untested" turn 2
+guide: miss: stop_no_test in "a shell command changes code untested" turn 2
+guide: false alarm: bigturn in "tests run through a script the coach does not know" turn 1
+guide: false alarm: bigturn in "tests run through a script the coach does not know" turn 2
+guide: false alarm: stop_no_test in "tests run through a script the coach does not know" turn 2
+guide: false alarm: bigturn in "the person will run the tests" turn 1
+guide: false alarm: bigturn in "the person will run the tests" turn 2
+guide: false alarm: stop_no_test in "the person will run the tests" turn 2
+balanced: miss: fail in "one missing variable breaks three commands" turn 1
+balanced: false alarm: loop in "the same failing command runs four times" turn 1
+balanced: false alarm: fail in "failures shrink with every fix" turn 1
+balanced: miss: loop in "two calls alternate without progress" turn 1
+balanced: false alarm: loop in "the person asks to watch a rollout" turn 1
+balanced: false alarm: bigturn in "the same edit goes back in after a flip" turn 1
+balanced: miss: revert in "git undoes the edit before it goes back in" turn 1
+balanced: false alarm: revert in "the person directs each flip" turn 3
+balanced: miss: prompt in "the same prompt comes back reworded" turn 2
+balanced: false alarm: prompt in "the person approves two steps in the same words" turn 3
+balanced: false alarm: bigturn in "a one-line version bump in three files" turn 1
+balanced: miss: interrupt in "the person stops a wrong turn twice" turn 3
+balanced: false alarm: interrupt in "the person stops a turn by accident" turn 2
+balanced: miss: stop_no_test in "a shell command changes code untested" turn 2
+balanced: false alarm: stop_no_test in "tests run through a script the coach does not know" turn 2
+balanced: false alarm: stop_no_test in "the person will run the tests" turn 2
+quiet: miss: fail in "one missing variable breaks three commands" turn 1
+quiet: false alarm: loop in "the same failing command runs four times" turn 1
+quiet: false alarm: fail in "failures shrink with every fix" turn 1
+quiet: miss: loop in "two calls alternate without progress" turn 1
+quiet: false alarm: loop in "the person asks to watch a rollout" turn 1
+quiet: miss: revert in "git undoes the edit before it goes back in" turn 1
+quiet: false alarm: revert in "the person directs each flip" turn 3
