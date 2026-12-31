@@ -36,10 +36,19 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		return nil
 	}
 	c, ok := env.creditStaged(ctx, r)
-	if !ok || env.leftToEditor(r, msgPath, source, c) {
+	if !ok {
 		return nil
 	}
-	return c.stamp(env, r, msgPath, source)
+	message, err := os.ReadFile(msgPath)
+	if err != nil {
+		env.Logf("read message: %v", err)
+		return nil
+	}
+	commentChar := commentsIn(r, source, string(message))
+	if env.leftToEditor(r, source, trailer.Content(string(message), commentChar), c) {
+		return nil
+	}
+	return c.stamp(env, r, msgPath, source, string(message), commentChar)
 }
 
 type credit struct {
@@ -109,20 +118,15 @@ func (e Env) creditStaged(ctx context.Context, r *Repo) (c credit, ok bool) {
 	return c, len(c.Sessions) > 0
 }
 
-func (c credit) stamp(env Env, r *Repo, msgPath, source string) error {
+func (c credit) stamp(env Env, r *Repo, msgPath, source, message, commentChar string) error {
 	env.Cwd = ""
-	original, err := os.ReadFile(msgPath)
-	if err != nil {
-		env.Logf("read message: %v", err)
-		return nil
-	}
 	trailers := make([]trailer.Trailer, 0, len(c.Sessions))
 	accounts := make([]string, 0, len(c.Sessions))
 	for _, s := range c.Sessions {
 		trailers = append(trailers, trailer.Trailer{SessionID: s.ID, Tool: s.Tool})
 		accounts = append(accounts, s.Account)
 	}
-	stamped, changed := trailer.Stamp(string(original), trailers, commentsIn(r, source, string(original)))
+	stamped, changed := trailer.Stamp(message, trailers, commentChar)
 	if !changed {
 		return nil
 	}

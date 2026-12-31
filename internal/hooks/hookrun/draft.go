@@ -33,12 +33,7 @@ func commentsIn(r *Repo, source, message string) string {
 	return commentChar
 }
 
-func (e Env) leftToEditor(r *Repo, msgPath, source string, c credit) bool {
-	message, err := os.ReadFile(msgPath)
-	if err != nil {
-		return false
-	}
-	content := trailer.Content(string(message), commentsIn(r, source, string(message)))
+func (e Env) leftToEditor(r *Repo, source, content string, c credit) bool {
 	written := source != "" && source != "template"
 	if content != "" && written || !repohooks.StampsAfterEditor(r.GitDir) {
 		return false
@@ -54,7 +49,7 @@ func (e Env) leftToEditor(r *Repo, msgPath, source string, c credit) bool {
 	if err != nil {
 		e.Logf("commit draft: %v", err)
 	}
-	return err == nil
+	return true
 }
 
 func (e Env) takeDraft(r *Repo) (d draft, ok bool) {
@@ -87,9 +82,13 @@ func CommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	content := trailer.Content(string(message), commentsIn(r, d.Source, string(message)))
-	if content == "" || contentHash(content) == d.Content {
+	commentChar := gitx.CommentChar(ctx, r.Root)
+	if trailer.Content(string(message), commentChar) == "" {
 		return nil
 	}
-	return d.stamp(env, r, msgPath, d.Source)
+	unchanged := contentHash(trailer.Content(string(message), gitx.CommentCharFS(r.GitDir))) == d.Content
+	if d.Source == "template" && unchanged {
+		return nil
+	}
+	return d.stamp(env, r, msgPath, d.Source, string(message), commentChar)
 }

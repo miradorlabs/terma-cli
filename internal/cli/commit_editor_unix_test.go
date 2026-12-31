@@ -232,9 +232,37 @@ func TestAnEditorClosedWithoutAMessageAbortsUnderAnyCommentChar(t *testing.T) {
 	if got, committed := r.commit("true", "-c", "core.commentChar=;", "commit"); committed {
 		t.Fatalf("closing the editor made a commit:\n%s", got)
 	}
+	if got, committed := r.commit(`f() { sed 2d "$1" > "$1.new" && mv "$1.new" "$1"; }; f`, "-c", "core.commentChar=;", "commit"); committed {
+		t.Fatalf("editing git's hints alone made a commit:\n%s", got)
+	}
 	got, committed := r.commit(writes("subject"), "-c", "core.commentChar=;", "commit")
 	if !committed || !strings.HasPrefix(got, "subject\n") || !strings.Contains(got, "Agent-Session-Id: sess-editor") {
 		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnEditorClosedOnASubjectTheRepositoryFillsInKeepsTheStamp(t *testing.T) {
+	r := newAgentRepo(t)
+	own := filepath.Join(r.root, ".git", "hooks", "prepare-commit-msg.pre-terma")
+	if err := os.WriteFile(own, []byte("#!/bin/sh\n{ echo 'ABC-1 from the branch'; cat \"$1\"; } > \"$1.new\" && mv \"$1.new\" \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.edit()
+	if got, committed := r.commit("true", "commit"); !committed || !strings.HasPrefix(got, "ABC-1 from the branch\n\nAgent-Session-Id: sess-editor") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+}
+
+func TestAnEditorClosedWithoutAMessageAbortsWhenNoDraftCanBeKept(t *testing.T) {
+	r := newAgentRepo(t)
+	r.edit()
+	dir := filepath.Dir(repohooks.DraftPath(filepath.Join(r.root, ".git")))
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if got, committed := r.commit("true", "commit"); committed {
+		t.Fatalf("closing the editor made a commit:\n%s", got)
 	}
 }
 
