@@ -65,6 +65,11 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 			r.ok(agent, "sends to the local relay"+detail)
 		}, r.then, r.warn)
 	}
+	pointAnother := func(name string) {
+		if err := point([]string{name}); err != nil {
+			r.warn(strings.Join(app.adapterDisplayNames([]string{name}), ""), fmt.Sprintf("does not have the relay's new address or token (%v): fix that, then run `terma setup` again", err))
+		}
+	}
 	if scoped && (unusable || damaged) {
 		cfg, err := app.loadConfig()
 		if err != nil {
@@ -73,10 +78,11 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 		for _, name := range app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(cfg.Harnesses), func(n string) bool {
 			return !app.agents.IsSupported(n) || slices.Contains(targets, n)
 		})) {
-			if err := point([]string{name}); err != nil {
-				r.warn(strings.Join(app.adapterDisplayNames([]string{name}), ""), fmt.Sprintf("does not have the relay's new address or token (%v): fix that, then run `terma setup` again", err))
-			}
+			pointAnother(name)
 		}
+	}
+	if err := app.pointOtherHomes(homes, pointAnother); err != nil {
+		return err
 	}
 	if err := point(targets); err != nil {
 		return err

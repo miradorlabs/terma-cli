@@ -141,6 +141,32 @@ func TestSetupReplacesARelayTokenCutShort(t *testing.T) {
 	}
 }
 
+func TestSetupGivesANewTokenOrAddressToEveryRecordedFolder(t *testing.T) {
+	first, _ := setUpWithCodexHome(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	put(t, claim.TokenPath(testApp.stateDir), "short")
+	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	token, err := daemon.Token(testApp.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(first); !strings.Contains(string(data), "Bearer "+token+`"`) {
+		t.Errorf("the first Codex folder was not given the new token:\n%s", data)
+	}
+	addr := freeAddr(t)
+	if out, err := runTerma(t, "setup", "--relay-addr", addr, "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(first); !strings.Contains(string(data), addr) {
+		t.Errorf("the first Codex folder was not given the new address:\n%s", data)
+	}
+}
+
 func TestAnAgentThatCannotTakeTheNewTokenDoesNotStopTheOthers(t *testing.T) {
 	codexConfig, _ := setUpWithCodexHome(t)
 	grok := t.TempDir()

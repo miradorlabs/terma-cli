@@ -9,6 +9,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
 func setUpWithCodexHome(t *testing.T) (codexConfig, mine string) {
@@ -236,8 +237,10 @@ func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 
 func TestTeardownNamesAFolderAnOlderSetupDidNotRecord(t *testing.T) {
 	codexConfig, mine := setUpWithCodexHome(t)
-	if err := os.Remove(testApp.agentHomesPath()); err != nil {
-		t.Fatal(err)
+	for _, path := range []string{testApp.agentHomesPath(), recordsFile()} {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cx := os.Getenv("CODEX_HOME")
 	t.Setenv("CODEX_HOME", t.TempDir())
@@ -375,5 +378,129 @@ func TestASetupThatWaitedUsesTheRecordTheOtherOneMade(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(first, config.SetupDir, agentHomesFile)); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestTeardownStopsWhenItsOwnSetupFolderIsGone(t *testing.T) {
+	for name, gone := range map[string]string{"the folder": "", "the record in it": agentHomesFile} {
+		t.Run(name, func(t *testing.T) {
+			codexConfig, mine := setUpWithCodexHome(t)
+			path := filepath.Join(testApp.dir, config.SetupDir, gone)
+			if err := os.Rename(path, path+".away"); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := runTerma(t, "teardown", "--yes"); err == nil || !strings.Contains(err.Error(), "nothing was torn down") {
+				t.Fatalf("teardown = %v:\n%s", err, out)
+			}
+			if !claim.Enabled(testApp.stateDir) {
+				t.Error("the relay was retired while Codex still uses it")
+			}
+			if err := os.Rename(path+".away", path); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+				t.Fatalf("second teardown: %v\n%s", err, out)
+			}
+			if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+				t.Errorf("Codex's config was not restored:\n%s", data)
+			}
+		})
+	}
+}
+
+func TestTeardownRestoresAnAgentFolderSetUpThroughALink(t *testing.T) {
+	const link, folder = 0, 1
+	for name, setups := range map[string][]int{
+		"set up through the link":      {link},
+		"set up through both":          {link, folder},
+		"set up the other way round":   {folder, link},
+		"set up three times over both": {link, folder, link},
+	} {
+		for from, tornDown := range map[string]int{"torn down through the link": link, "torn down in the folder": folder} {
+			t.Run(name+", "+from, func(t *testing.T) {
+				setupMachine(t, newFakeAuth(t))
+				type place struct{ claude, codex string }
+				target := place{t.TempDir(), t.TempDir()}
+				linked := place{filepath.Join(t.TempDir(), "claude"), filepath.Join(t.TempDir(), "codex")}
+				for from, to := range map[string]string{linked.claude: target.claude, linked.codex: target.codex} {
+					if err := os.Symlink(to, from); err != nil {
+						t.Skipf("no symlinks here: %v", err)
+					}
+				}
+				use := func(i int) {
+					p := []place{linked, target}[i]
+					t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
+					t.Setenv("CODEX_HOME", p.codex)
+				}
+				put(t, filepath.Join(target.claude, "settings.json"), `{"statusLine":{"type":"command","command":"my-status"}}`)
+				const mine = "model = \"gpt-5\"\n\n[otel]\nenvironment = \"mine\"\n"
+				put(t, filepath.Join(target.codex, "config.toml"), mine)
+				for _, i := range setups {
+					use(i)
+					if out, err := runTerma(t, "setup", "--harness", "claude,codex"); err != nil {
+						t.Fatalf("setup: %v\n%s", err, out)
+					}
+				}
+				use(tornDown)
+				out, err := runTerma(t, "teardown", "--yes")
+				if err != nil {
+					t.Fatalf("teardown: %v\n%s", err, out)
+				}
+				data, _ := os.ReadFile(filepath.Join(target.claude, "settings.json"))
+				if !strings.Contains(string(data), `"my-status"`) || strings.Contains(string(data), "terma") {
+					t.Errorf("Claude's own status line was not restored:\n%s", data)
+				}
+				if data, _ := os.ReadFile(filepath.Join(target.codex, "config.toml")); string(data) != mine {
+					t.Errorf("Codex's config was not restored:\n%s", data)
+				}
+			})
+		}
+	}
+}
+
+func TestTheRecordOutlivesARelayServiceThatCannotBeRemoved(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a Windows service is removed another way")
+	}
+	bin := t.TempDir()
+	for _, name := range []string{"launchctl", "systemctl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	setUpWithCodexHome(t)
+	service, err := daemon.Service(testApp.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unit, err := service.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if home, _ := os.UserHomeDir(); !strings.HasPrefix(home, os.TempDir()) {
+		t.Fatalf("this test runs outside a sandbox: HOME=%s", home)
+	}
+	stuck := filepath.Join(unit, "stuck")
+	if err := os.MkdirAll(stuck, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(unit) })
+	if out, err := runTerma(t, "teardown", "--yes"); err == nil || !strings.Contains(err.Error(), "remove the relay service") {
+		t.Fatalf("teardown = %v:\n%s", err, out)
+	}
+	for _, path := range []string{recordsFile(), testApp.agentHomesPath()} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("a retry cannot find what setup recorded: %v", err)
+		}
+	}
+	if err := os.Remove(stuck); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("second teardown: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(recordsFile()); !os.IsNotExist(err) {
+		t.Errorf("teardown left its record: %v", err)
 	}
 }

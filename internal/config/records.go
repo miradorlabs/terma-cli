@@ -26,9 +26,6 @@ func RecordsDir(dir, stateDir string) (string, error) {
 	if !filepath.IsAbs(recorded) {
 		return dir, errors.New(filepath.Join(stateDir, RecordsDirFile) + " does not name a folder")
 	}
-	if here, err := filepath.Abs(dir); err == nil && here == recorded {
-		return recorded, nil
-	}
 	if _, err := os.Stat(filepath.Join(recorded, SetupDir)); err != nil {
 		return dir, fmt.Errorf("%s names the folder that holds it: %w", filepath.Join(stateDir, RecordsDirFile), err)
 	}

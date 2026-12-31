@@ -46,6 +46,9 @@ func (app *App) recordedAgentHomes() ([]map[string]string, error) {
 	path := app.agentHomesPath()
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
+		if _, marked := os.Lstat(filepath.Join(app.stateDir, config.RecordsDirFile)); app.stateDir != "" && marked == nil {
+			return nil, err
+		}
 		return nil, nil
 	}
 	if err != nil {
@@ -63,13 +66,12 @@ func (app *App) recordedAgentHomes() ([]map[string]string, error) {
 
 func (app *App) recordSetup(homes []map[string]string) error {
 	home, _ := app.agentHome()
-	if err := config.SaveRecordsDir(app.recordsDir, app.stateDir); err != nil {
-		return err
+	if !slices.ContainsFunc(homes, func(h map[string]string) bool { return maps.Equal(h, home) }) {
+		if err := config.WriteJSON(app.agentHomesPath(), agentHomes{Homes: append(homes, home)}, 0o600); err != nil {
+			return err
+		}
 	}
-	if slices.ContainsFunc(homes, func(h map[string]string) bool { return maps.Equal(h, home) }) {
-		return nil
-	}
-	return config.WriteJSON(app.agentHomesPath(), agentHomes{Homes: append(homes, home)}, 0o600)
+	return config.SaveRecordsDir(app.recordsDir, app.stateDir)
 }
 
 func (app *App) resolveRecords() {
@@ -88,14 +90,40 @@ func (app *App) readSetupRecords() ([]map[string]string, error) {
 
 func (app *App) inEveryAgentHome(homes []map[string]string, undo func() error) error {
 	current, keys := app.agentHome()
-	if err := undo(); err != nil {
-		return err
+	for _, home := range homes {
+		if err := underEnv(home, keys, undo); err != nil {
+			return err
+		}
+	}
+	if slices.ContainsFunc(homes, func(h map[string]string) bool { return maps.Equal(h, current) }) {
+		return nil
+	}
+	return undo()
+}
+
+func (app *App) pointOtherHomes(homes []map[string]string, point func(agent string)) error {
+	_, keys := app.agentHome()
+	done := map[string]bool{}
+	for _, h := range app.agents.Harnesses() {
+		if path, err := h.ConfigPath(); err == nil {
+			done[path] = true
+		}
 	}
 	for _, home := range homes {
-		if maps.Equal(home, current) {
-			continue
-		}
-		if err := underEnv(home, keys, undo); err != nil {
+		err := underEnv(home, keys, func() error {
+			for _, a := range app.agents.With[agents.Exporting]() {
+				path, err := a.Harness().ConfigPath()
+				if err != nil || done[path] {
+					continue
+				}
+				done[path] = true
+				if slices.Contains(harness.JournaledConfigs(app.recordsDir, a.Harness().Name()), path) {
+					point(a.Name())
+				}
+			}
+			return nil
+		})
+		if err != nil {
 			return err
 		}
 	}
@@ -140,7 +168,7 @@ func (app *App) nameUnvisitedConfigs(out io.Writer, visited map[string]bool) {
 }
 
 func (app *App) removeSetupRecords() error {
-	for _, path := range []string{app.agentHomesPath(), filepath.Join(app.stateDir, config.RecordsDirFile)} {
+	for _, path := range []string{filepath.Join(app.stateDir, config.RecordsDirFile), app.agentHomesPath()} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove the record of what setup changed: %w", err)
 		}
