@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T13:12:13.816791222Z",
+  "generated_at": "2026-12-31T11:23:46.012184509Z",
   "events": [
+    {
+      "at": "2026-12-31T11:23:46.012184509Z",
+      "model": "deepseek-v4.1-flash-1017",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 393,216"
+      ]
+    },
     {
       "at": "2026-12-30T13:12:13.816791222Z",
       "model": "qwen3-30b-a3b-instruct-2507",
@@ -1908,15 +1919,6 @@
       "model": "deepseek-r1-0528",
       "vendor": "deepseek",
       "name": "R1 0528",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-flash",
-      "vendor": "deepseek",
-      "name": "DeepSeek V4.1 Flash 1214",
       "event": "listed",
       "changes": 0,
       "highlights": []
