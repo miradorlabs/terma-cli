@@ -11,6 +11,7 @@ import (
 const (
 	refusedRetry  = time.Hour
 	searchLimit   = 16
+	searchTime    = 5 * time.Second
 	barrenLimit   = 4
 	barrenHalving = 2
 )
@@ -19,6 +20,7 @@ type shipped struct {
 	accepted, extra int
 	undone          []spool.Event
 	refusal, err    error
+	until           time.Time
 }
 
 type sendFunc func([]spool.Event) (allowed []spool.Event, err error)
@@ -37,9 +39,10 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now ti
 			refusedBefore = append(refusedBefore, e)
 		}
 	}
-	out := shipped{extra: spent}
+	out := shipped{extra: spent, until: time.Now().Add(searchTime)}
 	if len(fresh) > 0 {
 		allowed, err := send(fresh)
+		out.until = time.Now().Add(searchTime)
 		switch {
 		case err == nil:
 			out.accepted = len(allowed)
@@ -52,7 +55,7 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now ti
 	goOn := out.err == nil || failedBefore && refusedContent(out.err)
 	var again []spool.Event
 	for i, e := range refusedBefore {
-		if !goOn || len(again) >= barrenLimit || out.extra >= searchLimit {
+		if !goOn || len(again) >= barrenLimit || out.spent() {
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
@@ -77,6 +80,8 @@ func ship(send sendFunc, all []spool.Event, failedBefore bool, spent int, now ti
 	return out
 }
 
+func (o *shipped) spent() bool { return o.extra >= searchLimit || !time.Now().Before(o.until) }
+
 func (o *shipped) try(send sendFunc, events []spool.Event) ([]spool.Event, error) {
 	o.extra++
 	allowed, err := send(events)
@@ -91,7 +96,7 @@ func (o *shipped) search(send sendFunc, all []spool.Event, now time.Time) {
 	pending := [][]spool.Event{all[:half], all[half:]}
 	var refused []spool.Event
 	failures := 0
-	for len(pending) > 0 && o.extra < searchLimit {
+	for len(pending) > 0 && !o.spent() {
 		part := pending[0]
 		pending = pending[1:]
 		if o.accepted == 0 && failures >= barrenHalving && len(part) > 1 {

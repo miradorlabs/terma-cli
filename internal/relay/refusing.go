@@ -6,7 +6,6 @@ const (
 	stuckAttempts = 5
 	refusedRetry  = time.Hour
 	probeEvery    = 5 * time.Minute
-	earlySaveTime = 100 * time.Millisecond
 )
 
 type refusedEntry struct {

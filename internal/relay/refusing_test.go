@@ -304,10 +304,9 @@ func TestNewerRefusalsDoNotPutOffAnOlderRecord(t *testing.T) {
 
 func TestAConfirmedRefusalStaysHourlyWhenNothingElseIsSent(t *testing.T) {
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
-		tries := 0
+		bad := records(0, 1)[0]
 		cloud.answer = func(body string) (int, error) {
-			if strings.Contains(body, records(0, 1)[0]) {
-				tries++
+			if strings.Contains(body, bad) {
 				return http.StatusInternalServerError, nil
 			}
 			return http.StatusOK, nil
@@ -316,9 +315,9 @@ func TestAConfirmedRefusalStaysHourlyWhenNothingElseIsSent(t *testing.T) {
 		_, stop := start()
 		defer stop()
 		time.Sleep(30 * time.Minute)
-		before := tries
+		before := cloud.tries(bad)
 		time.Sleep(6 * time.Hour)
-		if n := tries - before; n < 5 || n > 7 {
+		if n := cloud.tries(bad) - before; n < 5 || n > 7 {
 			t.Errorf("%d tries in six quiet hours, want one an hour", n)
 		}
 	})
@@ -339,7 +338,10 @@ func TestAnOutageOfOneSignalOnlyDelaysThatSignal(t *testing.T) {
 			work("metric")
 			time.Sleep(15 * time.Minute)
 		}
-		if n := cloud.got["metric"]; n != 26*4 {
+		cloud.mu.Lock()
+		n := cloud.got["metric"]
+		cloud.mu.Unlock()
+		if n != 26*4 {
 			t.Fatalf("%d of %d metrics arrived while logs were refused", n, 26*4)
 		}
 		cloud.set(always(http.StatusOK))

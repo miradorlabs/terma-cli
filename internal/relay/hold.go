@@ -11,7 +11,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const traceTTL = time.Hour
@@ -276,7 +275,6 @@ type readyPolicy struct {
 func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 	rcs := map[[2]string]Rechecker{}
 	ready := map[[3]string]readyPolicy{}
-	early := earlySaves{r: r, until: time.Now().Add(earlySaveTime)}
 	for _, key := range keys {
 		hold := r.opts.Hold
 		if strings.HasPrefix(key, tracePrefix) || strings.HasPrefix(key, procPrefix) {
@@ -320,18 +318,17 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			if !waits {
 				res = rcs[rk].Entry(pn.q)
 			}
-			switch {
-			case res.Verdict == Discard:
+			switch res.Verdict {
+			case Discard:
 				r.dropStats(h.p.signal, res.Why.reason(), res.Blocker, h.p.records)
 				continue
-			case res.Verdict == SendNow || res.Why == WhyBlocked && early.open() && h.p.account != sendas.NoPersonLane:
+			case SendNow:
 				tk := [3]string{pn.q.Enrollment, pn.c.Tool, h.p.account}
 				tr, cached := ready[tk]
 				if !cached {
-					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], res.Verdict == SendNow)
+					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], true)
 					ready[tk] = tr
 				}
-				saved := tr.ok
 				if tr.ok {
 					switch r.bindable(h.p) {
 					case laneStale:
@@ -339,23 +336,12 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					case laneUncertain:
 						retain(h)
 					default:
-						v := verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}
-						if res.Verdict == SendNow {
-							out = append(out, verdictPart{v, h.p})
-						} else {
-							saved = early.save(v, h.p)
-						}
+						out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
 					}
-				}
-				if saved {
 					continue
 				}
-				if res.Verdict == SendNow {
-					pn.why = whyNoKey
-					res.Why = WhyNoState
-				} else {
-					pn.why, pn.blocker = res.Why.reason(), res.Blocker
-				}
+				pn.why = whyNoKey
+				res.Why = WhyNoState
 			default:
 				pn.why = res.Why.reason()
 				pn.blocker = res.Blocker

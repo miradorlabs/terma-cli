@@ -680,7 +680,7 @@ func TestAPinnedHoldReleasedAcrossASwitchIsDropped(t *testing.T) {
 	ready := false
 	router := &stubRouter{active: true,
 		routeFn: func(rec Record) Routed {
-			return Routed{Outcome: Hold, Why: WhyNoState, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "project", Session: rec.Session}}
+			return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "project", Session: rec.Session}}
 		},
 		recheckFn: func(string, string) Rechecker {
 			return stubRechecker{gen: 1, entryFn: func(Queued) Rechecked {
@@ -689,7 +689,7 @@ func TestAPinnedHoldReleasedAcrossASwitchIsDropped(t *testing.T) {
 				if ready {
 					return Rechecked{Verdict: SendNow}
 				}
-				return Rechecked{Verdict: Wait, Why: WhyNoState}
+				return Rechecked{Verdict: Wait, Why: WhyBlocked}
 			}}
 		},
 		resolveFn: func(_, _, account string) (Policy, error) {

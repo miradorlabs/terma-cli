@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -578,4 +579,19 @@ func TestAnEventRefusedInAnOutageArrivesBesideOneAlwaysRefused(t *testing.T) {
 	if got := run.m.pending(); got != 1 {
 		t.Errorf("%d events wait, want the big one alone", got)
 	}
+}
+
+func TestASlowSearchLeavesTimeForOtherProjects(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		requests := 0
+		began := time.Now()
+		out := ship(func(events []spool.Event) ([]spool.Event, error) {
+			requests++
+			time.Sleep(8 * time.Second)
+			return events, &IngestError{Status: http.StatusServiceUnavailable}
+		}, make([]spool.Event, 200), true, 0, time.Now())
+		if took := time.Since(began); requests != 2 || took > 16*time.Second || len(out.undone) != 200 || out.err == nil {
+			t.Errorf("%d requests in %s, %d kept (%v), want 2, 16 s and all", requests, took, len(out.undone), out.err)
+		}
+	})
 }

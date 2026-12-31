@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -33,39 +32,19 @@ func (r *Relay) projectSender(rt projectRoute) *sender {
 	return s
 }
 func (r *Relay) enqueueProject(q Queued, tool string, p *part) {
-	if err := r.saveProject(q, tool, p); err != nil {
-		r.stats.dropped(p.signal, "outbox_write_failed", p.records)
-		r.warnf("outbox %v; dropped %d %s", err, p.records, p.signal)
-	}
-}
-
-type earlySaves struct {
-	r     *Relay
-	until time.Time
-}
-
-func (s *earlySaves) open() bool { return time.Now().Before(s.until) }
-
-func (s *earlySaves) save(v verdict, p *part) bool {
-	if s.r.dress(v.pol, p, v.q.Project, v.c, v.how) && s.r.saveProject(*v.q, v.c.Tool, p) != nil {
-		s.until = time.Time{}
-		return false
-	}
-	return true
-}
-
-func (r *Relay) saveProject(q Queued, tool string, p *part) error {
 	q.Account = cmp.Or(q.Account, p.account)
 	rt := projectRoute{q.Account, q.Enrollment, cmp.Or(tool, noTool)}
 	body, err := proto.Marshal(p.msg)
 	if err != nil {
 		r.stats.dropped(p.signal, "encode_failed", p.records)
-		return nil
+		return
 	}
 	e := newEntry(nonZeroTime(p.arrived, r.opts.Now()), p.signal, p.records)
 	e.q = q
 	if err := r.outbox.putProject(rt, q, e, body); err != nil {
-		return fmt.Errorf("%s: %w", rt, err)
+		r.stats.dropped(p.signal, "outbox_write_failed", p.records)
+		r.warnf("outbox %s: %v; dropped %d %s", rt, err, p.records, p.signal)
+		return
 	}
 	s := r.projectSender(rt)
 	s.push(e)
@@ -76,7 +55,6 @@ func (r *Relay) saveProject(q Queued, tool string, p *part) error {
 	if !blocked {
 		s.poke()
 	}
-	return nil
 }
 func (s *sender) readFile(e entry) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Join(s.dir, e.name))
