@@ -117,8 +117,6 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	app.nameUnvisitedConfigs(out, restore.visited)
 	if n := len(restore.warned); n > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
-	} else if err := app.removeSetupRecords(); err != nil {
-		return err
 	}
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
@@ -131,6 +129,11 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		return err
 	}); err != nil {
 		return fmt.Errorf("remove the relay service: %w", err)
+	}
+	if len(restore.warned) == 0 {
+		if err := app.removeSetupRecords(); err != nil {
+			return err
+		}
 	}
 	dir := claim.Dir(app.stateDir)
 	daemon.Stop(dir)

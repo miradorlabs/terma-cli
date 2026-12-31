@@ -169,6 +169,24 @@ func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 			}
 			return func() error { return os.WriteFile(path, good, 0o600) }
 		},
+		"an empty record of the agents' folders": func(t *testing.T, setupDir string) func() error {
+			path := filepath.Join(setupDir, agentHomesFile)
+			good, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return func() error { return os.WriteFile(path, good, 0o600) }
+		},
+		"a folder that is away": func(t *testing.T, setupDir string) func() error {
+			dir := filepath.Dir(setupDir)
+			if err := os.Rename(dir, dir+".away"); err != nil {
+				t.Fatal(err)
+			}
+			return func() error { return os.Rename(dir+".away", dir) }
+		},
 		"a folder that cannot be opened": func(t *testing.T, setupDir string) func() error {
 			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 				t.Skip("the folder stays readable here")
@@ -309,5 +327,53 @@ func TestTeardownKeepsVSCodesOwnTelemetryFromASetupUnderAnotherConfigFolder(t *t
 	}
 	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "127.0.0.1") || !strings.Contains(string(data), "https://otel.example.com") {
 		t.Errorf("VS Code's own telemetry was lost:\n%s", data)
+	}
+}
+
+func TestARelativeConfigFolderCanBeTornDown(t *testing.T) {
+	gateway := newFakeAuth(t)
+	codexConfig, mine := setUpWithCodexHomeAt(t, gateway)
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Chdir(t.TempDir())
+	testApp.configure("terma-config", testApp.stateDir)
+	if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	testApp.configure("terma-config", testApp.stateDir)
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("Codex's config was not restored:\n%s", data)
+	}
+}
+
+func TestASetupThatWaitedUsesTheRecordTheOtherOneMade(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	first := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(first, config.SetupDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.SaveRecordsDir(first, testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
+	if testApp.recordsDir == first {
+		t.Fatal("the second setup already knew the record")
+	}
+	if err := testApp.connectMachineRelay(t.Context(), []string{"codex"}, "off", false, relayReport{
+		ok: func(string, string) {}, warn: func(string, string) {}, then: func(string) {},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if testApp.recordsDir != first {
+		t.Fatalf("the second setup keeps its own record in %s", testApp.recordsDir)
+	}
+	if _, err := os.Stat(filepath.Join(first, config.SetupDir, agentHomesFile)); err != nil {
+		t.Error(err)
 	}
 }

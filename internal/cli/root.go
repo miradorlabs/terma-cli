@@ -294,8 +294,7 @@ func (app *App) updateClient() *selfupdate.Client {
 
 func (app *App) configure(dir, stateDir string) {
 	app.dir, app.stateDir = dir, stateDir
-	app.recordsDir, app.recordsErr = config.RecordsDir(dir, stateDir)
-	app.agents = app.agentsFor(app.recordsDir)
+	app.resolveRecords()
 }
 
 func (app *App) Execute() int {

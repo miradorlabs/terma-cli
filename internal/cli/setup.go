@@ -66,7 +66,7 @@ func (app *App) newSetupCommand() *cobra.Command {
   6. Writes the agents' machine-wide hooks, so a session in a repository the policy
      lists is collected for your project, and nothing anywhere else. git's
      configuration is not touched: where the policy asks for commit stamping, the
-     first agent session in such a repository installs three hooks in its own
+     first agent session in such a repository installs terma's hooks in its own
      .git/hooks, chaining to any hook already there. Nothing is written into a
      repository's working tree or committed files.
 

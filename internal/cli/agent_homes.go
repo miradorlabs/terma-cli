@@ -55,6 +55,9 @@ func (app *App) recordedAgentHomes() ([]map[string]string, error) {
 	if err := json.Unmarshal(data, &rec); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
+	if len(rec.Homes) == 0 {
+		return nil, fmt.Errorf("parse %s: it names no folders", path)
+	}
 	return rec.Homes, nil
 }
 
@@ -69,7 +72,13 @@ func (app *App) recordSetup(homes []map[string]string) error {
 	return config.WriteJSON(app.agentHomesPath(), agentHomes{Homes: append(homes, home)}, 0o600)
 }
 
+func (app *App) resolveRecords() {
+	app.recordsDir, app.recordsErr = config.RecordsDir(app.dir, app.stateDir)
+	app.agents = app.agentsFor(app.recordsDir)
+}
+
 func (app *App) readSetupRecords() ([]map[string]string, error) {
+	app.resolveRecords()
 	homes, err := app.recordedAgentHomes()
 	if err = errors.Join(app.recordsErr, err); err != nil {
 		return nil, fmt.Errorf("the record of what setup changed in your agents cannot be read: %w; make it readable, or move it aside, then run this again", err)

@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,16 +26,19 @@ func RecordsDir(dir, stateDir string) (string, error) {
 	if !filepath.IsAbs(recorded) {
 		return dir, errors.New(filepath.Join(stateDir, RecordsDirFile) + " does not name a folder")
 	}
-	switch _, err := os.Stat(filepath.Join(recorded, SetupDir)); {
-	case err == nil:
+	if here, err := filepath.Abs(dir); err == nil && here == recorded {
 		return recorded, nil
-	case errors.Is(err, fs.ErrNotExist):
-		return dir, nil
-	default:
-		return dir, err
 	}
+	if _, err := os.Stat(filepath.Join(recorded, SetupDir)); err != nil {
+		return dir, fmt.Errorf("%s names the folder that holds it: %w", filepath.Join(stateDir, RecordsDirFile), err)
+	}
+	return recorded, nil
 }
 
 func SaveRecordsDir(dir, stateDir string) error {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
 	return WriteFileAtomic(filepath.Join(stateDir, RecordsDirFile), []byte(dir+"\n"), 0o600)
 }
