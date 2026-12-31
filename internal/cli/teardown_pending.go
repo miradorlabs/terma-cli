@@ -16,7 +16,7 @@ type undelivered struct{ events, records int }
 
 func (app *App) undelivered() undelivered {
 	var u undelivered
-	if app.stateDir == "" {
+	if !app.stateReady() {
 		return u
 	}
 	if _, err := os.Stat(filepath.Join(app.stateDir, spool.Dir)); err == nil {

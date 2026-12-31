@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -15,6 +16,7 @@ func TestTeardownSaysWhatWasNotSent(t *testing.T) {
 	_, _, stateDir, _ := nateTestEnvironment(t)
 	outbox := filepath.Join(claim.Dir(stateDir), relay.OutboxDir)
 	project := filepath.Join(outbox, ".projects", "@acct", "enrollment", "tool")
+	put(t, filepath.Join(stateDir, config.StateFormatFile), "1\n")
 	put(t, filepath.Join(stateDir, spool.Dir, spool.EventsFile), "{}\n{}\n{}\n")
 	put(t, filepath.Join(project, "00000000000000000001-000001-logs-4.pb"), "{}\n")
 	put(t, filepath.Join(project, "00000000000000000002-000002-traces-2.pb"), "{}\n")
