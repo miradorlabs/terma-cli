@@ -141,6 +141,36 @@ func TestSetupReplacesARelayTokenCutShort(t *testing.T) {
 	}
 }
 
+func TestAnAgentThatCannotTakeTheNewTokenDoesNotStopTheOthers(t *testing.T) {
+	codexConfig, _ := setUpWithCodexHome(t)
+	grok := t.TempDir()
+	t.Setenv("GROK_HOME", grok)
+	if out, err := runTerma(t, "setup", "--harness", "claude,codex,grok"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	put(t, codexConfig, "[otel\n")
+	put(t, claim.TokenPath(testApp.stateDir), "short")
+	out, err := runTerma(t, "setup", "--harness", "claude")
+	if err != nil || !strings.Contains(out, "does not have the relay's new address or token") {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	token, err := daemon.Token(testApp.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := false
+	_ = filepath.WalkDir(grok, func(path string, d os.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			data, _ := os.ReadFile(path)
+			given = given || strings.Contains(string(data), token)
+		}
+		return nil
+	})
+	if !given {
+		t.Errorf("Grok was not given the new token:\n%s", out)
+	}
+}
+
 func TestProjectsSaysASignInForAnotherHostSendsNothing(t *testing.T) {
 	setUpWithCodexHome(t)
 	if out, err := runTerma(t, "projects"); err != nil || !strings.Contains(out, "All set") {

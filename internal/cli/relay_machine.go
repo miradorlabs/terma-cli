@@ -59,18 +59,26 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 		}
 		r.warn("Relay", "its saved address was damaged, so it is back on "+claim.DefaultAddr)
 	}
+	addr := daemon.Addr(dir)
+	point := func(names []string) error {
+		return app.pointAgentsAtRelay(ctx, names, addr, token, func(agent, detail string) {
+			r.ok(agent, "sends to the local relay"+detail)
+		}, r.then, r.warn)
+	}
 	if scoped && (unusable || damaged) {
 		cfg, err := app.loadConfig()
 		if err != nil {
 			return err
 		}
-		targets = app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(cfg.Harnesses), func(n string) bool { return !app.agents.IsSupported(n) }))
+		for _, name := range app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(cfg.Harnesses), func(n string) bool {
+			return !app.agents.IsSupported(n) || slices.Contains(targets, n)
+		})) {
+			if err := point([]string{name}); err != nil {
+				r.warn(strings.Join(app.adapterDisplayNames([]string{name}), ""), fmt.Sprintf("does not have the relay's new address or token (%v): fix that, then run `terma setup` again", err))
+			}
+		}
 	}
-	addr := daemon.Addr(dir)
-	err = app.pointAgentsAtRelay(ctx, targets, addr, token, func(agent, detail string) {
-		r.ok(agent, "sends to the local relay"+detail)
-	}, r.then, r.warn)
-	if err != nil {
+	if err := point(targets); err != nil {
 		return err
 	}
 	env := ""
