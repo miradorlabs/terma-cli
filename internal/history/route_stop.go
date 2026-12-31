@@ -40,6 +40,10 @@ func retryableHoldingsError(err error) bool {
 	return apiErr.StatusCode >= 500 || fromNetwork(apiErr.StatusCode, apiErr.WebPage)
 }
 
+func refusedStatus(code int) bool {
+	return code == http.StatusForbidden || code == http.StatusNotFound || code == http.StatusMethodNotAllowed
+}
+
 func stopRouteRetryable(b *routeBucket, remaining int, skipReason, reason, phase string, retryable bool, report func(ProgressEvent), sum *Summary) bool {
 	sum.addSkippedSession(skipReason, remaining)
 	sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{

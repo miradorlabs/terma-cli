@@ -147,7 +147,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
 		if routeErr, ok := errors.AsType[*RouteError](err); ok {
-			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error(), terminal: true}, nil
+			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error(), terminal: true, refused: refusedStatus(routeErr.Status)}, nil
 		}
 		if perm, ok := errors.AsType[*PermanentError](err); ok {
 			return l.failed(ctx, sp, perm, opts.Now())

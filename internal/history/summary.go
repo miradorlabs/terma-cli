@@ -136,12 +136,13 @@ type FailedSession struct {
 }
 
 type ProjectIssue struct {
-	EnrollmentID string `json:"enrollment_id"`
-	ProjectID    string `json:"project_id"`
-	ProjectLabel string `json:"project_label"`
-	Skipped      int    `json:"skipped"`
-	Reason       string `json:"reason"`
-	Retryable    bool   `json:"-"`
+	EnrollmentID string    `json:"enrollment_id"`
+	ProjectID    string    `json:"project_id"`
+	ProjectLabel string    `json:"project_label"`
+	Skipped      int       `json:"skipped"`
+	Reason       string    `json:"reason"`
+	Retryable    bool      `json:"-"`
+	RefusedAt    time.Time `json:"-"`
 }
 
 type Summary struct {

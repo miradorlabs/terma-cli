@@ -49,8 +49,16 @@ type Job struct {
 	NextAttemptAt    time.Time         `json:"next_attempt_at,omitzero"`
 	WaitState        string            `json:"wait_state,omitempty"`
 	OfflineDeferrals map[string]int    `json:"offline_deferrals,omitempty"`
+	Refused          Refusal           `json:"refused,omitzero"`
 	QueuedAt         time.Time         `json:"queued_at,omitzero"`
 	UpdatedAtNS      int64             `json:"updated_at_ns"`
+}
+
+type Refusal struct {
+	Since  time.Time         `json:"since"`
+	Reason string            `json:"reason"`
+	Whole  bool              `json:"whole,omitempty"`
+	By     map[string]string `json:"by,omitempty"`
 }
 
 type savedJob struct {
@@ -149,18 +157,19 @@ func writeJob(root string, j Job) error {
 	return config.WriteFileAtomic(filepath.Join(root, JobFile), append(b, '\n'), 0o600)
 }
 
-func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
+func SetDesired(stateDir, account, profile, state string, match func(Job) bool) (Job, bool, error) {
 	if !JobExists(stateDir, account, profile) {
 		return Job{}, false, nil
 	}
 	j, err := UpdateJob(stateDir, account, profile, func(j *Job, found bool) error {
-		if !found || j.DesiredState == DesiredIdle {
+		if !found || j.DesiredState == DesiredIdle || match != nil && !match(*j) {
 			return fs.ErrNotExist
 		}
 		if j.FirstGeneration == 0 {
 			j.FirstGeneration = j.Generation
 		}
 		j.DesiredState = state
+		j.Refused = Refusal{Whole: j.Refused.Whole}
 		if !Waiting(j.WaitState) {
 			j.WaitState = ""
 			j.NextAttemptAt = time.Time{}
@@ -176,6 +185,7 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, error) {
 	return updateCurrent(stateDir, account, profile, generation, func(j *Job) {
 		j.DesiredState = DesiredIdle
+		j.Refused = Refusal{}
 		j.OfflineDeferrals = nil
 		j.WaitState = ""
 		j.NextAttemptAt = time.Time{}
@@ -203,6 +213,16 @@ func SetRetry(stateDir string, job Job, state string, until time.Time, phase str
 			j.UpdatedAtNS = time.Now().UnixNano()
 		}
 	})
+}
+
+func SetRefused(stateDir string, job Job, refused Refusal, pause bool) error {
+	_, err := updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
+		j.Refused = refused
+		if pause {
+			j.DesiredState, j.WaitState, j.NextAttemptAt = DesiredPaused, "", time.Time{}
+		}
+	})
+	return err
 }
 
 func ClearOffline(stateDir string, job Job, phase string) error {

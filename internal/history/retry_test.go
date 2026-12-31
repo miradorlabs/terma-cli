@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -173,5 +174,66 @@ func TestQueuedRetryIncludesOnlyFailuresBeforeEnqueue(t *testing.T) {
 	opts.JobQueuedAt = now.Add(time.Minute)
 	if sum, err := Upload(t.Context(), opts); err != nil || len(sum.Planned) != 1 || sum.Planned[0].Sessions != 2 {
 		t.Fatalf("a new retry request did not include both failures: plan=%v err=%v", sum.Planned, err)
+	}
+}
+
+func TestRejectionsAddUpOverTheRetriesOfARefusedUpload(t *testing.T) {
+	t.Parallel()
+	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	start := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		since   time.Time
+		answers string
+		passes  int
+		want    int
+	}{
+		"rejected":                 {start, "xxxx-", 4, 5},
+		"one accepted between":     {start, "xxxx.xxx-", 2, 9},
+		"not a retry":              {time.Time{}, "xxxx-", 2, 9},
+		"rejected by an older job": {start.Add(30 * time.Minute), "xxxx-", 2, 9},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var posts atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				n := int(posts.Add(1))
+				switch (tc.answers + strings.Repeat("x", n))[n-1] {
+				case 'x':
+					w.WriteHeader(http.StatusBadRequest)
+				case '-':
+					w.WriteHeader(http.StatusForbidden)
+				}
+			}))
+			t.Cleanup(srv.Close)
+			stateDir, now := t.TempDir(), start
+			failed := 0
+			for range tc.passes {
+				opts := uploadOpts(stateDir, singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repo, 20, start))
+				opts.Supervised, opts.CountFailedSince = true, tc.since
+				opts.Now = func() time.Time { now = now.Add(time.Second); return now }
+				sum, err := Upload(t.Context(), opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				failed += len(newlyFailed(sum))
+				now = now.Add(time.Hour)
+			}
+			if failed != tc.want {
+				t.Errorf("%d sessions failed over %d passes, want %d", failed, tc.passes, tc.want)
+			}
+		})
+	}
+}
+
+func TestOnlyServerRejectionsCountOverRetries(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	st := NewRouteState("acc1", "default", "enr", "p")
+	st.MarkFailed("claude", "bad", at, "HTTP 400 Bad Request", 0)
+	st.MarkFailed("claude", "partly", at, "gateway rejected 1 record(s)", 1)
+	st.MarkFailed("claude", "unreadable", at, "read transcript: unexpected EOF", 0)
+	st.MarkFailed("claude", "outage", at, "HTTP 503 Service Unavailable", 0)
+	if n := st.failedInARow(at); n != 2 {
+		t.Errorf("%d failures counted, want the two the server rejected", n)
 	}
 }

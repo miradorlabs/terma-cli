@@ -205,6 +205,12 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		add("Records lost", "%s", oc.Detail)
 		rep.Checks = append(rep.Checks, oc)
 	}
+	if env.History != nil {
+		c := env.History.Check()
+		c.Key = KeyHistory
+		add("History", "%s", c.Detail)
+		rep.Checks = append(rep.Checks, c)
+	}
 	if c, ok := AgentHooksCheckIn(ctx, reg, cfg.Harnesses, env.HookExecutable, env.hookEnv()); ok && c.Status != Pass {
 		add("Agent hooks", "%s", c.Detail)
 		rep.Checks = append(rep.Checks, c)

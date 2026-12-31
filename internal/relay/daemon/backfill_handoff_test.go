@@ -8,7 +8,7 @@ import (
 )
 
 func TestWaitForForegroundDoesNotProbeCredentials(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	queueJob(t, dir)
 	release, err := backfillmeta.AcquireForeground(t.Context(), dir, bfAccount, bfProfile, backfillmeta.DefaultWaits())
 	if err != nil {
@@ -28,11 +28,11 @@ func TestWaitForForegroundDoesNotProbeCredentials(t *testing.T) {
 }
 
 func TestSupersededWorkerThatIgnoresEOFIsReaped(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	queueJob(t, dir)
 	b, _ := newTestBackfill(t, dir, childScript(t, "cat >/dev/null; sleep 30"), nil)
 	waitFor(t, "worker", b.Busy)
-	if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, backfillmeta.DesiredPaused); err != nil {
+	if _, _, err := backfillmeta.SetDesired(dir, bfAccount, bfProfile, backfillmeta.DesiredPaused, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.Nudge()

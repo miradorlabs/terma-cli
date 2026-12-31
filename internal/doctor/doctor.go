@@ -61,6 +61,7 @@ const (
 	KeyStatusLine    = "statusline"
 	KeySpool         = "spool"
 	KeyOutbox        = "outbox"
+	KeyHistory       = "history"
 	KeyStateFormat   = "state-format"
 	KeyBackend       = "backend"
 	KeyGitHubApp     = "github-app"

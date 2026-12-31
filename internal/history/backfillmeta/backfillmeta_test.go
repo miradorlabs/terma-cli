@@ -37,7 +37,7 @@ func TestUpdateJobAdvancesGenerationAndKeepsIdentity(t *testing.T) {
 	if j.Generation != 1 || j.Account != acct || j.Profile != prof {
 		t.Fatalf("job = %+v, want generation 1 for %s/%s", j, acct, prof)
 	}
-	paused, found, err := SetDesired(dir, acct, prof, DesiredPaused)
+	paused, found, err := SetDesired(dir, acct, prof, DesiredPaused, nil)
 	if err != nil || !found || paused.Generation != 2 || paused.DesiredState != DesiredPaused {
 		t.Fatalf("pause = %+v %v %v, want generation 2 paused", paused, found, err)
 	}
@@ -55,7 +55,7 @@ func TestUpdateJobAdvancesGenerationAndKeepsIdentity(t *testing.T) {
 
 func TestSetDesiredWithoutAJobChangesNothing(t *testing.T) {
 	dir := t.TempDir()
-	_, found, err := SetDesired(dir, acct, prof, DesiredPaused)
+	_, found, err := SetDesired(dir, acct, prof, DesiredPaused, nil)
 	if err != nil || found {
 		t.Fatalf("SetDesired = %v %v, want not found", found, err)
 	}

@@ -49,6 +49,7 @@ type supervisedRun struct {
 	fence       func()
 	exit        int
 	exitSet     bool
+	whole       bool
 
 	retryMu    sync.Mutex
 	retryState string
@@ -204,6 +205,9 @@ func (s *supervisedRun) apply(opts *history.Options) {
 	opts.JobGeneration = s.job.Generation
 	opts.FirstGeneration = s.job.FirstGeneration
 	opts.JobQueuedAt = s.job.QueuedAt
+	if !s.job.Refused.Since.IsZero() {
+		opts.CountFailedSince = s.job.QueuedAt
+	}
 	opts.InfiniteOffline = true
 	opts.InfiniteThrottle = true
 	opts.DiscoverWorkers = 1
@@ -353,6 +357,12 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
 		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
+	wasIdle := out.idle
+	complete := uploadErr == nil && !yielded && !sum.Interrupted && s.retryState == ""
+	refusal, pause := s.afterRefusal(&out, sum, uploadErr, complete)
+	if out.idle != wasIdle && !pause {
+		wait = refusedRetry
+	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
 		if s.retryErr != nil {
@@ -361,6 +371,12 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		out = withDroppedWarning(out, sum, prev, found, s.job.Generation)
 	}
 	if status == nil {
+		return uploadErr
+	}
+	if !s.app.stateReady() {
+		s.mu.Lock()
+		s.exit, s.exitSet = ExitNotSetUp, true
+		s.mu.Unlock()
 		return uploadErr
 	}
 	next, _ := s.job.Status(prev)
@@ -373,6 +389,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.WorkerPID, next.CurrentRateBps = 0, 0
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
+	if err == nil && (pause || !refusal.Since.IsZero() || !s.job.Refused.Since.IsZero()) {
+		err = backfillmeta.SetRefused(s.app.stateDir, s.job, refusal, pause)
+	}
 	if err == nil {
 		switch {
 		case out.idle:

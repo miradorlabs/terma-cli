@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -340,6 +340,24 @@ func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, re
 		RejectedRecords: rejected,
 		SourceModTime:   mod,
 	}
+}
+
+func (s *RouteState) failedInARow(since time.Time) int {
+	if since.IsZero() {
+		return 0
+	}
+	for _, rec := range s.Done {
+		if rec.UpdatedAt.After(since) {
+			since = rec.UpdatedAt
+		}
+	}
+	n := 0
+	for _, f := range s.Failed {
+		if !f.FailedAt.Before(since) && (f.RejectedRecords > 0 || strings.HasPrefix(f.Reason, "HTTP 4")) {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *RouteState) resumeModTime(key string) time.Time {

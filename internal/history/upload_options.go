@@ -52,6 +52,7 @@ type Options struct {
 	InfiniteOffline  bool
 	InfiniteThrottle bool
 	JobQueuedAt      time.Time
+	CountFailedSince time.Time
 	JobGeneration    uint64
 	FirstGeneration  uint64
 	AcquireLock      func() (func(), error)

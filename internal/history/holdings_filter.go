@@ -106,6 +106,9 @@ func filterHeldCandidates(
 			return nil, 0, HeldSet{}, true, true, nil
 		}
 		stopRouteRetryable(b, failSkip, SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, retryableHoldingsError(err), report, sum)
+		if isAPI && !apiErr.FromAuthHost && !retryableHoldingsError(err) && refusedStatus(apiErr.StatusCode) {
+			sum.ProjectIssues[len(sum.ProjectIssues)-1].RefusedAt = opts.Now().UTC()
+		}
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 

@@ -265,6 +265,9 @@ func runWaves(
 			b := p.buckets[eid]
 			if rs := routes[eid]; rs != nil {
 				b.carry, b.rejected, b.struck = rs.carry, rs.rejected, rs.struck
+			} else {
+				st := existingStates[eid]
+				b.rejected = st.failedInARow(opts.CountFailedSince)
 			}
 			err := runRouteLegacy(ctx, opts, existingStates, b, activeWindow, report, orgBlocked, sum)
 			routes[eid] = &waveRouteState{carry: b.carry, rejected: b.rejected, struck: b.struck}

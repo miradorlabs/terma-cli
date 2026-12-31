@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -128,7 +129,9 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 	}
 	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
 	discoveryCwd, _ := os.Getwd()
+	needsCwd := slices.ContainsFunc(historySources(app.agents, chosen), agents.HistoryNeedsCwd)
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
+		before := *j
 		*j = backfillmeta.Job{
 			Environment:      cfg.Environment,
 			ExpectUser:       expectUser,
@@ -146,6 +149,9 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			OfflineWait:      args.offlineWait,
 			Harnesses:        names,
 			MaxRate:          args.maxRate,
+		}
+		if !jobSetupChanged(before, cfg, lane) && sameHistory(before, *j, needsCwd) {
+			j.Refused.Whole = before.Refused.Whole
 		}
 		return nil
 	})
@@ -204,15 +210,11 @@ func awaitRelay(ctx context.Context, dir string) bool {
 	return true
 }
 
-func (app *App) historyProfile() (string, string, error) {
+func (app *App) historyConfig() (*config.Config, error) {
 	if !app.stateReady() {
-		return "", "", &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errTornDown}
+		return nil, &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errTornDown}
 	}
-	cfg, err := app.loadConfig()
-	if err != nil {
-		return "", "", err
-	}
-	return app.profileLane(cfg), cfg.ProfileName, nil
+	return app.loadConfig()
 }
 
 func (app *App) newHistoryPauseCommand() *cobra.Command {
@@ -238,15 +240,18 @@ func (app *App) newHistoryResumeCommand() *cobra.Command {
 }
 
 func (app *App) setBackfillDesired(cmd *cobra.Command, state string) error {
-	account, profile, err := app.historyProfile()
+	cfg, err := app.historyConfig()
 	if err != nil {
 		return err
 	}
+	account, profile := app.profileLane(cfg), cfg.ProfileName
 	out := cmd.OutOrStdout()
 	if _, err := backfillmeta.Root(app.stateDir, account, profile); err != nil {
 		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: fmt.Errorf("%w — run `terma setup`", err)}
 	}
-	job, found, err := backfillmeta.SetDesired(app.stateDir, account, profile, state)
+	job, found, err := backfillmeta.SetDesired(app.stateDir, account, profile, state, func(j backfillmeta.Job) bool {
+		return !jobSetupChanged(j, cfg, account)
+	})
 	if err != nil {
 		return err
 	}
