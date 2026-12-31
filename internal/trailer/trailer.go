@@ -135,6 +135,24 @@ func Content(message, commentChar string) string {
 	return strings.Join(kept, "\n")
 }
 
+const autoCommentChars = "#;@!$%^&|:"
+
+func HintChar(message string) string {
+	last := ""
+	for line := range strings.SplitSeq(message, "\n") {
+		if strings.TrimSpace(line) != "" {
+			last = line
+		}
+		if strings.Contains(line, scissors) {
+			break
+		}
+	}
+	if last == "" || !strings.Contains(autoCommentChars, last[:1]) {
+		return "#"
+	}
+	return last[:1]
+}
+
 func HasEditorHints(message, commentChar string) bool {
 	if commentChar == "" {
 		commentChar = "#"

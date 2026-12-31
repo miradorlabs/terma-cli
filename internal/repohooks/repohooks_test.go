@@ -249,3 +249,27 @@ func TestConcurrentInstallsSetTheHookAsideOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallSetsAsideAHookWhoseTargetIsMissing(t *testing.T) {
+	_, gitDir := scratch(t)
+	target := filepath.Join(t.TempDir(), "node_modules", "hook")
+	for _, name := range names {
+		if err := os.MkdirAll(filepath.Dir(hookPath(gitDir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, hookPath(gitDir, name)); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+	}
+	if _, err := Install(t.TempDir(), terma, gitDir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if got, err := os.Readlink(hookPath(gitDir, name) + preTermaSuffix); err != nil || got != target {
+			t.Errorf("%s: the link to the developer's hook was lost: %q, %v", name, got, err)
+		}
+	}
+	if installed, chained := Installed(gitDir); !installed || !chained {
+		t.Errorf("Installed = %v, %v", installed, chained)
+	}
+}

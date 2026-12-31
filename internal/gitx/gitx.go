@@ -2,6 +2,7 @@ package gitx
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -21,6 +22,8 @@ var ErrNotRepo = errors.New("not a git repository")
 
 var errNoCommit = errors.New("no commit at HEAD")
 
+const AutoCommentChar = "auto"
+
 func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup string) {
 	out, _ := run(ctx, dir, "config", "--get-regexp", `^(core\.comment(char|string)|commit\.cleanup)$`)
 	for line := range strings.SplitSeq(out, "\n") {
@@ -30,10 +33,7 @@ func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup stri
 			commentChar = value
 		}
 	}
-	if commentChar == "" || commentChar == "auto" {
-		commentChar = "#"
-	}
-	return commentChar, cleanup
+	return cmp.Or(commentChar, "#"), cleanup
 }
 
 func run(ctx context.Context, dir string, args ...string) (string, error) {

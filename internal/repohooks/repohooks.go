@@ -19,17 +19,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-var names = []string{"prepare-commit-msg", commitMsg, "post-commit", prePush}
+var names = []string{prepareCommitMsg, commitMsg, "post-commit", prePush}
 
 const (
-	commitMsg = "commit-msg"
-	prePush   = "pre-push"
+	prepareCommitMsg = "prepare-commit-msg"
+	commitMsg        = "commit-msg"
+	prePush          = "pre-push"
 )
 
-const draftFile = "commit-draft"
+const (
+	draftFile    = "commit-draft"
+	templateFile = "commit-template"
+)
 
 func DraftPath(gitDir string) string {
 	return filepath.Join(gitDir, project.GitStoreDir, draftFile)
+}
+
+func TemplatePath(gitDir string) string {
+	return filepath.Join(gitDir, project.GitStoreDir, templateFile)
 }
 
 const preTermaSuffix = ".pre-terma"
@@ -57,9 +65,12 @@ func script(hook, terma string) string {
 	if hook == commitMsg {
 		fmt.Fprintf(&b, "[ -n \"$PRE_COMMIT_RUNNING_LEGACY\" ] && grep -q '%s' \"$prev\" 2>/dev/null && prev=\n", preCommitHeader)
 	}
-	b.WriteString("if [ -x \"$prev\" ]; then \"$prev\" \"$@\" || exit $?; fi\n")
 	b.WriteString("g=\"${GIT_DIR:-.git}\"\n")
 	b.WriteString("if [ ! -d \"$g\" ]; then IFS= read -r line < \"$g\" 2>/dev/null && g=\"${line#gitdir: }\"; fi\n")
+	if hook == prepareCommitMsg {
+		fmt.Fprintf(&b, "[ -x \"$prev\" ] && [ \"$2\" = template ] && cp \"$1\" \"$g/%s/%s\" 2>/dev/null\n", project.GitStoreDir, templateFile)
+	}
+	b.WriteString("if [ -x \"$prev\" ]; then \"$prev\" \"$@\" || exit $?; fi\n")
 	fmt.Fprintf(&b, "for s in %s; do\n  [ -e \"$g/$s\" ] && exit 0\ndone\n", strings.Join(replayState, " "))
 	if hook == commitMsg {
 		fmt.Fprintf(&b, "[ -e \"$g/%s/%s\" ] || exit 0\n", project.GitStoreDir, draftFile)
@@ -98,7 +109,8 @@ func isOurs(data []byte) bool {
 func found(path string) (data []byte, present bool, err error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
+		_, err = os.Lstat(path)
+		return nil, err == nil, nil
 	}
 	if err != nil {
 		return nil, false, err

@@ -12,8 +12,9 @@ import (
 )
 
 type draft struct {
-	Source   string `json:"source,omitempty"`
-	Template string `json:"template,omitempty"`
+	Source      string `json:"source,omitempty"`
+	Template    string `json:"template,omitempty"`
+	CommentChar string `json:"comment_char,omitempty"`
 	credit
 }
 
@@ -43,6 +44,18 @@ func (e Env) takeDraft(r *Repo) (d draft, ok bool) {
 	return d, json.Unmarshal(data, &d) == nil
 }
 
+func (e Env) takeTemplate(r *Repo, message string) string {
+	path := repohooks.TemplatePath(r.GitDir)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return message
+	}
+	if err := os.Remove(path); err != nil {
+		e.Logf("commit template: %v", err)
+	}
+	return string(data)
+}
+
 func CommitMsg(ctx context.Context, env Env) error {
 	if len(env.Args) == 0 {
 		return nil
@@ -62,6 +75,9 @@ func CommitMsg(ctx context.Context, env Env) error {
 		return nil
 	}
 	commentChar, cleanup := gitx.MessageSettings(ctx, r.Root)
+	if commentChar == gitx.AutoCommentChar {
+		commentChar = d.CommentChar
+	}
 	comments, stamp := messageRules{commentChar: commentChar, cleanup: cleanup}.afterEditor(d, string(message))
 	if !stamp {
 		return nil

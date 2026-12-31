@@ -101,7 +101,7 @@ func LinkedWorktreeFS(gitDir string) (name, mainRoot string, ok bool) {
 
 func CommentCharFS(gitDir string) string {
 	value := repositoryValueFS(gitDir, "core", "commentchar", "commentstring")
-	if value == "" || value == "auto" {
+	if value == "" || value == AutoCommentChar {
 		return "#"
 	}
 	return value

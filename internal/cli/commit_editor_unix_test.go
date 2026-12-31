@@ -334,3 +334,53 @@ func TestTheRepositorysOwnCommitMsgHookKeepsItsSay(t *testing.T) {
 		t.Fatalf("committed = %v:\n%s", committed, got)
 	}
 }
+
+func TestTheRepositorysSubjectAboveATemplateIsStamped(t *testing.T) {
+	r := newAgentRepo(t)
+	form := filepath.Join(t.TempDir(), "form")
+	if err := os.WriteFile(form, []byte("Ticket: none\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(r.root, ".git", "hooks", "prepare-commit-msg.pre-terma")
+	write := func(body string) {
+		if err := os.WriteFile(own, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{ echo 'ABC-1 from the branch'; cat "$1"; } > "$1.new" && mv "$1.new" "$1"`)
+	r.edit()
+	if got, committed := r.commit("true", "commit", "-t", form); !committed || !strings.HasPrefix(got, "ABC-1 from the branch\nTicket: none\n\nAgent-Session-Id: sess-editor") {
+		t.Fatalf("committed = %v:\n%s", committed, got)
+	}
+	write("exit 0")
+	r.edit()
+	if got, committed := r.commit("true", "commit", "-t", form); committed {
+		t.Fatalf("an untouched template made a commit:\n%s", got)
+	}
+	if _, err := os.Stat(repohooks.TemplatePath(filepath.Join(r.root, ".git"))); !os.IsNotExist(err) {
+		t.Fatalf("the copy of the template was left behind: %v", err)
+	}
+}
+
+func TestEditorCommitsWhenGitPicksTheCommentCharacter(t *testing.T) {
+	r := newAgentRepo(t)
+	gitOut(t, r.root, "config", "core.commentChar", "auto")
+	form := filepath.Join(t.TempDir(), "form")
+	if err := os.WriteFile(form, []byte("# Heading\nplaceholder\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	onlyHints := `f() { grep '^;' "$1" > "$1.new"; [ -s "$1.new" ] || exit 1; mv "$1.new" "$1"; }; f`
+	for _, args := range [][]string{{"commit", "-t", form}, {"commit", "-v", "-t", form}} {
+		r.edit()
+		if got, committed := r.commit(onlyHints, args...); committed {
+			t.Fatalf("%v: git's hints alone made a commit:\n%s", args, got)
+		}
+		if got, committed := r.commit("true", args...); committed {
+			t.Fatalf("%v: an untouched template made a commit:\n%s", args, got)
+		}
+		got, committed := r.commit(writes("# subject"), args...)
+		if !committed || !strings.HasPrefix(got, "# subject\n# Heading\nplaceholder\n\nAgent-Session-Id: sess-editor") {
+			t.Fatalf("%v: committed = %v:\n%s", args, committed, got)
+		}
+	}
+}
