@@ -21,17 +21,19 @@ var ErrNotRepo = errors.New("not a git repository")
 
 var errNoCommit = errors.New("no commit at HEAD")
 
-func CommentChar(ctx context.Context, dir string) string {
-	out, err := run(ctx, dir, "config", "--get-regexp", `^core\.comment(char|string)$`)
-	if err != nil {
-		return "#"
+func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup string) {
+	out, _ := run(ctx, dir, "config", "--get-regexp", `^(core\.comment(char|string)|commit\.cleanup)$`)
+	for line := range strings.SplitSeq(out, "\n") {
+		if key, value, _ := strings.Cut(line, " "); key == "commit.cleanup" {
+			cleanup = value
+		} else {
+			commentChar = value
+		}
 	}
-	last := out[strings.LastIndex(out, "\n")+1:]
-	_, value, _ := strings.Cut(last, " ")
-	if value == "" || value == "auto" {
-		return "#"
+	if commentChar == "" || commentChar == "auto" {
+		commentChar = "#"
 	}
-	return value
+	return commentChar, cleanup
 }
 
 func run(ctx context.Context, dir string, args ...string) (string, error) {

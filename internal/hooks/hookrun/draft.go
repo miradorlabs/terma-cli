@@ -2,9 +2,7 @@ package hookrun
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -14,13 +12,9 @@ import (
 )
 
 type draft struct {
-	Source  string `json:"source,omitempty"`
-	Content string `json:"content"`
+	Source   string `json:"source,omitempty"`
+	Template string `json:"template,omitempty"`
 	credit
-}
-
-func contentHash(content string) string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
 }
 
 func (e Env) saveDraft(r *Repo, d draft) {
@@ -67,7 +61,8 @@ func CommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	comments, stamp := messageRulesFor(r).afterEditor(d, string(message), gitx.CommentChar(ctx, r.Root))
+	commentChar, cleanup := gitx.MessageSettings(ctx, r.Root)
+	comments, stamp := messageRules{commentChar: commentChar, cleanup: cleanup}.afterEditor(d, string(message))
 	if !stamp {
 		return nil
 	}

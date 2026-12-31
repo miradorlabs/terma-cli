@@ -45,10 +45,13 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	rules := messageRulesFor(r)
-	comments, wait := rules.beforeEditor(source, string(message))
+	comments, wait := messageRulesFor(r).beforeEditor(source, string(message))
 	if wait && repohooks.StampsAfterEditor(r.GitDir) {
-		env.saveDraft(r, draft{Source: source, Content: rules.templateHash(string(message)), credit: c})
+		d := draft{Source: source, credit: c}
+		if source == "template" {
+			d.Template = string(message)
+		}
+		env.saveDraft(r, d)
 		return nil
 	}
 	return c.stamp(env, r, msgPath, source, string(message), comments)

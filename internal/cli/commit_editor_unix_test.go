@@ -143,6 +143,10 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		{what: "written with an issue number, verbatim cleanup", editor: writes("#123 fix"), args: []string{"commit", "-v"}, want: "#123 fix", config: []string{"commit.cleanup", "verbatim"}},
 		{what: "written with an issue number, scissors cleanup", editor: writes("#123 fix"), args: []string{"commit"}, want: "#123 fix", config: []string{"commit.cleanup", "scissors"}},
 		{what: "closed without a message, scissors configured", editor: closed, args: []string{"commit"}, aborted: true, config: []string{"commit.cleanup", "scissors"}},
+		{what: "an issue number above a template, scissors cleanup", editor: writes("#123 fix"), args: []string{"commit", "-t", form}, want: "#123 fix", config: []string{"commit.cleanup", "scissors"}},
+		{what: "a template without its hints under another comment character", editor: `f() { grep -v "^;" "$1" > "$1.new"; mv "$1.new" "$1"; }; f`, args: []string{"-c", "core.commentChar=;", "commit", "-t", form}, aborted: true},
+		{what: "a template left as it is, git -c commit.cleanup=scissors", editor: closed, args: []string{"-c", "commit.cleanup=scissors", "commit", "-t", form}, aborted: true},
+		{what: "an issue number, git -c commit.cleanup=scissors", editor: writes("#123 fix"), args: []string{"-c", "commit.cleanup=scissors", "commit"}, want: "#123 fix"},
 		{what: "-m after a draft was left behind", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
 	} {
 		t.Run(tc.what, func(t *testing.T) {

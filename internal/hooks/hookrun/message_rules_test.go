@@ -35,6 +35,10 @@ func TestWhenACommitIsStamped(t *testing.T) {
 		{name: "a template left as it is", rules: plain, source: "template", before: "Ticket:\n" + hints, edited: "Ticket:\n" + hints, want: never},
 		{name: "a template with only its hints removed", rules: with("whitespace"), source: "template", before: "Ticket:\n" + hints, edited: "Ticket:\n", want: never},
 		{name: "a template filled in", rules: plain, source: "template", before: "Ticket:\n" + hints, edited: "Ticket: 1\n" + hints, want: after},
+		{name: "an issue number above a template, scissors cleanup", rules: with("scissors"), source: "template", before: "Ticket:\n" + cut, edited: "#123 fix\nTicket:\n" + cut, want: after},
+		{name: "a template left as it is, scissors cleanup", rules: with("scissors"), source: "template", before: "Ticket:\n" + cut, edited: "Ticket:\n" + cut, want: never},
+		{name: "a template with a line removed, whitespace cleanup", rules: with("whitespace"), source: "template", before: "Ticket:\nWhy:\n" + hints, edited: "Ticket:\n" + hints, want: after},
+		{name: "a template without its hints under git -c core.commentChar", rules: plain, source: "template", before: "Ticket:\n\n; hint\n", edited: "Ticket:\n", char: ";", want: never},
 		{name: "-m", rules: quiet, source: "message", before: "subject\n", want: now},
 		{name: "-m opening with an issue number", rules: quiet, source: "message", before: "#123 fix\n", want: now, stamped: "#123 fix\n\nAgent-Session-Id: s\n"},
 		{name: "-m of comments, strip cleanup", rules: messageRules{commentChar: "#", cleanup: "strip", noEditor: true}, source: "message", before: "# nothing\n", edited: "# nothing\n", want: never},
@@ -51,13 +55,13 @@ func TestWhenACommitIsStamped(t *testing.T) {
 			got, message := now, tc.before
 			comments, wait := tc.rules.beforeEditor(tc.source, tc.before)
 			if wait {
-				if tc.char == "" {
-					tc.char = tc.rules.commentChar
+				if tc.char != "" {
+					tc.rules.commentChar = tc.char
 				}
 				var stamp bool
 				got, message = never, tc.edited
-				d := draft{Source: tc.source, Content: tc.rules.templateHash(tc.before)}
-				if comments, stamp = tc.rules.afterEditor(d, tc.edited, tc.char); stamp {
+				d := draft{Source: tc.source, Template: tc.before}
+				if comments, stamp = tc.rules.afterEditor(d, tc.edited); stamp {
 					got = after
 				}
 			}
