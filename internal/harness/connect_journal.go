@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -32,7 +33,28 @@ type Journal struct {
 func JournalPath(dir, harness, configPath string) string {
 	sum := sha256.Sum256([]byte(configPath))
 	name := fmt.Sprintf("%s-%s.json", harness, hex.EncodeToString(sum[:])[:12])
-	return filepath.Join(dir, config.SetupDir, name)
+	path := filepath.Join(dir, config.SetupDir, name)
+	if _, err := os.Lstat(path); err == nil {
+		return path
+	}
+	for other, recorded := range journals(dir, harness) {
+		if config.SamePath(recorded, configPath) {
+			return other
+		}
+	}
+	return path
+}
+
+func journals(dir, harness string) map[string]string {
+	records, _ := filepath.Glob(filepath.Join(dir, config.SetupDir, harness+"-*.json"))
+	configs := map[string]string{}
+	for _, record := range records {
+		var j Journal
+		if data, err := os.ReadFile(record); err == nil && json.Unmarshal(data, &j) == nil && j.Harness == harness && j.ConfigPath != "" {
+			configs[record] = j.ConfigPath
+		}
+	}
+	return configs
 }
 
 func LoadJournal(dir, harness, configPath string) (*Journal, error) {
@@ -49,7 +71,7 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 	if err := json.Unmarshal(data, &j); err != nil {
 		return nil, fmt.Errorf("parse %s: %w (repair or remove it explicitly, then retry)", path, err)
 	}
-	if j.ConfigPath != configPath {
+	if !config.SamePath(j.ConfigPath, configPath) {
 		return nil, nil
 	}
 	if j.Harness != harness || j.ConfigPath == "" || j.Installed == nil || j.Previous == nil {
@@ -239,17 +261,13 @@ func (j *Journal) Empty() bool {
 }
 
 func JournaledConfigs(dir, harness string) []string {
-	records, _ := filepath.Glob(filepath.Join(dir, config.SetupDir, harness+"-*.json"))
 	var paths []string
-	for _, record := range records {
-		var j Journal
-		if data, err := os.ReadFile(record); err != nil || json.Unmarshal(data, &j) != nil || j.Harness != harness || j.ConfigPath == "" {
-			continue
-		}
-		if _, err := os.Stat(j.ConfigPath); err == nil {
-			paths = append(paths, j.ConfigPath)
+	for _, path := range journals(dir, harness) {
+		if _, err := os.Stat(path); err == nil {
+			paths = append(paths, path)
 		}
 	}
+	slices.Sort(paths)
 	return paths
 }
 

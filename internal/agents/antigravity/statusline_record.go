@@ -41,7 +41,7 @@ func (a Agent) statusLineRecord(settingsPath string) (*antigravityStatusLineReco
 	if err != nil {
 		return nil, err
 	}
-	return recs[settingsPath], nil
+	return recs[config.PathKey(recs, settingsPath)], nil
 }
 
 func (a Agent) updateStatusLineRecords(edit func(map[string]*antigravityStatusLineRecordEntry)) error {
@@ -66,7 +66,9 @@ func (a Agent) updateStatusLineRecords(edit func(map[string]*antigravityStatusLi
 }
 
 func (a Agent) deleteStatusLineRecord(settingsPath string) error {
-	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { delete(recs, settingsPath) }); err != nil {
+	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) {
+		delete(recs, config.PathKey(recs, settingsPath))
+	}); err != nil {
 		return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	return nil
@@ -75,9 +77,9 @@ func (a Agent) deleteStatusLineRecord(settingsPath string) error {
 func (a Agent) restoreStatusLineRecord(settingsPath string, before *antigravityStatusLineRecordEntry, cause error) error {
 	err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) {
 		if before == nil {
-			delete(recs, settingsPath)
+			delete(recs, config.PathKey(recs, settingsPath))
 		} else {
-			recs[settingsPath] = before
+			recs[config.PathKey(recs, settingsPath)] = before
 		}
 	})
 	if err != nil {
