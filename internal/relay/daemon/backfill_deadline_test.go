@@ -19,7 +19,7 @@ func TestBackfillDrainAllowsCredentialRotation(t *testing.T) {
 func TestDurableBackfillDeadline(t *testing.T) {
 	for _, state := range []string{backfillmeta.StateThrottled, backfillmeta.StateOffline, backfillmeta.StateDeferredRetry} {
 		t.Run(state, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := readyDir(t)
 			job := queueJob(t, dir)
 			now := time.Now()
 			until := now.Add(time.Hour)
@@ -63,7 +63,7 @@ func TestDurableBackfillDeadline(t *testing.T) {
 }
 
 func TestScheduledRetryKeepsRelayAliveAndReplacesCrashBackoff(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	j := queueJob(t, dir)
 	now := time.Now()
 	cfg := BackfillConfig{StateDir: dir, Now: func() time.Time { return now }}
@@ -102,7 +102,7 @@ func TestScheduledRetryKeepsRelayAliveAndReplacesCrashBackoff(t *testing.T) {
 }
 
 func TestRelayReportsQueuedWithoutAWorker(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	queueJob(t, dir)
 	b := NewBackfill(BackfillConfig{StateDir: dir})
 	if st := b.Stats(); st == nil || st.Running || st.State != backfillmeta.StateQueued {
@@ -111,7 +111,7 @@ func TestRelayReportsQueuedWithoutAWorker(t *testing.T) {
 }
 
 func TestRelayStaysAwakeForAnIncompleteJobOnlyUntilItIsPaused(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	j := queueJob(t, dir)
 	now := time.Now()
 	b := NewBackfill(BackfillConfig{StateDir: dir, Poll: time.Minute, Now: func() time.Time { return now }})
@@ -128,7 +128,7 @@ func TestRelayStaysAwakeForAnIncompleteJobOnlyUntilItIsPaused(t *testing.T) {
 }
 
 func TestRunningWorkerReportsCurrentThrottleAndRespectsReplacements(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	job := queueJob(t, dir)
 	now := time.Now()
 	b := NewBackfill(BackfillConfig{StateDir: dir, Now: func() time.Time { return now }})
@@ -153,7 +153,7 @@ func TestRunningWorkerReportsCurrentThrottleAndRespectsReplacements(t *testing.T
 }
 
 func TestNetworkWaitUsesYieldCompatibleWithOlderRelays(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	j := queueJob(t, dir)
 	now := time.Now()
 	until := now.Add(6 * time.Second)
@@ -181,7 +181,7 @@ func TestBackfillSharesWorkerHoldsUntilRecheck(t *testing.T) {
 		{BackfillExitIncomplete, backfillmeta.StateRetryBackoff, backfillBackoff[0]},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := readyDir(t)
 			job := queueJob(t, dir)
 			now := time.Now()
 			cfg := BackfillConfig{StateDir: dir, Now: func() time.Time { return now }}
@@ -203,7 +203,7 @@ func TestBackfillSharesWorkerHoldsUntilRecheck(t *testing.T) {
 }
 
 func TestExpiredThrottleDoesNotBypassForegroundYield(t *testing.T) {
-	dir := t.TempDir()
+	dir := readyDir(t)
 	job := queueJob(t, dir)
 	now := time.Now()
 	if err := backfillmeta.SetWait(dir, job, backfillmeta.StateThrottled, now.Add(-time.Second)); err != nil {

@@ -699,3 +699,35 @@ func TestAnUploadFromOtherFoldersLeavesTheRefusedReportOpen(t *testing.T) {
 		t.Errorf("%d projects were told that the upload finished from empty folders", n)
 	}
 }
+
+func TestResumeLeavesAnUploadOfAnotherSetupAlone(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	queueHistory(t)
+	job, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, "default", func(j *backfillmeta.Job, _ bool) error {
+		j.Environment, j.DesiredState = "elsewhere", backfillmeta.DesiredPaused
+		j.Refused = backfillmeta.Refusal{Since: time.Now().Add(-8 * 24 * time.Hour), Reason: "not now"}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := termaRun{}.exec(t, "history", "resume")
+	if err != nil || !strings.Contains(out, "No background upload") {
+		t.Errorf("resume says (%v):\n%s", err, out)
+	}
+	if after := currentJob(t, fx); after.UpdatedAtNS != job.UpdatedAtNS {
+		t.Errorf("an upload queued for another setup was changed: %+v", after)
+	}
+}
+
+func TestTheSameHistoryMeansTheSameFolders(t *testing.T) {
+	a := backfillmeta.Job{FullWindow: true, Harnesses: []string{"claude"}, DiscoveryEnv: map[string]string{"CODEX_HOME": ".codex"}, DiscoveryHome: "/h", DiscoveryCwd: "/a"}
+	b := a
+	if !sameHistory(a, b) {
+		t.Error("an equal upload is not the same history")
+	}
+	if b.DiscoveryCwd = "/b"; sameHistory(a, b) {
+		t.Error("relative agent folders under another folder count as the same history")
+	}
+}

@@ -216,14 +216,6 @@ func (app *App) historyConfig() (*config.Config, error) {
 	return app.loadConfig()
 }
 
-func (app *App) historyProfile() (string, string, error) {
-	cfg, err := app.historyConfig()
-	if err != nil {
-		return "", "", err
-	}
-	return app.profileLane(cfg), cfg.ProfileName, nil
-}
-
 func (app *App) newHistoryPauseCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "pause",
@@ -247,15 +239,21 @@ func (app *App) newHistoryResumeCommand() *cobra.Command {
 }
 
 func (app *App) setBackfillDesired(cmd *cobra.Command, state string) error {
-	account, profile, err := app.historyProfile()
+	cfg, err := app.historyConfig()
 	if err != nil {
 		return err
 	}
+	account, profile := app.profileLane(cfg), cfg.ProfileName
 	out := cmd.OutOrStdout()
 	if _, err := backfillmeta.Root(app.stateDir, account, profile); err != nil {
 		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: fmt.Errorf("%w — run `terma setup`", err)}
 	}
-	job, found, err := backfillmeta.SetDesired(app.stateDir, account, profile, state)
+	job, found, err := backfillmeta.LoadJob(app.stateDir, account, profile)
+	if err == nil && found {
+		if found = !jobSetupChanged(job, cfg, account); found {
+			job, found, err = backfillmeta.SetDesired(app.stateDir, account, profile, state)
+		}
+	}
 	if err != nil {
 		return err
 	}

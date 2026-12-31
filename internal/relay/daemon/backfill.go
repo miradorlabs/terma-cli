@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay"
@@ -169,6 +170,9 @@ func (b *Backfill) pollDelay() time.Duration {
 }
 
 func (b *Backfill) next() (backfillmeta.Job, bool) {
+	if !config.StateReady(b.cfg.StateDir) {
+		return backfillmeta.Job{}, false
+	}
 	jobs, err := backfillmeta.DiscoverWantedJobs(b.cfg.StateDir)
 	if err != nil {
 		b.logf("history backfill: %v", err)
@@ -365,6 +369,9 @@ func exitCodeOf(err error) int {
 }
 
 func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
+	if !config.StateReady(b.cfg.StateDir) {
+		return
+	}
 	switch exit {
 	case BackfillExitComplete:
 		b.clearHold(j)

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -93,7 +94,7 @@ func holdOf(b *Backfill) *backfillHold {
 }
 
 func TestBackfillSpawnsTheSupervisedWorkerWithItsEnvironment(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	j := queueJob(t, stateDir)
 	var out strings.Builder
 	b := NewBackfill(BackfillConfig{
@@ -131,7 +132,7 @@ func TestBackfillExitCodesDecideWhatHappensNext(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("exit "+c.exit, func(t *testing.T) {
-			stateDir := t.TempDir()
+			stateDir := readyDir(t)
 			var runs atomic.Int32
 			counter := filepath.Join(t.TempDir(), "runs")
 			exe := childScript(t, `echo x >> `+counter+`; exit `+c.exit)
@@ -157,7 +158,7 @@ func TestBackfillExitCodesDecideWhatHappensNext(t *testing.T) {
 }
 
 func TestBackfillBacksOffLongerEachFailure(t *testing.T) {
-	b := NewBackfill(BackfillConfig{StateDir: t.TempDir()})
+	b := NewBackfill(BackfillConfig{StateDir: readyDir(t)})
 	j := backfillmeta.Job{Account: bfAccount, Profile: bfProfile, Generation: 1}
 	var waits []time.Duration
 	for range 5 {
@@ -178,7 +179,7 @@ func TestBackfillBacksOffLongerEachFailure(t *testing.T) {
 }
 
 func TestBackfillClosesStdinWhenThePauseAdvancesTheGeneration(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	exe := childScript(t, `cat >/dev/null; exit 76`)
 	queueJob(t, stateDir)
 	b, _ := newTestBackfill(t, stateDir, exe, nil)
@@ -194,7 +195,7 @@ func TestBackfillClosesStdinWhenThePauseAdvancesTheGeneration(t *testing.T) {
 }
 
 func TestBackfillStopDrainsThenKillsAStuckWorker(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	exe := childScript(t, `trap '' TERM INT; cat >/dev/null; sleep 30`)
 	queueJob(t, stateDir)
 	b, stop := newTestBackfill(t, stateDir, exe, nil)
@@ -210,7 +211,7 @@ func TestBackfillStopDrainsThenKillsAStuckWorker(t *testing.T) {
 }
 
 func TestBackfillNeverSpawnsAJobItsProfileNoLongerMatches(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	exe := childScript(t, `touch `+marker)
 	queueJob(t, stateDir)
@@ -228,7 +229,7 @@ func TestBackfillNeverSpawnsAJobItsProfileNoLongerMatches(t *testing.T) {
 }
 
 func TestBackfillBacksOffAFailingPreSpawnCheckUntilNudged(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	exe := childScript(t, `touch `+marker)
 	queueJob(t, stateDir)
@@ -255,7 +256,7 @@ func TestBackfillBacksOffAFailingPreSpawnCheckUntilNudged(t *testing.T) {
 }
 
 func TestBackfillWaitsWhileAForegroundUploadHoldsTheProfile(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	exe := childScript(t, `touch `+marker)
 	queueJob(t, stateDir)
@@ -273,7 +274,7 @@ func TestBackfillWaitsWhileAForegroundUploadHoldsTheProfile(t *testing.T) {
 }
 
 func TestBackfillNudgeWakesTheSupervisor(t *testing.T) {
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	exe := childScript(t, `touch `+marker)
 	b, _ := newTestBackfill(t, stateDir, exe, func(c *BackfillConfig) { c.Poll = time.Hour })
@@ -293,7 +294,7 @@ func TestRelayIdleExitWaitsForABusyBackfill(t *testing.T) {
 	busy.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
 	defer cancel()
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	if err := os.MkdirAll(filepath.Dir(claim.TokenPath(stateDir)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +309,7 @@ func TestRelayIdleExitWaitsForABusyBackfill(t *testing.T) {
 
 func TestBackfillStopsAWorkerWhoseJobFileBecameUnreadable(t *testing.T) {
 	t.Parallel()
-	stateDir := t.TempDir()
+	stateDir := readyDir(t)
 	j := queueJob(t, stateDir)
 	b := NewBackfill(BackfillConfig{StateDir: stateDir})
 	if b.superseded(j) {
@@ -323,5 +324,36 @@ func TestBackfillStopsAWorkerWhoseJobFileBecameUnreadable(t *testing.T) {
 	}
 	if !b.superseded(j) {
 		t.Error("an unreadable job file let the worker keep running")
+	}
+}
+
+func readyDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestLostSetupLeavesTheJobAlone(t *testing.T) {
+	dir := readyDir(t)
+	job, err := backfillmeta.UpdateJob(dir, bfAccount, bfProfile, func(j *backfillmeta.Job, _ bool) error {
+		j.DesiredState = backfillmeta.DesiredRunning
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := NewBackfill(BackfillConfig{StateDir: dir, Check: func(backfillmeta.Job) error { return errors.New("not signed in") }})
+	if err := os.WriteFile(filepath.Join(dir, config.StateFormatFile), []byte("invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.dispatch(job, BackfillExitNotSetUp, time.Second)
+	if _, ok := b.next(); ok {
+		t.Error("a job started without setup")
+	}
+	if after, _, err := backfillmeta.LoadJob(dir, bfAccount, bfProfile); err != nil || after.UpdatedAtNS != job.UpdatedAtNS || after.WaitState != "" {
+		t.Errorf("job rewritten without setup: %+v (%v)", after, err)
 	}
 }
