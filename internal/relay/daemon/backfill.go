@@ -171,6 +171,7 @@ func (b *Backfill) pollDelay() time.Duration {
 
 func (b *Backfill) next() (backfillmeta.Job, bool) {
 	if !config.StateReady(b.cfg.StateDir) {
+		b.setScheduled(time.Time{})
 		return backfillmeta.Job{}, false
 	}
 	jobs, err := backfillmeta.DiscoverWantedJobs(b.cfg.StateDir)

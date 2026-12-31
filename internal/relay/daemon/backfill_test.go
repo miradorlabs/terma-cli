@@ -346,12 +346,16 @@ func TestLostSetupLeavesTheJobAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := NewBackfill(BackfillConfig{StateDir: dir, Check: func(backfillmeta.Job) error { return errors.New("not signed in") }})
+	b.setScheduled(time.Now().Add(-time.Second))
 	if err := os.WriteFile(filepath.Join(dir, config.StateFormatFile), []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	b.dispatch(job, BackfillExitNotSetUp, time.Second)
 	if _, ok := b.next(); ok {
 		t.Error("a job started without setup")
+	}
+	if b.Busy() || b.pollDelay() != b.cfg.Poll {
+		t.Errorf("busy %v, next look in %s, want an idle relay", b.Busy(), b.pollDelay())
 	}
 	if after, _, err := backfillmeta.LoadJob(dir, bfAccount, bfProfile); err != nil || after.UpdatedAtNS != job.UpdatedAtNS || after.WaitState != "" {
 		t.Errorf("job rewritten without setup: %+v (%v)", after, err)

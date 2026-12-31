@@ -76,7 +76,7 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 			return done, issues
 		}
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-		if jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
+		if jobErr != nil || found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
 			return false, issues
 		}
 		return done, issues

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -678,25 +679,38 @@ func TestARefusalWaitingForASignInAsksForIt(t *testing.T) {
 }
 
 func TestAnUploadFromOtherFoldersLeavesTheRefusedReportOpen(t *testing.T) {
-	fx := newHistoryFixture(t)
-	noBackfillRelay(t)
-	projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
-	var finished atomic.Int32
-	captureNotices(t, fx, func(_ string, n uploadNotice) int {
-		if n.Kind == "finished" {
-			finished.Add(1)
-		}
-		return http.StatusNoContent
-	})
-	queueHistory(t)
-	supervisedPass(t, fx)
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	t.Setenv("CODEX_HOME", t.TempDir())
-	if out, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if n := finished.Load(); n != 0 {
-		t.Errorf("%d projects were told that the upload finished from empty folders", n)
+	for _, readable := range []bool{true, false} {
+		t.Run(fmt.Sprintf("job readable %v", readable), func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			noBackfillRelay(t)
+			projectAnswers(fx, map[string]int{"project-a": http.StatusForbidden, "project-b": http.StatusForbidden})
+			var finished atomic.Int32
+			captureNotices(t, fx, func(_ string, n uploadNotice) int {
+				if n.Kind == "finished" {
+					finished.Add(1)
+				}
+				return http.StatusNoContent
+			})
+			queueHistory(t)
+			supervisedPass(t, fx)
+			if !readable {
+				root, err := backfillmeta.Root(fx.stateDir, fx.account, "default")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, backfillmeta.JobFile), []byte("invalid"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv("CODEX_HOME", t.TempDir())
+			if out, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if n := finished.Load(); n != 0 {
+				t.Errorf("%d projects were told that the upload finished from empty folders", n)
+			}
+		})
 	}
 }
 
