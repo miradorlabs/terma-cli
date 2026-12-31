@@ -168,7 +168,7 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 			j.FirstGeneration = j.Generation
 		}
 		j.DesiredState = state
-		j.Refused = Refusal{}
+		j.Refused = Refusal{Whole: j.Refused.Whole}
 		if !Waiting(j.WaitState) {
 			j.WaitState = ""
 			j.NextAttemptAt = time.Time{}

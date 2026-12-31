@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -117,7 +116,7 @@ func TestARefusedHistoryUploadIsTriedAgainEveryHourUntilItIsAccepted(t *testing.
 			if code := supervisedPass(t, fx); code != 0 {
 				t.Errorf("accepted again, the worker exited %d", code)
 			}
-			if n := finished.Load(); n != 2 && tc.status != http.StatusNotFound {
+			if n := finished.Load(); n < 2 || n > 2 && tc.status != http.StatusNotFound {
 				t.Errorf("%d of 2 projects were told that the upload finished", n)
 			}
 			if n := fx.receivedBy("project-a") + fx.receivedBy("project-b"); n != 2 {
@@ -262,7 +261,7 @@ func TestAPauseStartsANewWeekOfRetries(t *testing.T) {
 		if _, _, err := (termaRun{}).exec(t, "history", command); err != nil {
 			t.Fatal(err)
 		}
-		if got := currentJob(t, fx).Refused; got != (backfillmeta.Refusal{}) {
+		if got := currentJob(t, fx).Refused; !got.Since.IsZero() || got.Reason != "" {
 			t.Errorf("after %s the refusals are %+v, want none", command, got)
 		}
 	}
@@ -473,8 +472,8 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 }
 
 func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
-	for _, manual := range []bool{false, true} {
-		t.Run(fmt.Sprintf("manual upload %v", manual), func(t *testing.T) {
+	for _, way := range []string{"retry", "resume", "manual upload"} {
+		t.Run(way, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
 			on := refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
@@ -500,7 +499,15 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			on.Store(false)
-			if manual {
+			if way == "resume" {
+				if _, _, err := (termaRun{}).exec(t, "history", "pause"); err != nil {
+					t.Fatal(err)
+				}
+				if _, _, err := (termaRun{}).exec(t, "history", "resume"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if way == "manual upload" {
 				if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
 					t.Fatal(err)
 				}
