@@ -23,12 +23,20 @@ func contentHash(content string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
 }
 
+func commentsIn(r *Repo, source string) string {
+	given := source == "message" || source == "commit"
+	if given && os.Getenv("GIT_EDITOR") == ":" && gitx.CommitCleanupFS(r.GitDir) != "strip" {
+		return trailer.NoComments
+	}
+	return gitx.CommentCharFS(r.GitDir)
+}
+
 func (e Env) leftToEditor(r *Repo, msgPath, source string) bool {
 	message, err := os.ReadFile(msgPath)
 	if err != nil {
 		return false
 	}
-	content := trailer.Content(string(message), gitx.CommentCharFS(r.GitDir))
+	content := trailer.Content(string(message), commentsIn(r, source))
 	if content != "" && source != "template" || !repohooks.StampsAfterEditor(r.GitDir) {
 		return false
 	}
@@ -76,7 +84,7 @@ func CommitMsg(ctx context.Context, env Env) error {
 		env.Logf("read message: %v", err)
 		return nil
 	}
-	content := trailer.Content(string(message), gitx.CommentCharFS(r.GitDir))
+	content := trailer.Content(string(message), commentsIn(r, d.Source))
 	if content == "" || contentHash(content) == d.Content {
 		return nil
 	}

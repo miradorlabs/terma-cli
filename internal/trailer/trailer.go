@@ -10,6 +10,8 @@ const (
 	KeyTool      = "Agent-Tool"
 )
 
+const NoComments = "\x00"
+
 type Trailer struct {
 	SessionID string
 	Tool      string

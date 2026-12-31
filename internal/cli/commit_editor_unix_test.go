@@ -108,6 +108,7 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		aborted bool
 		want    string
 		plain   bool
+		config  []string
 	}{
 		{what: "closed without a message", editor: closed, args: []string{"commit"}, aborted: true},
 		{what: "closed without a message, showing the diff", editor: closed, args: []string{"commit", "-v"}, aborted: true},
@@ -129,6 +130,9 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		{what: "written, verbatim cleanup", editor: writes("subject"), args: []string{"commit", "--cleanup=verbatim"}, want: "subject"},
 		{what: "-m", editor: closed, args: []string{"commit", "-m", "given"}, want: "given"},
 		{what: "-m past the hooks that may refuse", editor: closed, args: []string{"commit", "--no-verify", "-m", "given"}, want: "given"},
+		{what: "-m opening with an issue number", editor: closed, args: []string{"commit", "-m", "#123 fix parsing"}, want: "#123 fix parsing\n\nAgent-Session-Id: "},
+		{what: "an amend with no editor keeping an issue number", editor: closed, args: []string{"commit", "--amend", "--no-edit"}, want: "#123 fix parsing\n\nAgent-Session-Id: "},
+		{what: "-m of comments only, strip cleanup", editor: closed, args: []string{"commit", "-m", "# nothing said"}, aborted: true, config: []string{"commit.cleanup", "strip"}},
 		{what: "-F", editor: closed, args: []string{"commit", "-F", message}, want: "from a file"},
 		{what: "a fixup", editor: closed, args: []string{"commit", "--fixup", "HEAD"}, want: "fixup! "},
 		{what: "an amend keeping the message", editor: closed, args: []string{"commit", "--amend"}, want: "fixup! "},
@@ -139,6 +143,10 @@ func TestCommitsWrittenInTheEditor(t *testing.T) {
 		t.Run(tc.what, func(t *testing.T) {
 			r.t = t
 			r.edit()
+			if tc.config != nil {
+				gitOut(t, r.root, "config", tc.config[0], tc.config[1])
+				defer gitOut(t, r.root, "config", "--unset", tc.config[0])
+			}
 			got, committed := r.commit(tc.editor, tc.args...)
 			if committed == tc.aborted {
 				t.Fatalf("committed = %v; the last message is\n%s", committed, got)

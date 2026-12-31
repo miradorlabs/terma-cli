@@ -101,7 +101,7 @@ func stampMessage(ctx context.Context, env Env, r *Repo, msgPath, source string)
 	for _, a := range attributions {
 		trailers = append(trailers, trailer.Trailer{SessionID: a.SessionID, Tool: a.Tool})
 	}
-	stamped, changed := trailer.Stamp(string(original), trailers, gitx.CommentCharFS(r.GitDir))
+	stamped, changed := trailer.Stamp(string(original), trailers, commentsIn(r, source))
 	if !changed {
 		return nil
 	}
