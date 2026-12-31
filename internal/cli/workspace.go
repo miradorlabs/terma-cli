@@ -21,7 +21,6 @@ const (
 	olderLeftAsIs = "The previous terma's setup on this machine was left as it was, but this version does not record with it until `terma setup` succeeds."
 )
 
-// desktopRefusal opens every refusal Terma Desktop must recognize: it matches this text.
 const desktopRefusal = "this account is not compatible with this version of Terma CLI: "
 
 type incompatibleError struct{ msg string }
@@ -48,7 +47,7 @@ var (
 	errNoPersonalWorkspace = &incompatibleError{"your account has no user profile yet: sign in to Terma on the web to create it, then run `terma setup` again."}
 	errNoDefaultProject    = &incompatibleError{"your user profile is not ready yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
 	errManyPersonal        = &incompatibleError{desktopRefusal + "it has more than one user profile, which should not happen. Contact Terma support."}
-	errManyDefaultProjects = &incompatibleError{desktopRefusal + "its user profile is set up twice, which should not happen. Contact Terma support."}
+	errManyDefaultProjects = &incompatibleError{desktopRefusal + "its user profile is set up more than once, which should not happen. Contact Terma support."}
 )
 
 func personalOrganization(orgs []organization) (organization, error) {
@@ -90,6 +89,16 @@ func (ws workspace) routingNotice() string {
 	return "this version of Terma CLI sends session data to your user profile only."
 }
 
+func withoutOrgWording(err error) error {
+	refused, ok := errors.AsType[*api.Error](err)
+	if !ok || !refused.OrgNotAccessible() {
+		return err
+	}
+	reworded := *refused
+	reworded.Message = "you do not have access"
+	return &reworded
+}
+
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {
 	orgs, err := fetchOrganizations(ctx, client)
 	if err != nil {
@@ -101,7 +110,7 @@ func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) 
 	}
 	projects, err := fetchProjects(ctx, client, org.ID)
 	if err != nil {
-		return workspace{}, fmt.Errorf("look up your user profile: %w", err)
+		return workspace{}, fmt.Errorf("look up your user profile: %w", withoutOrgWording(err))
 	}
 	p, err := defaultProject(projects)
 	if err != nil {

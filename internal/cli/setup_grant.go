@@ -113,9 +113,9 @@ func (app *App) checkGrantWorkspace(ctx context.Context, cfg *config.Config, cre
 	case err != nil:
 		return cred, ws, err
 	case !strings.EqualFold(ws.org.ID, orgID):
-		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org does not match the signed-in user's profile"}
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org does not match the signed-in user profile"}
 	case !strings.EqualFold(ws.project.ID, app.flags.projectID):
-		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--project does not match the signed-in user's profile"}
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--project does not match the signed-in user profile"}
 	}
 	return cred, ws, nil
 }

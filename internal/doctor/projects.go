@@ -13,7 +13,6 @@ import (
 
 const KeyProjects = "projects"
 
-// UserProfile is what people are told their own sign-in sends to.
 const UserProfile = "your user profile"
 
 type Routing struct {

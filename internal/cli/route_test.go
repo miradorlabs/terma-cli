@@ -213,7 +213,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server-key route explain: %v\n%s", err, out)
 	}
-	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one project)")
+	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one project)", "held, then dropped: this machine is set up with a server key")
 	stdout, _, err = termaRun{}.exec(t, "route", "explain", "--json")
 	if err != nil {
 		t.Fatalf("server-key route explain --json: %v", err)

@@ -29,7 +29,6 @@ const (
 	dirName                   = "terma"
 )
 
-// PersonalProjectName is recorded for a person's own sign-in. People read it as their user profile.
 const PersonalProjectName = "Personal"
 
 type Profile struct {
@@ -345,7 +344,14 @@ func CredentialsPath(dir string) string { return filepath.Join(dir, credentialsF
 
 func LegacyCredentialsPath(dir string) string { return filepath.Join(dir, legacyCredentialsFileName) }
 
-// SendsToUserProfile reports whether a person's own sign-in, not a server key, chose the project.
 func (c *Config) SendsToUserProfile() bool {
-	return !c.ServerKeySignIn && c.Project != "" && c.ProjectName == PersonalProjectName
+	return sendsToUserProfile(c.ServerKeySignIn, c.Project, c.ProjectName)
+}
+
+func (p *Profile) SendsToUserProfile() bool {
+	return sendsToUserProfile(p.ServerKeySignIn, p.Project, p.ProjectName)
+}
+
+func sendsToUserProfile(serverKey bool, project, projectName string) bool {
+	return !serverKey && project != "" && projectName == PersonalProjectName
 }

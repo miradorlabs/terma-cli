@@ -194,9 +194,9 @@ func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 		unnamed bool
 		want    string
 	}{
-		{orgB().ID, false, "--org " + orgB().ID + " is not the account you are signed in to (Acme)"},
-		{orgB().ID, true, "--org " + orgB().ID + " is not the account you are signed in to (" + orgA().ID + ")"},
-		{"Beta Labs", false, "--org Beta Labs is not the account you are signed in to (Acme)"},
+		{orgB().ID, false, "--org " + orgB().ID + " is not the account you are signed in to"},
+		{orgB().ID, true, "--org " + orgB().ID + " is not the account you are signed in to"},
+		{"Beta Labs", false, "--org Beta Labs is not the account you are signed in to"},
 		{"acme", false, ""},
 		{orgA().ID, false, ""},
 	} {
@@ -220,6 +220,26 @@ func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 			}
 			if _, found, _ := routing.Load(testApp.stateDir, config.DefaultProfile); found {
 				t.Fatal("routing state written for another organization")
+			}
+		})
+	}
+}
+
+func TestSetupRefusedAccessDoesNotMentionAnOrganization(t *testing.T) {
+	for want, refuse := range map[string]func(*fakeAuth){
+		"look up your user profile: you do not have access (":   func(f *fakeAuth) { f.orgGone = orgA().ID },
+		"read your collection policy: you do not have access (": func(f *fakeAuth) { f.orgGonePolicyOnly = orgA().ID },
+	} {
+		t.Run(want, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			refuse(gateway)
+			setupMachine(t, gateway)
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("setup = %v, want %q\n%s", err, want, out)
+			}
+			if found := accountModelPattern.FindString(out + err.Error()); found != "" {
+				t.Fatalf("setup mentions %q: %v\n%s", found, err, out)
 			}
 		})
 	}

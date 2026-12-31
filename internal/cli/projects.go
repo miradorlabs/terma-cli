@@ -23,10 +23,9 @@ func (app *App) newProjectsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "projects",
 		Short: "Show where this machine sends session data",
-		Long: `Show where this machine sends your session data, and what is collected; --json prints
-it as JSON.`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, asJSON) },
+		Long:  `Show where this machine sends your session data. --json also lists what is collected.`,
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, asJSON) },
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print it as JSON")
 	return cmd

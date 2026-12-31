@@ -124,11 +124,16 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				if name == file.ActiveProfile {
 					marker = "*"
 				}
-				rows = append(rows, []string{marker, name, cmp.Or(file.Profiles[name].OrganizationName, file.Profiles[name].OrganizationID)})
+				p := file.Profiles[name]
+				sendsTo := cmp.Or(p.OrganizationName, p.OrganizationID)
+				if p.SendsToUserProfile() {
+					sendsTo = doctor.UserProfile
+				}
+				rows = append(rows, []string{marker, name, sendsTo})
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", "ACCOUNT"},
+				Headers: []string{"", "PROFILE", "SENDS TO"},
 				Rows:    rows,
 			}, file)
 		},

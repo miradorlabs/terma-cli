@@ -73,7 +73,6 @@ func TestDefaultProject(t *testing.T) {
 	}
 }
 
-// Terma Desktop recognizes a refusal by how it starts, so a grant's refusals keep that text.
 func TestDesktopRefusalsKeepThePrefixTermaDesktopMatches(t *testing.T) {
 	const prefix = "this account is not compatible with this version of Terma CLI: "
 	for _, err := range []*incompatibleError{errNoPersonalWorkspace, errNoDefaultProject, errManyPersonal, errManyDefaultProjects} {

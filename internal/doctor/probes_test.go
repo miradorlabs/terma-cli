@@ -607,3 +607,22 @@ func TestADeliveryThatFailsAfterAnInterruptionKeepsItsOwnFix(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctorNamesWhereAnUndeliverableSpoolWouldGo(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cfg  config.Config
+		want string
+	}{
+		"a person":     {config.Config{Project: "p1", ProjectID: "p1", ProjectName: config.PersonalProjectName}, "send them to your user profile:"},
+		"a server key": {config.Config{Project: "p1", ProjectID: "p1", ProjectName: "Acme Web", ServerKeySignIn: true}, "send them to Acme Web:"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true, Queued: 3} }})
+			e.Config = &tc.cfg
+			if c := check(Run(t.Context(), e, Progress{}), KeySpool); c.Status != Fail || !strings.Contains(c.Detail, tc.want) {
+				t.Fatalf("event spool = %+v, want %q", c, tc.want)
+			}
+		})
+	}
+}

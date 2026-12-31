@@ -46,3 +46,18 @@ func TestConfig_APIKeyIsNotSerializable(t *testing.T) {
 		t.Fatalf("config.Config serialized the API key: %s", encoded)
 	}
 }
+
+func TestConfigProfilesNameAPersonsDestination(t *testing.T) {
+	useConfigDir(t, t.TempDir())
+	for name, serverKey := range map[string]bool{"mine": false, "ci": true} {
+		if err := config.UpdateProfile(testApp.dir, name, func(p *config.Profile) {
+			p.OrganizationName, p.Project, p.ProjectName, p.ServerKeySignIn = "org-"+name, "p1", config.PersonalProjectName, serverKey
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := runTerma(t, "config", "profiles", "-o", "table")
+	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci") || strings.Contains(out, "org-mine") {
+		t.Fatalf("config profiles: %v\n%s", err, out)
+	}
+}

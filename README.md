@@ -111,7 +111,7 @@ Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remo
 
 ```bash
 terma setup                # sign in, select agents, and configure hooks/relay
-terma projects             # show where your session data goes and what is collected
+terma projects             # show where your session data goes
 terma history upload       # upload past sessions (also: status, pause, resume)
 terma doctor               # verify sign-in, hooks, relay, and delivery end to end
 terma update               # install the latest release or refresh hooks/services (--check, --auto)
@@ -135,7 +135,7 @@ In OpenCode 2, a `terma coach` command typed in the agent takes effect but shows
 
 Set `TERMA_COACH=off` to keep it off in one environment without changing the saved setting.
 
-Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
+Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under your collection policy.
 
 Additional commands (omitted from `terma --help`; run any with `--help` for flags):
 

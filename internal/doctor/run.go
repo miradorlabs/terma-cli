@@ -310,9 +310,16 @@ func (d *run) eventSpool() Check {
 		return Check{Status: Fail, Detail: "events cannot be written to the spool: " + s.WriteErr.Error(), Fix: "check permissions and free space on " + output.TildePath(d.env.StateDir)}
 	}
 	if d.projectID != "" && !d.env.Probes.Keys.has("", d.projectID) {
-		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a project key", n, cmp.Or(d.cfg.ProjectName, d.projectID)), Fix: d.env.Probes.signInFix()}
+		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a project key", n, d.destination()), Fix: d.env.Probes.signInFix()}
 	}
 	return Check{Status: Pass, Detail: fmt.Sprintf("%d queued, spool writable", n)}
+}
+
+func (d *run) destination() string {
+	if d.cfg.SendsToUserProfile() && d.projectID == d.cfg.Project {
+		return UserProfile
+	}
+	return cmp.Or(d.cfg.ProjectName, d.projectID)
 }
 
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {

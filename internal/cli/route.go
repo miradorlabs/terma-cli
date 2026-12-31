@@ -185,7 +185,7 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 		Reason:            string(d.Reason),
 		Blocked:           d.Blocked,
 		Entry:             d.Entry,
-		Unknown:           unknownRule(st, now),
+		Unknown:           unknownRule(st, now, serverKey),
 		UnknownToPersonal: routing.UnknownToPersonal(st, now),
 		ServerKey:         serverKey,
 	}
@@ -262,13 +262,15 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	return "its refreshes were refused"
 }
 
-func unknownRule(st routing.State, now time.Time) string {
+func unknownRule(st routing.State, now time.Time, serverKey bool) string {
 	if routing.UnknownToPersonal(st, now) {
 		return "a record whose location is unknown goes to your user profile, which collects everything"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
 	n := len(st.Projects)
 	switch {
+	case serverKey:
+		return held + "this machine is set up with a server key"
 	case n == 0 || !st.Projects[n-1].Personal:
 		return held + "your user profile is not set up"
 	case !st.Projects[0].Policy.Global():

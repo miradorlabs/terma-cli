@@ -53,8 +53,8 @@ func (app *App) NewRootCommand() *cobra.Command {
                    profile, chooses your coding agents, and writes machine-wide
                    hooks. Nothing is written into a repository's files.
                    Run it again to repair the machine.
-  terma projects   shows where your session data goes and what is collected.
-  terma history    uploads past coding agent sessions to your user profile.
+  terma projects   shows where your session data goes.
+  terma history    uploads past coding agent sessions to Terma.
   terma doctor     verifies the whole chain end to end; every failure names its fix.
   terma update     installs the latest release and refreshes what terma installed.
   terma teardown   undoes setup on this machine (--sign-out also signs out).
@@ -87,7 +87,7 @@ Every command is safe to run again.`,
 	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
 		_ = pf.MarkHidden(name)
 	}
-	pf.StringVarP(&app.flags.projectID, "project", "p", "", "use another project for this command, by id")
+	pf.StringVarP(&app.flags.projectID, "project", "p", "", "run this command for the project with this id")
 	pf.StringVarP(&app.flags.output, "output", "o", "", "output format: table, json, yaml, csv")
 
 	root.AddCommand(
