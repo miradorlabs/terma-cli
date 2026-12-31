@@ -92,10 +92,10 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"mcp url", cfg.MCPURL},
 			}
 			switch {
-			case format == output.FormatTable && cfg.SendsToUserProfile():
+			case format == output.FormatTable && app.flags.projectID != "":
+				rows = append(rows, [2]string{"project", app.flags.projectID})
+			case format == output.FormatTable && cfg.APIKey == "" && cfg.SendsToUserProfile():
 				rows = append(rows, [2]string{"sends to", doctor.UserProfile})
-			case format == output.FormatTable && cfg.ProjectID != "" && cfg.ProjectID != cfg.Project:
-				rows = append(rows, [2]string{"project", cfg.ProjectID})
 			default:
 				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
 					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})

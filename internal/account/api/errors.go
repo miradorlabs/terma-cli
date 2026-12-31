@@ -63,8 +63,11 @@ func (e *Error) Error() string {
 	if e.Code == "INVALID_ARGUMENT" && strings.Contains(msg, "missing X-Mirador-Project header") {
 		msg = "Terma is not set up here — run `terma setup` or pass --project"
 	}
-	if e.OrgNotAccessible() {
+	switch {
+	case e.OrgNotAccessible():
 		msg = "you do not have access"
+	case e.ProjectNotFound():
+		msg = "Terma could not find it"
 	}
 	msg = gatewayRemedies.Replace(msg)
 	switch {

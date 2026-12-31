@@ -229,6 +229,9 @@ func TestSetupRefusedAccessDoesNotMentionAnOrganization(t *testing.T) {
 	for want, refuse := range map[string]func(*fakeAuth){
 		"look up your user profile: you do not have access (":   func(f *fakeAuth) { f.orgGone = orgA().ID },
 		"read your collection policy: you do not have access (": func(f *fakeAuth) { f.orgGonePolicyOnly = orgA().ID },
+		"read your collection policy: Terma could not find it (": func(f *fakeAuth) {
+			f.goneProjects = map[string]bool{personalProject(): true}
+		},
 	} {
 		t.Run(want, func(t *testing.T) {
 			gateway := newFakeAuth(t)

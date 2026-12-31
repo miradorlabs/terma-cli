@@ -270,6 +270,7 @@ func TestProjectLabel(t *testing.T) {
 		{"off production", config.Config{Project: id, ProjectName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
 		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
 		{"a person's own sign-in", config.Config{Project: id, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
+		{"a person's own sign-in, under --project", config.Config{Project: id, ProjectID: other, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
 		{"a server key's project named Personal", config.Config{Project: id, ProjectName: "Personal", OrganizationName: "Acme", ServerKeySignIn: true}, `project "Personal" (aaaaaaaa) in Acme`},
 		{"no project", config.Config{}, "this machine"},
 	} {

@@ -844,7 +844,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 		"discovery-blocked in window": {
 			exitCode: 0,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
-				"Skipped segments: project_blocked:suspended=1\n",
+				"Skipped segments: blocked:suspended=1\n",
 			jsonStdout: `{
   "discovered_files": 1,
   "sent_sessions": 0,

@@ -274,7 +274,7 @@ func unknownRule(st routing.State, now time.Time, serverKey bool) string {
 	case n == 0 || !st.Projects[n-1].Personal:
 		return held + "your user profile is not set up"
 	case n > 1:
-		return held + "this machine sends to more than one place"
+		return held + "more than one destination is set up"
 	case !st.Projects[0].Policy.Global():
 		return held + "your user profile collects only the repositories it lists"
 	case st.Projects[0].StateAt(now) != routing.Active:

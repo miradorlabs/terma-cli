@@ -163,11 +163,7 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 		undelivered = append(undelivered, fmt.Sprintf("pruned %d to stay under the size limit", res.Pruned))
 	}
 	if res.Unroutable > 0 {
-		if res.Routed {
-			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
-		} else {
-			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
-		}
+		undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
 	}
 	if res.Dropped > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("dropped %d unreadable", res.Dropped))

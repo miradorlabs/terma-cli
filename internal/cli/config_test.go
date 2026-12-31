@@ -81,6 +81,7 @@ func TestConfigShowSaysWhereDataGoes(t *testing.T) {
 		{"a person's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv"}},
 		{"a server key", "ter_srv_x", "TERMA_API_KEY", "your user profile", []string{"-o", "table"}},
 		{"another project", "", "p2", "your user profile", []string{"-o", "table", "--project", "p2"}},
+		{"the saved project named", "", "p1", "your user profile", []string{"-o", "table", "--project", "p1"}},
 		{"another project hides the saved organization", "", "p2", "Acme", []string{"-o", "table", "--project", "p2"}},
 		{"another project's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv", "--project", "p2"}},
 	} {

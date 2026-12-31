@@ -47,7 +47,7 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 		Short: "Send past local sessions that are not uploaded yet",
 		Long: `Discovers past local coding agent sessions, splits each session by its
 recorded working directory, routes each part through your policy,
-skips sessions already uploaded there, and uploads the rest tagged as
+skips sessions already uploaded, and uploads the rest tagged as
 historical, newest first.
 
 By default every past session is included (--since all). Sessions modified
@@ -59,7 +59,7 @@ sleep or a restart; see terma history status, pause and resume.
 
 --json-stream prints one JSON object per line on stdout as the upload goes,
 each with a "type": start, discover, holdings, plan (what is left to send, in
-all and per project, before the first session is sent), session_start,
+all and per destination, before the first session is sent), session_start,
 session_done, session_failed, session_skipped, project_blocked, summary (the
 summary -o json prints), retry_wait (at least every 30 seconds while waiting
 on the server), and error. The last line is always summary or error;

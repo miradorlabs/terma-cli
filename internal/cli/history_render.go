@@ -78,7 +78,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 	if keys := history.SortedSkipKeys(sum.SkippedSegments); len(keys) > 0 {
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSegments[k]))
+			parts = append(parts, fmt.Sprintf("%s=%d", strings.TrimPrefix(k, "project_"), sum.SkippedSegments[k]))
 		}
 		fmt.Fprintf(w, "Skipped segments: %s\n", strings.Join(parts, ", "))
 		if sum.SkippedSegments[history.SkipMissingCwd] > 0 {

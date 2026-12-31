@@ -1,0 +1,18 @@
+package history
+
+import (
+	"net/http"
+	"testing"
+)
+
+func TestHTTPFailureRewordsAMissingDestination(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"code":7,"message":"project not found","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"PROJECT_NOT_FOUND"}]}`: "HTTP 403 PROJECT_NOT_FOUND: Terma could not find where to send it",
+		"no": "HTTP 403: no",
+		"":   "HTTP 403 Forbidden",
+	} {
+		if got := formatHTTPFailure(http.StatusForbidden, []byte(body)); got != want {
+			t.Errorf("%q: %q, want %q", body, got, want)
+		}
+	}
+}
