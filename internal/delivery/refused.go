@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -30,6 +31,11 @@ func refusedContent(err error) bool {
 	return ok && !ingest.KeyRefused() && !ingest.Retired() && !ingest.RetryLater
 }
 
+func setAside(e spool.Event, now time.Time) bool {
+	next := e.RefusedAt.Add(refusedRetry)
+	return now.Before(next) && next.Before(cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge))
+}
+
 func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {
 	var fresh, refusedBefore []spool.Event
 	for _, e := range all {
@@ -40,17 +46,18 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 		}
 	}
 	out := shipped{extra: spent}
+	searchCtx, cancel := withinHalf(ctx)
+	defer func() { cancel() }()
 	if len(fresh) > 0 {
 		allowed, err := send(ctx, fresh)
-		searchCtx, cancel := withinHalf(ctx)
-		defer cancel()
-		ctx = searchCtx
+		cancel()
+		searchCtx, cancel = withinHalf(ctx)
 		switch {
 		case err == nil:
 			out.accepted = len(allowed)
 		case failedBefore && len(allowed) > 1 && refusedContent(err):
 			out.err = err
-			out.search(ctx, send, allowed, now)
+			out.search(searchCtx, send, allowed, now)
 		default:
 			out.undone, out.err = allowed, err
 		}
@@ -58,11 +65,11 @@ func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bo
 	goOn := out.err == nil || failedBefore && refusedContent(out.err)
 	var again []spool.Event
 	for i, e := range refusedBefore {
-		if !goOn || len(again) >= barrenLimit || out.spent(ctx) {
+		if !goOn || len(again) >= barrenLimit || out.spent(searchCtx) {
 			out.undone = append(out.undone, refusedBefore[i:]...)
 			break
 		}
-		allowed, err := out.try(ctx, send, refusedBefore[i:i+1])
+		allowed, err := out.try(searchCtx, send, refusedBefore[i:i+1])
 		switch {
 		case err == nil:
 			continue

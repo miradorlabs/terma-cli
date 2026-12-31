@@ -247,7 +247,9 @@ func (s *sender) loop() {
 				s.r.stats.add("upstream_rejected."+string(batch[0].signal), int(rejected))
 			}
 			s.removeFiles(batch)
-			s.delivered(batch[0].signal)
+			if rejected == 0 {
+				s.delivered(batch[0].signal)
+			}
 			single, backoff = false, 0
 			failures, alone = 0, max(0, alone-1)
 			mergeBytes = max(mergeBytes, mergeAfter(size, took))
@@ -302,7 +304,7 @@ func (s *sender) loop() {
 				}
 				if len(batch) > 1 && failures >= stuckAttempts {
 					alone = len(batch)
-				} else if before || failures >= stuckAttempts {
+				} else if (before || failures >= stuckAttempts) && !expiresSoon(batch[0]) {
 					alone = max(0, alone-1)
 					if s.stepAside(batch[0]) {
 						backoff = 0

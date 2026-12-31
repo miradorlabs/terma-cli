@@ -60,6 +60,11 @@ func (s *sender) withoutRefused(entries []entry) []entry {
 	return entries
 }
 
+func expiresSoon(e entry) bool {
+	at := e.received()
+	return !at.IsZero() && time.Since(at) > maxOutboxAge-2*probeEvery
+}
+
 func (s *sender) stepAside(e entry) (alone bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

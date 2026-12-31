@@ -281,7 +281,19 @@ func TestARefusalNothingElseConfirmsIsTriedAgainSoon(t *testing.T) {
 }
 
 func TestNewerRefusalsDoNotPutOffAnOlderRecord(t *testing.T) {
+	for name, tc := range map[string]struct{ age, within time.Duration }{
+		"new":             {0, 10 * time.Minute},
+		"about to expire": {maxOutboxAge - 4*time.Minute, 5 * time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) { olderRecordArrives(t, tc.age, tc.within) })
+	}
+}
+
+func olderRecordArrives(t *testing.T, age, within time.Duration) {
+	t.Helper()
 	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		queue(records(0, 1)...)
+		time.Sleep(age)
 		recovers := time.Now().Add(time.Minute)
 		cloud.answer = func(body string) (int, error) {
 			if strings.Contains(body, "rec-") && time.Now().After(recovers) {
@@ -289,15 +301,14 @@ func TestNewerRefusalsDoNotPutOffAnOlderRecord(t *testing.T) {
 			}
 			return http.StatusServiceUnavailable, nil
 		}
-		queue(records(0, 1)...)
 		work, stop := start()
 		defer stop()
 		for range 64 {
 			work("metric")
 		}
-		time.Sleep(10 * time.Minute)
+		time.Sleep(within)
 		if missing := cloud.missing(records(0, 1)); len(missing) > 0 {
-			t.Error("the log still waits ten minutes after the server would take it, behind refused metrics")
+			t.Error("the log did not arrive after the server would take it, behind refused metrics")
 		}
 	})
 }

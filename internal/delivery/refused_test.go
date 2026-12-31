@@ -15,10 +15,12 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -598,6 +600,67 @@ func TestASlowSearchLeavesTimeForOtherProjects(t *testing.T) {
 			t.Errorf("%s left, %d kept (%v), want 8 s and all", time.Until(end), len(out.undone), out.err)
 		}
 	})
+}
+
+func TestEventsSetAsideLeaveTimeForOtherProjects(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		events := []spool.Event{{RefusedAt: time.Now()}, {RefusedAt: time.Now()}, {RefusedAt: time.Now()}}
+		out := ship(ctx, func(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
+			select {
+			case <-ctx.Done():
+				return events, ctx.Err()
+			case <-time.After(13 * time.Second):
+				return events, &IngestError{Status: http.StatusServiceUnavailable}
+			}
+		}, events, true, 0, time.Now())
+		if end, _ := ctx.Deadline(); time.Until(end) < 14*time.Second || len(out.undone) != 3 {
+			t.Errorf("%s left, %d kept, want 15 s and all", time.Until(end), len(out.undone))
+		}
+	})
+}
+
+func TestARefusedEventAboutToExpireDoesNotWait(t *testing.T) {
+	now := time.Now()
+	for age, want := range map[time.Duration]bool{time.Hour: true, spool.MaxAge - 30*time.Minute: false} {
+		if got := setAside(spool.Event{EnqueuedAt: now.Add(-age), RefusedAt: now}, now); got != want {
+			t.Errorf("aged %s: set aside %v, want %v", age, got, want)
+		}
+	}
+}
+
+func TestASplitStopsWhenTheServerKeySignInChanges(t *testing.T) {
+	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
+	signIn := func(on bool) {
+		if err := config.UpdateProfile(m.config, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(on, routedAuth); p.Project = "p1" }); err != nil {
+			t.Error(err)
+		}
+	}
+	signIn(true)
+	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
+		t.Fatal(err)
+	}
+	var posts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if posts.Add(1) == 2 {
+			signIn(false)
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	for _, name := range []string{"one", "two"} {
+		e := eventFor(enr["p1"], name, "")
+		e.NoPerson = true
+		m.queueRaw(e)
+	}
+	cfg := &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}
+	for range 2 {
+		r.Flush(t.Context(), m.spool, cfg, true, 0)
+	}
+	if n := posts.Load(); n != 2 || m.pending() != 2 {
+		t.Errorf("%d requests, %d pending; want none after the sign-in changed", n, m.pending())
+	}
 }
 
 func TestASearchCutShortStillReportsTheRefusal(t *testing.T) {
