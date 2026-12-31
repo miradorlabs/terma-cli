@@ -63,10 +63,9 @@ func (app *App) newAuthTokenCommand() *cobra.Command {
 	var refusedSHA256 string
 	cmd := &cobra.Command{
 		Use:   "token --json",
-		Short: "Print a fresh access token, the organization and the project, for the terma-mcp bridge",
+		Short: "Print a fresh access token for the terma-mcp bridge",
 		Long: `Prints one JSON object on stdout: a fresh access token with its expiry, the
-organization, the project chosen at setup, the organization's projects and the MCP gateway's
-URL. Never the refresh token. On failure it exits non-zero and prints
+ids recorded at setup and the MCP gateway's URL. Never the refresh token. On failure it exits non-zero and prints
 {"error": {"code": ..., "message": ...}}, the code one of signed_out, no_project,
 revoked or unavailable.
 
@@ -142,7 +141,7 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}
 	projectID := cmp.Or(cfg.ProjectID, cfg.Project)
 	if projectID == "" || cfg.OrganizationID == "" {
-		return nil, &tokenFailure{Code: tokenNoProject, Message: "no Terma project is chosen: run `terma setup` to choose one"}
+		return nil, &tokenFailure{Code: tokenNoProject, Message: "Terma is not set up on this machine: run `terma setup`"}
 	}
 
 	if refusedSHA256 != "" {
@@ -156,14 +155,14 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	listed, err := fetchProjects(ctx, client, cfg.OrganizationID)
 	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: "you no longer have access to the organization chosen at setup: run `terma setup` again", cause: err}
+			Message: "your account no longer has access to what setup recorded: run `terma setup` again", cause: err}
 	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
 	if !slices.ContainsFunc(listed, func(p project) bool { return p.ID == projectID }) {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` again", projectID)}
+			Message: fmt.Sprintf("project %s, recorded at setup, is not in your account: run `terma setup` again", projectID)}
 	}
 	projects := make([]tokenProject, 0, len(listed))
 	for _, p := range listed {

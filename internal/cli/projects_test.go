@@ -128,7 +128,7 @@ func TestProjectsShowsThePersonalProject(t *testing.T) {
 		}
 	}
 	text, err := runTerma(t, "projects")
-	if err != nil || !strings.Contains(text, "Personal") || strings.Contains(text, "--release") {
+	if err != nil || !strings.Contains(text, "your user profile") || accountModelPattern.MatchString(text) || strings.Contains(text, "--release") {
 		t.Fatalf("projects = %v\n%s", err, text)
 	}
 	for _, bad := range []string{"yaml", "csv", "bogus"} {
@@ -191,7 +191,7 @@ func TestProjectsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		if err != nil {
 			t.Fatalf("projects: %v\n%s", err, text)
 		}
-		if !strings.Contains(flat(text), "! Signed out Personal. Run `terma setup` to sign in again.") {
+		if !strings.Contains(flat(text), "! Signed out your user profile. Run `terma setup` to sign in again.") {
 			t.Errorf("unexpected SignInNeeded wording:\n%s", text)
 		}
 	})

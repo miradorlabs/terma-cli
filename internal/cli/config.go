@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -81,7 +82,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				Auth:             authMode,
 			}
 
-			return output.KeyValues(cmd.OutOrStdout(), format, [][2]string{
+			rows := [][2]string{
 				{"profile", cfg.ProfileName},
 				{"config file", path},
 				{"api url", cfg.APIURL},
@@ -89,10 +90,14 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"app url", cfg.AppURL},
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
-				{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
-				{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
-				{"auth", authMode},
-			}, view)
+			}
+			if cfg.SendsToUserProfile() {
+				rows = append(rows, [2]string{"sends to", doctor.UserProfile})
+			} else {
+				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
+					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})
+			}
+			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
 	}
 }
@@ -123,7 +128,7 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", "ORGANIZATION"},
+				Headers: []string{"", "PROFILE", "ACCOUNT"},
 				Rows:    rows,
 			}, file)
 		},

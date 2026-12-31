@@ -79,7 +79,7 @@ func (r Routing) projectLine(t routing.Project, now time.Time) Line {
 func refusedNote(c routing.ErrorClass) string {
 	switch c {
 	case routing.OrgAccessLost:
-		return "no access to this organization, skipped"
+		return "your account has no access, skipped"
 	case routing.Terminal:
 		return "project removed, skipped"
 	}

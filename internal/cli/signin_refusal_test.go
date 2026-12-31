@@ -51,8 +51,8 @@ func TestRefusedBrowserSignInRevokesTheSessionAndWritesNothing(t *testing.T) {
 		want string
 	}{
 		{name: "no personal workspace", orgs: []organization{orgB()}, want: "Nothing was set up."},
-		{name: "wrong organization", org: parseOrgRef(orgB().ID), want: "is not your personal organization"},
-		{name: "wrong project", proj: projectsIn(orgB().ID)[0].ID, want: "is not your personal workspace's project"},
+		{name: "wrong organization", org: parseOrgRef(orgB().ID), want: "is not the account you are signed in to"},
+		{name: "wrong project", proj: projectsIn(orgB().ID)[0].ID, want: "is not your user profile's"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFakeAuth(t)

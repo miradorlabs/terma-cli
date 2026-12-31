@@ -44,9 +44,9 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
-		Short: "Send past local sessions that your project does not already hold",
+		Short: "Send past local sessions that Terma does not already hold",
 		Long: `Discovers past local coding agent sessions, splits each session by its
-recorded working directory, routes each part through your project's policy,
+recorded working directory, routes each part through your policy,
 skips sessions the project already holds, and uploads the rest tagged as
 historical, newest first.
 

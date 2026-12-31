@@ -69,7 +69,7 @@ func TestSetupWarnsWhenTheProjectListsNoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	for _, want := range []string{"! Collects nothing yet: your project lists no repositories", "Next steps:", doctor.NoRepositoriesStep} {
+	for _, want := range []string{"! Collects nothing yet: your policy lists no repositories", "Next steps:", doctor.NoRepositoriesStep} {
 		if !strings.Contains(flat(out), want) {
 			t.Errorf("setup output lacks %q:\n%s", want, out)
 		}
@@ -92,7 +92,7 @@ func TestSetupAndDoctorSayWhenTheProjectHasNoPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	for _, want := range []string{"! Collects nothing yet: your project has no collection policy", "Next steps:", doctor.NoPolicyStep} {
+	for _, want := range []string{"! Collects nothing yet: you have no collection policy", "Next steps:", doctor.NoPolicyStep} {
 		if !strings.Contains(flat(out), want) {
 			t.Errorf("setup output lacks %q:\n%s", want, out)
 		}
@@ -108,7 +108,7 @@ func TestSetupAndDoctorSayWhenTheProjectHasNoPolicy(t *testing.T) {
 		t.Fatalf("stored policy = %+v, %v; want unset and admitting nothing", loaded.Policy, err)
 	}
 	out, _ = runTerma(t, "doctor")
-	if !regexp.MustCompile(`! project "Personal" \(bbbbbbbb\) in Beta Labs has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
+	if !regexp.MustCompile(`! your user profile has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
 		t.Errorf("doctor did not say which project has no policy:\n%s", out)
 	}
 }

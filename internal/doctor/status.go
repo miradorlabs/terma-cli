@@ -67,7 +67,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		} else if cred.ServerKey != "" {
 			add("Account", "server key %s in %s", cred.ServerKey, cmp.Or(cfg.OrganizationName, cred.OrganizationID))
 		} else {
-			add("Account", "%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage())
+			add("Account", "%s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cred.Origin(), cred.Storage())
 		}
 	}
 	rep.Rows = append(rep.Rows, machineRows(cfg, env.Routing != nil)...)
@@ -370,9 +370,9 @@ func PolicySummary(p config.Policy) string {
 	case p.Global():
 		scope = "every session on this machine"
 	case p.Unset:
-		return "nothing yet: your project has no collection policy"
+		return "nothing yet: you have no collection policy"
 	case p.AdmitsNone():
-		return "nothing yet: your project lists no repositories"
+		return "nothing yet: your policy lists no repositories"
 	}
 	switch {
 	case p.IncludePrompts && p.IncludeToolContent:

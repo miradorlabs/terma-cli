@@ -155,10 +155,6 @@ func (app *App) setupHeaderInfo(cfg *config.Config, p style.Palette) []string {
 			break
 		}
 		who := cmp.Or(cred.UserEmail, "signed in")
-		org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID)
-		if org != "" {
-			who += "  " + p.Dim("("+org+")")
-		}
 		info = append(info, who)
 	}
 

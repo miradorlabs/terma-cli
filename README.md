@@ -95,7 +95,7 @@ npm install -g @miradorlabs/terma
 terma setup
 ```
 
-`terma setup` authenticates via browser PKCE, binds your personal project, configures the selected agents, writes machine-wide hooks, and starts the local `127.0.0.1` relay. Restart any running agents afterward and verify with `terma doctor`.
+`terma setup` authenticates via browser PKCE, connects your user profile, configures the selected agents, writes machine-wide hooks, and starts the local `127.0.0.1` relay. Restart any running agents afterward and verify with `terma doctor`.
 
 Non-interactive / CI setup (project server key with **Ingest only** scope; see the [headless setup guide](https://docs.terma.ai/cli/headless-setup)):
 
@@ -111,7 +111,7 @@ Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remo
 
 ```bash
 terma setup                # sign in, select agents, and configure hooks/relay
-terma projects             # show your project and what its policy collects
+terma projects             # show where your session data goes and what is collected
 terma history upload       # upload past sessions (also: status, pause, resume)
 terma doctor               # verify sign-in, hooks, relay, and delivery end to end
 terma update               # install the latest release or refresh hooks/services (--check, --auto)
@@ -152,7 +152,7 @@ terma version              # print the terma version (also terma --version)
 
 ## On your machine
 
-- **Data boundaries:** Policy filtering runs locally before export. Only repositories matched by your project's collection policy leave the machine; uncollected repos and directories outside git are dropped locally (unless your policy collects everything).
+- **Data boundaries:** Policy filtering runs locally before export. Only repositories matched by your collection policy leave the machine; uncollected repos and directories outside git are dropped locally (unless your policy collects everything).
 - **Repo hygiene & hooks:** `terma` never writes to a repository's working tree or committed files. When commit stamping is enabled, hooks are installed per-repo in `.git/hooks` only, chain any existing hook (`<name>.pre-terma`), make zero network calls (`prepare-commit-msg` stays under 50 ms), and become inert no-ops if `terma` is removed. Set `TERMA_HOOKS=0` to disable hooks for a shell or process.
 - **State & credentials:** Credentials live in the OS keychain (indexed under `~/.config/terma` or `%APPDATA%\terma`; `--insecure-storage` opts into plaintext). Runtime state, local queue, and relay token live under `~/.local/state/terma` (`%LOCALAPPDATA%\terma`).
 - **Auto-updates:** Background updates verify the Ed25519-signed `checksums.txt.sig` for the release tag before replacing the binary (disabled on Nix and Windows; opt out via `terma update --auto off`).

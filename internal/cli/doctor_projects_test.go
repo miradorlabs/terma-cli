@@ -97,7 +97,7 @@ func TestDoctorReportsProjectsHealthSignInAndLosses(t *testing.T) {
 		t.Fatalf("expected doctor failure on refused project:\n%s", out)
 	}
 	for _, want := range []string{
-		"no access to this organization, skipped",
+		"your account has no access, skipped",
 		"3 with no routed destination",
 	} {
 		if !strings.Contains(out, want) {

@@ -78,7 +78,7 @@ func (t *Transport) responseError(ctx context.Context, req SendRequest, status i
 		return &SignInRetiredError{Detail: fmt.Sprintf("HTTP %d %s: sign-in retired", status, reason)}
 	}
 	if status == http.StatusForbidden && nameProject && reason == reasonOrgNotAccessible {
-		return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: organization not accessible", reason)}
+		return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: your account no longer has access", reason)}
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
 		return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}

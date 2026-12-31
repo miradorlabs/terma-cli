@@ -106,15 +106,16 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 
 func (app *App) checkGrantWorkspace(ctx context.Context, cfg *config.Config, cred *auth.Credential, orgID string) (*auth.Credential, workspace, error) {
 	cred, ws, err := app.checkWorkspace(ctx, cfg, cred)
+	if refusal, ok := errors.AsType[*incompatibleError](err); ok {
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: refusal.forDesktop()}
+	}
 	switch {
-	case errors.As(err, new(*incompatibleError)):
-		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: err.Error()}
 	case err != nil:
 		return cred, ws, err
 	case !strings.EqualFold(ws.org.ID, orgID):
-		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org is not the signed-in user's personal organization"}
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org does not match the signed-in user's profile"}
 	case !strings.EqualFold(ws.project.ID, app.flags.projectID):
-		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--project is not the signed-in user's default project"}
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--project does not match the signed-in user's profile"}
 	}
 	return cred, ws, nil
 }

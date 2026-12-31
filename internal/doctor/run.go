@@ -260,7 +260,10 @@ func (d *run) signedIn() Check {
 	if cfg.Environment != config.EnvProd {
 		env = " [" + cfg.Environment + "]"
 	}
-	detail := who + " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID) + env + storage
+	if cred.ServerKey != "" {
+		who += " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID)
+	}
+	detail := who + env + storage
 	if cfg.ProfileEnvironment != "" && cfg.ProfileEnvironment != cfg.Environment {
 		return Check{Status: Warn, Detail: detail + ", but the profile records " + cfg.ProfileEnvironment +
 			", so hooks, which run without TERMA_ENV, hold this environment's events",
@@ -381,7 +384,7 @@ func failureFix(f Failure) string {
 		return "the key this machine holds for project " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
 	}
 	if f.SignInRefused {
-		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` again"
+		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check your account still has access, or run `terma setup` again"
 	}
 	if f.TokenRefused {
 		return "your sign-in's token was refused by " + f.Endpoint + " — run `terma doctor` again, or `terma login` to sign in again"

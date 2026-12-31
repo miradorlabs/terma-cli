@@ -129,7 +129,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Projects[0].Refusals = 2
 	r.State.Projects[0].LastError = routing.OrgAccessLost
 	c := ProjectsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to its organization)") ||
+	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (your account no longer has access to it)") ||
 		c.Fix != "terma setup" {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
@@ -138,7 +138,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Projects[0].Refusals = 1
 	r.State.Projects[0].LastError = routing.Terminal
 	c = ProjectsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (its organization says the project is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
+	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (it no longer exists)") || !strings.Contains(c.Detail, "blocks what it lists") {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 
@@ -267,8 +267,8 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
        github.com/acme/*
        github.com/shared/tool
        github.com/beta/core
-  ✗ Gamma › Ops  no access to this organization, skipped
-  ✓ Personal  update date unknown
+  ✗ Gamma › Ops  your account has no access, skipped
+  ✓ your user profile  update date unknown
        everything
 `
 	if got := render(r.projectSections(now), 80); got != want {
@@ -283,7 +283,7 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
 	r.State.Projects[0].SignInNeeded = false
 	own := &r.State.Projects[len(r.State.Projects)-1]
 	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles"}
-	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Personal  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") || strings.Contains(got, "gamma") {
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ your user profile  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") || strings.Contains(got, "gamma") {
 		t.Errorf("personal repo list:\n%s", got)
 	}
 
@@ -308,7 +308,7 @@ func TestProjectName(t *testing.T) {
 		}
 	}
 	r := routedFixture(t)
-	if got := r.label(r.State.Projects[1]); got != "Personal" {
+	if got := r.label(r.State.Projects[1]); got != UserProfile {
 		t.Errorf("personal label = %q", got)
 	}
 }

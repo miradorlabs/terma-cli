@@ -45,12 +45,14 @@ func UserHooksCheck(reg *agents.Registry, mine []string) (Check, bool) {
 func GlobalDestination(cfg *config.Config) string {
 	id := cmp.Or(cfg.Policy.DefaultProjectID, cfg.ProjectID)
 	switch {
+	case cfg.SendsToUserProfile() && (id == "" || id == cfg.Project):
+		return "its sessions report to " + UserProfile
 	case id != "" && id == cfg.ProjectID && cfg.ProjectName != "":
 		return "its sessions report to " + cfg.ProjectName
 	case id != "":
-		return "its sessions report to the project chosen at setup (" + id + ")"
+		return "its sessions report to the project recorded at setup (" + id + ")"
 	}
-	return "its sessions report to the project chosen at setup"
+	return "its sessions report to the project recorded at setup"
 }
 
 func CommitHooksCheck(v CommitHooks) Check {
@@ -80,7 +82,7 @@ func CommitHooksCheck(v CommitHooks) Check {
 	case CommitHooksNotYet:
 		return Check{Status: Skip, Detail: "installed the first time an agent session is claimed here"}
 	}
-	return Check{Status: Skip, Detail: "your project's policy does not stamp commits"}
+	return Check{Status: Skip, Detail: "your policy does not stamp commits"}
 }
 
 func StatusLineCheck(v StatusLineVerdict) Check {
@@ -275,12 +277,15 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }
 
-const NoRepositoriesStep = "List repositories, or collect every session, for the project in the Terma web app; until then, nothing is collected."
+const NoRepositoriesStep = "List repositories, or collect every session, in the Terma web app; until then, nothing is collected."
 
-const NoPolicyStep = "Set up your project's collection policy in the Terma web app; until then, nothing is collected."
+const NoPolicyStep = "Set up your collection policy in the Terma web app; until then, nothing is collected."
 
 func ProjectLabel(cfg *config.Config) string {
 	id := cfg.Policy.Project()
+	if cfg.SendsToUserProfile() && (id == "" || id == cfg.Project) {
+		return UserProfile
+	}
 	if id == "" {
 		return "your project"
 	}
@@ -313,7 +318,7 @@ func RepositoryCheck(policy config.Policy, project, gitDir string, repoErr error
 	case policy.Unset:
 		return Check{Status: Warn, Detail: cmp.Or(project, "your project") + " has no collection policy", Fix: NoPolicyStep}
 	case policy.AdmitsNone():
-		return Check{Status: Warn, Detail: "your project lists no repositories", Fix: NoRepositoriesStep}
+		return Check{Status: Warn, Detail: "your policy lists no repositories", Fix: NoRepositoriesStep}
 	case gitDir == "":
 		return Check{Status: Warn, Detail: "not a git repository, so nothing here is collected"}
 	}

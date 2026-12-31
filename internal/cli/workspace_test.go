@@ -73,34 +73,31 @@ func TestDefaultProject(t *testing.T) {
 	}
 }
 
-func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
-	for _, tc := range []struct {
-		err    error
-		prefix string
-	}{
-		{errNoPersonalWorkspace, "this account has no personal workspace yet:"},
-		{errNoDefaultProject, "your personal workspace has no default project yet:"},
-		{errManyPersonal, "this account is not compatible with this version of Terma CLI:"},
-		{errManyDefaultProjects, "this account is not compatible with this version of Terma CLI:"},
-	} {
-		if !strings.HasPrefix(tc.err.Error(), tc.prefix) {
-			t.Errorf("%q does not start with %q", tc.err, tc.prefix)
+// Terma Desktop recognizes a refusal by how it starts, so a grant's refusals keep that text.
+func TestDesktopRefusalsKeepThePrefixTermaDesktopMatches(t *testing.T) {
+	const prefix = "this account is not compatible with this version of Terma CLI: "
+	for _, err := range []*incompatibleError{errNoPersonalWorkspace, errNoDefaultProject, errManyPersonal, errManyDefaultProjects} {
+		got := err.forDesktop()
+		if !strings.HasPrefix(got, prefix) || strings.Count(got, prefix) != 1 {
+			t.Errorf("%q does not start once with %q", got, prefix)
+		}
+		if found := accountModelPattern.FindString(got); found != "" {
+			t.Errorf("%q mentions %q", got, found)
 		}
 	}
 }
 
 func TestRoutingNotice(t *testing.T) {
-	personal := "\nThis version of Terma CLI sends session data to your personal project only."
+	const notice = "this version of Terma CLI sends session data to your user profile only."
 	for _, tc := range []struct {
 		name string
 		ws   workspace
 		want string
 	}{
-		{"single personal workspace", workspace{}, ""},
-		{"one other organization", workspace{otherOrgs: 1}, "you also belong to 1 other organization." + personal},
-		{"other organizations", workspace{otherOrgs: 4}, "you also belong to 4 other organizations." + personal},
-		{"other personal projects", workspace{otherProjects: 2}, "you also have 2 other projects in your personal workspace." + personal},
-		{"both", workspace{otherOrgs: 2, otherProjects: 1}, "you also belong to 2 other organizations and have 1 other project in your personal workspace." + personal},
+		{"nothing else", workspace{}, ""},
+		{"other organizations", workspace{otherOrgs: 4}, notice},
+		{"other projects", workspace{otherProjects: 2}, notice},
+		{"both", workspace{otherOrgs: 2, otherProjects: 1}, notice},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.ws.routingNotice(); got != tc.want {
@@ -110,12 +107,10 @@ func TestRoutingNotice(t *testing.T) {
 	}
 }
 
-func TestRoutingWarningIsABannerWithOneSentencePerLine(t *testing.T) {
+func TestRoutingWarningIsABanner(t *testing.T) {
 	var b strings.Builder
 	writeRoutingWarning(&b, workspace{otherOrgs: 4}.routingNotice())
-	want := "\n! Warning: you also belong to 4 other organizations.\n" +
-		"  This version of Terma CLI sends session data to your personal project only.\n"
-	if b.String() != want {
+	if want := "\n! Warning: this version of Terma CLI sends session data to your user profile only.\n"; b.String() != want {
 		t.Fatalf("banner = %q\nwant %q", b.String(), want)
 	}
 }

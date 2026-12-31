@@ -60,9 +60,9 @@ func (app *App) newRouteCommand() *cobra.Command {
 	var asJSON bool
 	explain := &cobra.Command{
 		Use:   "explain [path]",
-		Short: "Explain which project a session started in path would go to",
-		Long: `Says whether a session started in path (default: here) would go to your project: the
-policy entry that matched, and whether a record whose location is unknown may go to it.`,
+		Short: "Explain where a session started in path would go",
+		Long: `Says whether a session started in path (default: here) would be collected: the
+policy entry that matched, and whether a record whose location is unknown is collected too.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := "."
@@ -257,24 +257,24 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return orgInaccessibleNote
 	case routing.Terminal:
-		return "its organization says the project is gone"
+		return "it no longer exists"
 	}
 	return "its refreshes were refused"
 }
 
 func unknownRule(st routing.State, now time.Time) string {
 	if routing.UnknownToPersonal(st, now) {
-		return "a record whose location is unknown goes to personal, which collects everything"
+		return "a record whose location is unknown goes to your user profile, which collects everything"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
 	n := len(st.Projects)
 	switch {
 	case n == 0 || !st.Projects[n-1].Personal:
-		return held + "personal is not set up"
+		return held + "your user profile is not set up"
 	case !st.Projects[0].Policy.Global():
-		return held + "personal collects only the repositories it lists"
+		return held + "your user profile collects only the repositories it lists"
 	case st.Projects[0].StateAt(now) != routing.Active:
-		return held + "personal cannot send now"
+		return held + "your user profile cannot send now"
 	}
-	return held + "personal cannot take it"
+	return held + "your user profile cannot take it"
 }

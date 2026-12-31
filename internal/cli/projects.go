@@ -16,19 +16,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to see your project")
+var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to use your user profile")
 
 func (app *App) newProjectsCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "projects",
-		Short: "Show the project this machine sends telemetry to",
-		Long: `Show your personal workspace's project, which this machine sends telemetry to, and what
-its policy collects; --json prints it as JSON.`,
+		Short: "Show where this machine sends session data",
+		Long: `Show where this machine sends your session data, and what is collected; --json prints
+it as JSON.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, asJSON) },
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "print the project as JSON")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print it as JSON")
 	return cmd
 }
 
@@ -125,9 +125,9 @@ func renderProjects(w io.Writer, v projectsView) {
 		}
 	}
 	if v.Unlisted != "" {
-		u.Caution("Note", "Your organizations could not be listed.")
+		u.Caution("Note", "Your account could not be checked just now.")
 	}
-	u.title, u.warnTitle = "All set.", "Your project needs you."
+	u.title, u.warnTitle = "All set.", "Your user profile needs you."
 	if len(dests) == 0 {
 		u.warnTitle = "Nothing is sent from this machine."
 	}

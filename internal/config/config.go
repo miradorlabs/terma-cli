@@ -29,6 +29,9 @@ const (
 	dirName                   = "terma"
 )
 
+// PersonalProjectName is recorded for a person's own sign-in. People read it as their user profile.
+const PersonalProjectName = "Personal"
+
 type Profile struct {
 	Environment         string   `json:"environment,omitempty"`
 	APIURL              string   `json:"api_url,omitempty"`
@@ -341,3 +344,8 @@ func Path(dir string) string { return filepath.Join(dir, configFileName) }
 func CredentialsPath(dir string) string { return filepath.Join(dir, credentialsFileName) }
 
 func LegacyCredentialsPath(dir string) string { return filepath.Join(dir, legacyCredentialsFileName) }
+
+// SendsToUserProfile reports whether a person's own sign-in, not a server key, chose the project.
+func (c *Config) SendsToUserProfile() bool {
+	return !c.ServerKeySignIn && c.Project != "" && c.ProjectName == PersonalProjectName
+}

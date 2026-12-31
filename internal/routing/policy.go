@@ -26,7 +26,7 @@ func EffectivePolicy(stateDir string, fallback config.Policy, project string) co
 
 func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 	if !pol.AppliesTo(cfg.OrganizationID, cfg.AuthURL) {
-		return errors.New("the collection policy fetched belongs to another organization or environment")
+		return errors.New("the collection policy fetched belongs to another account or environment")
 	}
 	path, err := config.PolicyPath(cfg.StateDir, pol.ProjectID)
 	if err != nil {
@@ -41,7 +41,7 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 		profile = &config.Profile{}
 	}
 	if profile.OrganizationID != "" && profile.OrganizationID != cfg.OrganizationID {
-		return errors.New("organization changed while fetching collection policy")
+		return errors.New("account changed while fetching collection policy")
 	}
 	if err := writePolicyFile(cfg.StateDir, path, pol); err != nil {
 		return err
@@ -61,7 +61,7 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 		}
 		switch {
 		case p.OrganizationID != cfg.OrganizationID:
-			rejected = errors.New("organization changed while fetching collection policy")
+			rejected = errors.New("account changed while fetching collection policy")
 		case p.Project == "" || cfg.Policy.ProjectID == pol.ProjectID:
 			if p.Project != pol.ProjectID {
 				p.ProjectName = ""

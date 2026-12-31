@@ -13,6 +13,9 @@ import (
 
 const KeyProjects = "projects"
 
+// UserProfile is what people are told their own sign-in sends to.
+const UserProfile = "your user profile"
+
 type Routing struct {
 	State              routing.State
 	Err                error
@@ -26,7 +29,7 @@ type Routing struct {
 
 func (r Routing) label(t routing.Project) string {
 	if t.Personal {
-		return "Personal"
+		return UserProfile
 	}
 	return ProjectName(r.Orgs[t.OrganizationID], cmp.Or(r.Projects[t.ProjectID], t.ProjectID))
 }
@@ -68,7 +71,7 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 	case r.State.Account != r.ActiveAccount:
 		return Check{Status: Fail, Detail: "this profile's routing state belongs to another account, so nothing is sent", Fix: r.setupFix()}
 	case len(r.State.Projects) == 0:
-		return Check{Status: Warn, Detail: "no project is set up, so nothing is collected", Fix: r.setupFix()}
+		return Check{Status: Warn, Detail: "nothing is set up, so nothing is collected", Fix: r.setupFix()}
 	}
 	var parts, failing, warning []string
 	var signInFix, failFix, warnFix string
@@ -102,9 +105,9 @@ func words(s string) string { return strings.ReplaceAll(s, "_", " ") }
 func refusalWords(c routing.ErrorClass) string {
 	switch c {
 	case routing.OrgAccessLost:
-		return "you no longer have access to its organization"
+		return "your account no longer has access to it"
 	case routing.Terminal:
-		return "its organization says the project is gone"
+		return "it no longer exists"
 	}
 	return "its refreshes were refused"
 }
@@ -138,7 +141,7 @@ func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (C
 	case len(r.State.Projects) == 1 && r.State.Projects[0].Policy.Unset:
 		return Check{Status: Warn, Detail: cmp.Or(r.SingleProjectLabel, r.label(r.State.Projects[0])) + " has no collection policy", Fix: NoPolicyStep}, nil
 	}
-	return Check{Status: Warn, Detail: where + ": your project does not collect it, so nothing here is collected"}, nil
+	return Check{Status: Warn, Detail: where + ": your policy does not collect it, so nothing here is collected"}, nil
 }
 
 func routedProjectID(r Routing, project *routing.Project, now time.Time) string {

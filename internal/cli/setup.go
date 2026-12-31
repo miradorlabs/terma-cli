@@ -47,41 +47,39 @@ func (app *App) newSetupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "setup",
 		Aliases: []string{"login"},
-		Short:   "Sign in, load your personal workspace, choose coding agents, and write hooks",
+		Short:   "Sign in, load your user profile, choose coding agents, and write hooks",
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead). On a
      remote machine, --device-auth prints a URL to open in a browser on any
      device and reads the 6-character code that page shows, typed into this
      terminal within 15 minutes.
-  2. Finds your personal organization and its default project; without them it
-     stops and nothing is set up. If you also belong to other organizations or
-     have other projects, it warns that session data goes to your personal
-     project only.
-  3. Fetches your project's collection policy.
+  2. Finds your user profile, which your session data goes to; without one it
+     stops and nothing is set up.
+  3. Fetches your collection policy.
   4. Records which coding agents you work with.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
      the background (--relay-service off: started on demand instead).
-  6. Writes the agents' machine-wide hooks, so a session in a repository the policy
-     lists is collected for your project, and nothing anywhere else. git's
-     configuration is not touched: where the policy asks for commit stamping, the
-     first agent session in such a repository installs three hooks in its own
-     .git/hooks, chaining to any hook already there. Nothing is written into a
-     repository's working tree or committed files.
+  6. Writes the agents' machine-wide hooks, so the sessions your policy allows are
+     collected for your user profile, and nothing else. git's configuration is not
+     touched: where the policy asks for commit stamping, the first agent session in
+     such a repository installs three hooks in its own .git/hooks, chaining to any
+     hook already there. Nothing is written into a repository's working tree or
+     committed files.
 
-Run it again any time: it reuses a working sign-in, refreshes your project's policy,
+Run it again any time: it reuses a working sign-in, refreshes your policy,
 and --relay-addr moves the relay off a port another program holds.
 
 With TERMA_API_KEY set to a project server key (Ingest permission), setup signs in with
-the key instead, with no browser: it sets up the key's own project, so --org and --project
-take only that organization's and project's ids. Nothing else needs TERMA_API_KEY
-afterwards, but setup itself does: run it again with the key set, or with a new key to
-rotate it.`,
+the key instead, with no browser: it sets up the key's own project, so --project takes
+only that project's id. Nothing else needs TERMA_API_KEY afterwards, but setup itself
+does: run it again with the key set, or with a new key to rotate it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runSetup(cmd, f) },
 	}
 	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
-	cmd.Flags().StringVar(&f.org, "org", "", "your personal organization, by name or id (setup refuses any other)")
+	cmd.Flags().StringVar(&f.org, "org", "", "the account to set up, by name or id (setup refuses any other)")
+	_ = cmd.Flags().MarkHidden("org")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
 	cmd.Flags().BoolVar(&f.deviceAuth, "device-auth", false, "sign in from a browser on another device: print the sign-in URL and read the 6-character code it shows, typed here")
 	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
@@ -89,7 +87,7 @@ rotate it.`,
 	cmd.Flags().StringVar(&f.relayAddr, "relay-addr", "", "move the local relay to this loopback address (default "+claim.DefaultAddr+", or the one recorded)")
 	cmd.Flags().BoolVarP(&f.verbose, "verbose", "v", false, "show each step and what it wrote")
 	cmd.Flags().BoolVar(&f.insecureStorage, "insecure-storage", false, "save credentials in plain text instead of the system keychain")
-	cmd.Flags().StringVar(&f.managedConfig, "managed-config", "", "write the machine-wide hooks as managed configuration into this directory, for your organization to deploy, and exit")
+	cmd.Flags().StringVar(&f.managedConfig, "managed-config", "", "write the machine-wide hooks as managed configuration into this directory, for an administrator to deploy, and exit")
 	cmd.Flags().StringVar(&f.managedTerma, "managed-terma", "$HOME/.local/bin/terma", "with --managed-config: where terma is installed on the machines")
 	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --project ids)")
 	_ = cmd.Flags().MarkHidden("desktop-grant")
@@ -191,7 +189,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			if err == nil {
 				fmt.Fprintln(out)
-				ui.Summary("Signed in", signedInAs(cfg, ws.org))
+				ui.Summary("Signed in", signedInAs(cfg))
 				if notice := ws.routingNotice(); notice != "" {
 					if !f.desktopGrant {
 						sp.Stop()
@@ -215,7 +213,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err != nil {
 				return nil, err
 			}
-			phase("Applying your project's policy…")
+			phase("Applying your policy…")
 			return names, nil
 		},
 		Recorded: func(names []string) {
@@ -298,9 +296,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	if errors.Is(err, errCancelled) {
 		switch {
 		case project != "":
-			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", project)
+			fmt.Fprintln(out, "Cancelled; your sign-in and chosen agents stay recorded. Run `terma setup` again to finish.")
 		case recorded:
-			fmt.Fprintln(out, "Cancelled before a project was selected; the agents above stay recorded.")
+			fmt.Fprintln(out, "Cancelled before setup finished; the agents above stay recorded.")
 		default:
 			fmt.Fprintln(out, "Cancelled. Nothing was recorded.")
 		}

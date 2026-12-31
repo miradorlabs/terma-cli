@@ -16,11 +16,11 @@ func TestSendingToGroupsProjectsByOrganization(t *testing.T) {
 		{org: "Terma Demo", project: "Demo"},
 		{org: "Mirador Dev", project: "Platform"},
 	})
-	want := "Mirador Dev › Engineering, Platform\nTerma Demo › Demo\nYou › Personal"
+	want := "Mirador Dev › Engineering, Platform\nTerma Demo › Demo\nyour user profile"
 	if got != want {
 		t.Errorf("sendingTo = %q, want %q", got, want)
 	}
-	if got := sendingTo([]orgProject{{personal: true}}); got != "You › Personal" {
+	if got := sendingTo([]orgProject{{personal: true}}); got != "your user profile" {
 		t.Errorf("personal only = %q", got)
 	}
 }

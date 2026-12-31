@@ -40,7 +40,7 @@ type OrgAccessLostError struct {
 
 func (e *OrgAccessLostError) Error() string {
 	if e.Detail == "" {
-		return "organization is no longer accessible (ORG_NOT_ACCESSIBLE)"
+		return "your account no longer has access (ORG_NOT_ACCESSIBLE)"
 	}
 	return e.Detail
 }

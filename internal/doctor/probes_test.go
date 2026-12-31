@@ -108,7 +108,7 @@ func TestDoctorTellsALockedKeychainFromNoSignIn(t *testing.T) {
 	for cred, want := range map[Credential]string{
 		{Email: "dev@example.com", OrganizationID: "org_a"}:                   "credentials in the system keychain",
 		{Email: "dev@example.com", OrganizationID: "org_a", InFile: true}:     "credentials in plain text",
-		{Email: "dev@example.com", OrganizationID: "org_a", ViaDesktop: true}: "dev@example.com in org_a, signed in through Terma Desktop, credentials in the system keychain",
+		{Email: "dev@example.com", OrganizationID: "org_a", ViaDesktop: true}: "dev@example.com, signed in through Terma Desktop, credentials in the system keychain",
 	} {
 		probe := func() (Credential, error) { return cred, nil }
 		if c := check(Run(t.Context(), env(t, Probes{Credential: probe, Spool: func() SpoolState { return SpoolState{} }}), Progress{}), KeyAuth); c.Status != Pass || !strings.Contains(c.Detail, want) {
@@ -244,7 +244,7 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 	}{
 		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the project's repositories"},
 		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to the project in the Terma web app"},
-		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project chosen at setup (p9)"},
+		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project recorded at setup (p9)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true} }})
@@ -269,6 +269,8 @@ func TestProjectLabel(t *testing.T) {
 		{"named", config.Config{Project: id, ProjectName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
 		{"off production", config.Config{Project: id, ProjectName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
 		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
+		{"a person's own sign-in", config.Config{Project: id, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
+		{"a server key's project named Personal", config.Config{Project: id, ProjectName: "Personal", OrganizationName: "Acme", ServerKeySignIn: true}, `project "Personal" (aaaaaaaa) in Acme`},
 		{"no project", config.Config{}, "your project"},
 	} {
 		if c.name != "no project" {
@@ -347,7 +349,7 @@ func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 	}{
 		{config.Config{ProjectID: "p9", ProjectName: "Engineering", Policy: config.Policy{DefaultProjectID: "p9"}}, "report to Engineering"},
 		{config.Config{ProjectID: "p1", ProjectName: "Other", Policy: config.Policy{DefaultProjectID: "p9"}}, "setup (p9)"},
-		{config.Config{}, "the project chosen at setup"},
+		{config.Config{}, "the project recorded at setup"},
 	} {
 		if got := GlobalDestination(&tc.cfg); !strings.HasSuffix(got, tc.want) {
 			t.Errorf("GlobalDestination(%+v) = %q, want suffix %q", tc.cfg, got, tc.want)
@@ -572,7 +574,7 @@ func TestARetiredDeliveryIsNoRefusedKey(t *testing.T) {
 func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 	t.Parallel()
 	signIn := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, SignInRefused: true})
-	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "organization") {
+	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "your account still has access") {
 		t.Errorf("a refused sign-in's fix = %q", signIn)
 	}
 	if token := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, TokenRefused: true}); strings.Contains(token, "key") || !strings.Contains(token, "terma login") {

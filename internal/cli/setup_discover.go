@@ -19,10 +19,10 @@ type setupDiscovery struct {
 
 func matchSetupWorkspace(ws workspace, wantOrg orgRef, wantProject string) error {
 	if !wantOrg.empty() && !wantOrg.names(ws.org) {
-		return fmt.Errorf("--org %s is not your personal organization (%s)", wantOrg, cmp.Or(ws.org.Name, ws.org.ID))
+		return fmt.Errorf("--org %s is not the account you are signed in to (%s)", wantOrg, cmp.Or(ws.org.Name, ws.org.ID))
 	}
 	if wantProject != "" && wantProject != ws.project.ID {
-		return fmt.Errorf("project %s is not your personal workspace's project (%s)", wantProject, ws.project.ID)
+		return fmt.Errorf("project %s is not your user profile's (%s)", wantProject, ws.project.ID)
 	}
 	return nil
 }
@@ -34,7 +34,7 @@ func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *aut
 	}
 	pol, err := app.fetchSetupPolicy(ctx, cfg, cred, ws)
 	if err != nil {
-		return nil, fmt.Errorf("read your project's collection policy: %w", err)
+		return nil, fmt.Errorf("read your collection policy: %w", err)
 	}
 	disc.project = routing.Project{
 		OrganizationID: ws.org.ID,

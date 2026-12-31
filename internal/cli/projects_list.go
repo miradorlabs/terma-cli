@@ -50,13 +50,11 @@ type projectRow struct {
 	Unreadable   string               `json:"unreadable,omitempty"`
 }
 
-const personalLabel = "Personal"
-
 const projectNamesDir = "project-names"
 
 const (
 	personalCollects    = "everything"
-	orgInaccessibleNote = "you no longer have access to this organization"
+	orgInaccessibleNote = "your account no longer has access to it"
 )
 
 func collectsSummary(pol config.Policy, personal bool) string {
@@ -161,7 +159,7 @@ func (v *projectsView) org(id string, names projectNames) *orgRow {
 
 func projectLabel(names projectNames, t routing.Project) string {
 	if t.Personal {
-		return personalLabel
+		return doctor.UserProfile
 	}
 	return orgProjectLabel(names.Orgs[t.OrganizationID], cmp.Or(names.Projects[t.ProjectID], t.ProjectID))
 }
@@ -185,7 +183,7 @@ func sendingTo(projects []orgProject) string {
 		lines = append(lines, o+" › "+strings.Join(byOrg[o], ", "))
 	}
 	if personal {
-		lines = append(lines, "You › "+personalLabel)
+		lines = append(lines, doctor.UserProfile)
 	}
 	return strings.Join(lines, "\n")
 }

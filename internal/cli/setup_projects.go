@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -41,7 +42,7 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 		}
 		primary, accountSwitched = committedPrimary(committed, target), switched
 		ws := disc.workspace
-		if err := app.recordSetupProject(cfg, account, primary.OrganizationID, ws.org.Name, primary.ProjectID, personalLabel); err != nil {
+		if err := app.recordSetupProject(cfg, account, primary.OrganizationID, ws.org.Name, primary.ProjectID, config.PersonalProjectName); err != nil {
 			return err
 		}
 		names := loadProjectNames(app.stateDir, cfg.ProfileName)
@@ -58,8 +59,9 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 			daemon.Stop(dir)
 		}
 	}
-	ui.policyFetched(personalLabel, primary.Policy)
-	return primary.Policy, personalLabel, nil
+	ui.Summary("Sending to", doctor.UserProfile)
+	ui.policyFetched("", primary.Policy)
+	return primary.Policy, doctor.UserProfile, nil
 }
 
 func (app *App) gateRoutingActivation() error {

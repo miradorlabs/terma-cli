@@ -422,10 +422,9 @@ func (app *App) withKeychainHint(errOut io.Writer, fn func() error) error {
 	return err
 }
 
-func signedInAs(cfg *config.Config, org organization) string {
-	who := "signed in"
+func signedInAs(cfg *config.Config) string {
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
-		who = cred.UserEmail
+		return cred.UserEmail
 	}
-	return who + " (" + cmp.Or(org.Name, org.ID) + ")"
+	return "signed in"
 }

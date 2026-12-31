@@ -21,7 +21,14 @@ const (
 	olderLeftAsIs = "The previous terma's setup on this machine was left as it was, but this version does not record with it until `terma setup` succeeds."
 )
 
+// desktopRefusal opens every refusal Terma Desktop must recognize: it matches this text.
+const desktopRefusal = "this account is not compatible with this version of Terma CLI: "
+
 type incompatibleError struct{ msg string }
+
+func (e *incompatibleError) forDesktop() string {
+	return desktopRefusal + strings.TrimPrefix(e.msg, desktopRefusal)
+}
 
 func (e *incompatibleError) Error() string { return e.msg }
 
@@ -38,10 +45,10 @@ func (app *App) nothingWasSetUp(err error) error {
 }
 
 var (
-	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace yet: sign in to Terma on the web to create it, then run `terma setup` again."}
-	errNoDefaultProject    = &incompatibleError{"your personal workspace has no default project yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
-	errManyPersonal        = &incompatibleError{"this account is not compatible with this version of Terma CLI: it has more than one personal workspace, which should not happen. Contact Terma support."}
-	errManyDefaultProjects = &incompatibleError{"this account is not compatible with this version of Terma CLI: its personal workspace has more than one default project, which should not happen. Contact Terma support."}
+	errNoPersonalWorkspace = &incompatibleError{"your account has no user profile yet: sign in to Terma on the web to create it, then run `terma setup` again."}
+	errNoDefaultProject    = &incompatibleError{"your user profile is not ready yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
+	errManyPersonal        = &incompatibleError{desktopRefusal + "it has more than one user profile, which should not happen. Contact Terma support."}
+	errManyDefaultProjects = &incompatibleError{desktopRefusal + "its user profile is set up twice, which should not happen. Contact Terma support."}
 )
 
 func personalOrganization(orgs []organization) (organization, error) {
@@ -77,23 +84,16 @@ func defaultProject(projects []project) (project, error) {
 }
 
 func (ws workspace) routingNotice() string {
-	var also []string
-	if ws.otherOrgs > 0 {
-		also = append(also, fmt.Sprintf("belong to %d other organization%s", ws.otherOrgs, plural(ws.otherOrgs)))
-	}
-	if ws.otherProjects > 0 {
-		also = append(also, fmt.Sprintf("have %d other project%s in your personal workspace", ws.otherProjects, plural(ws.otherProjects)))
-	}
-	if len(also) == 0 {
+	if ws.otherOrgs == 0 && ws.otherProjects == 0 {
 		return ""
 	}
-	return "you also " + strings.Join(also, " and ") + ".\nThis version of Terma CLI sends session data to your personal project only."
+	return "this version of Terma CLI sends session data to your user profile only."
 }
 
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {
 	orgs, err := fetchOrganizations(ctx, client)
 	if err != nil {
-		return workspace{}, fmt.Errorf("list your organizations: %w", err)
+		return workspace{}, fmt.Errorf("look up your account: %w", err)
 	}
 	org, err := personalOrganization(orgs)
 	if err != nil {
@@ -101,7 +101,7 @@ func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) 
 	}
 	projects, err := fetchProjects(ctx, client, org.ID)
 	if err != nil {
-		return workspace{}, fmt.Errorf("list your projects: %w", err)
+		return workspace{}, fmt.Errorf("look up your user profile: %w", err)
 	}
 	p, err := defaultProject(projects)
 	if err != nil {

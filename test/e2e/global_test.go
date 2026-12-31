@@ -28,7 +28,7 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 		blockChecks(t, "Terma setup did not confirm global mode")
 		t.Fatalf("setup did not enter global mode:\n%s", out)
 	}
-	if !strings.Contains(oneLine(out), "this machine reported to your organization") {
+	if !strings.Contains(oneLine(out), "this machine reported to Terma") {
 		blockChecks(t, "Terma setup did not report a check-in")
 		t.Errorf("setup did not report its check-in:\n%s", out)
 	}
