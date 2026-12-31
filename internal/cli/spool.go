@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -111,11 +112,11 @@ policy withholds or no longer collects.`,
 				fmt.Fprintf(out, "Skipped: backing off until %s after an earlier failure (use --force to retry now).\n", res.NextAttempt.Local().Format(time.Kitchen))
 				return exitWith(ExitBackoff)
 			}
-			fix := "terma setup"
+			fix, routes := "terma setup", &doctor.Routing{}
 			if cfg, err := app.loadConfig(); err == nil {
-				fix = app.signInFix(cfg)
+				fix, routes = app.signInFix(cfg), app.routingFacts(cfg)
 			}
-			delivered, undelivered := describeFlush(res, fix)
+			delivered, undelivered := describeFlush(res, fix, routes.NameOf)
 			fmt.Fprintf(out, "Flushed %s.\n", strings.Join(append([]string{delivered}, undelivered...), ", "))
 			if res.Err != nil {
 				return res.Err
@@ -134,7 +135,7 @@ policy withholds or no longer collects.`,
 	return cmd
 }
 
-func describeFlush(res delivery.Result, signInFix string) (delivered string, undelivered []string) {
+func describeFlush(res delivery.Result, signInFix string, nameOf func(projectID string) string) (delivered string, undelivered []string) {
 	delivered = fmt.Sprintf("%d event%s", res.Sent, plural(res.Sent))
 	if forSignIn := res.Held - res.Blocked - res.Unrouted; forSignIn > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("holding %d for a sign-in that may send them (run `%s`)", forSignIn, signInFix))
@@ -150,11 +151,11 @@ func describeFlush(res delivery.Result, signInFix string) (delivered string, und
 	}
 	for _, f := range res.Failures {
 		if !f.RetryAt.IsZero() {
-			undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", f.ProjectID, f.RetryAt.Local().Format(time.Kitchen)))
+			undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", nameOf(f.ProjectID), f.RetryAt.Local().Format(time.Kitchen)))
 		}
 	}
 	for _, w := range res.Waiting {
-		undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", w.ProjectID, w.RetryAt.Local().Format(time.Kitchen)))
+		undelivered = append(undelivered, fmt.Sprintf("retrying %s after %s", nameOf(w.ProjectID), w.RetryAt.Local().Format(time.Kitchen)))
 	}
 	if res.Expired > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("expired %d past the spool's age limit", res.Expired))

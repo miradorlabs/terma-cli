@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
@@ -293,22 +294,10 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
 	}
 }
 
-func TestProjectName(t *testing.T) {
+func TestAPersonsDestinationIsTheirUserProfile(t *testing.T) {
 	t.Parallel()
-	for _, tc := range [][3]string{
-		{"Mirador Dev", "Engineering", "Mirador Dev › Engineering"},
-		{"Terma Demo", "Demo", "Terma Demo"},
-		{"Acme", "Default", "Acme"},
-		{"Acme", "Acme Web", "Acme Web"},
-		{"Beta Labs", "Beta Core", "Beta Core"},
-		{"", "Core", "Core"},
-	} {
-		if got := ProjectName(tc[0], tc[1]); got != tc[2] {
-			t.Errorf("ProjectName(%q, %q) = %q, want %q", tc[0], tc[1], got, tc[2])
-		}
-	}
 	r := routedFixture(t)
-	if got := r.label(r.State.Projects[1]); got != UserProfile {
+	if got := r.label(r.State.Projects[1]); got != destination.UserProfile {
 		t.Errorf("personal label = %q", got)
 	}
 }

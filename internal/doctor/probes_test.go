@@ -244,7 +244,7 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 	}{
 		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in your policy's repositories"},
 		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to your collection policy in the Terma web app"},
-		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project recorded at setup (p9)"},
+		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "its sessions report to project p9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true} }})
@@ -255,31 +255,6 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 				t.Fatalf("repository = %+v, want %s with %q", c, tc.want, tc.text)
 			}
 		})
-	}
-}
-
-func TestProjectLabel(t *testing.T) {
-	t.Parallel()
-	const id, other = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
-	for _, c := range []struct {
-		name string
-		cfg  config.Config
-		want string
-	}{
-		{"named", config.Config{Project: id, ProjectName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
-		{"off production", config.Config{Project: id, ProjectName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
-		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
-		{"a person's own sign-in", config.Config{Project: id, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
-		{"a person's own sign-in, under --project", config.Config{Project: id, ProjectID: other, ProjectName: config.PersonalProjectName, OrganizationName: "Acme"}, UserProfile},
-		{"a server key's project named Personal", config.Config{Project: id, ProjectName: "Personal", OrganizationName: "Acme", ServerKeySignIn: true}, `project "Personal" (aaaaaaaa) in Acme`},
-		{"no project", config.Config{}, "this machine"},
-	} {
-		if c.name != "no project" {
-			c.cfg.Policy = config.Policy{ProjectID: id}
-		}
-		if got := ProjectLabel(&c.cfg); got != c.want {
-			t.Errorf("%s: ProjectLabel = %q, want %q", c.name, got, c.want)
-		}
 	}
 }
 
@@ -339,22 +314,6 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 				t.Fatalf("%s mode: asks for the list = %v, rows %v", mode, asks, rep.Rows)
 			}
 		})
-	}
-}
-
-func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		cfg  config.Config
-		want string
-	}{
-		{config.Config{ProjectID: "p9", ProjectName: "Engineering", Policy: config.Policy{DefaultProjectID: "p9"}}, "report to Engineering"},
-		{config.Config{ProjectID: "p1", ProjectName: "Other", Policy: config.Policy{DefaultProjectID: "p9"}}, "setup (p9)"},
-		{config.Config{}, "the project recorded at setup"},
-	} {
-		if got := GlobalDestination(&tc.cfg); !strings.HasSuffix(got, tc.want) {
-			t.Errorf("GlobalDestination(%+v) = %q, want suffix %q", tc.cfg, got, tc.want)
-		}
 	}
 }
 

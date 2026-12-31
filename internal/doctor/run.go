@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -316,10 +317,14 @@ func (d *run) eventSpool() Check {
 }
 
 func (d *run) destination() string {
-	if d.cfg.SendsToUserProfile() && d.projectID == d.cfg.Project {
-		return UserProfile
+	if d.env.Routing != nil {
+		for _, t := range d.env.Routing.State.Projects {
+			if t.ProjectID == d.projectID {
+				return d.env.Routing.label(t)
+			}
+		}
 	}
-	return cmp.Or(d.cfg.ProjectName, d.projectID)
+	return destination.Resolved(d.cfg, d.projectID).Name()
 }
 
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {

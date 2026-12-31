@@ -18,7 +18,7 @@ type setupDiscovery struct {
 
 func matchSetupWorkspace(ws workspace, wantOrg orgRef, wantProject string) error {
 	if !wantOrg.empty() && !wantOrg.names(ws.org) {
-		return fmt.Errorf("--org %s is not the account you are signed in to", wantOrg)
+		return fmt.Errorf("--org %s does not match your user profile", wantOrg)
 	}
 	if wantProject != "" && wantProject != ws.project.ID {
 		return fmt.Errorf("--project %s does not match your user profile", wantProject)

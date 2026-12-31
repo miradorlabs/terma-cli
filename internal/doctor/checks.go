@@ -3,11 +3,11 @@ package doctor
 import (
 	"cmp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -43,16 +43,7 @@ func UserHooksCheck(reg *agents.Registry, mine []string) (Check, bool) {
 }
 
 func GlobalDestination(cfg *config.Config) string {
-	id := cmp.Or(cfg.Policy.DefaultProjectID, cfg.ProjectID)
-	switch {
-	case cfg.SendsToUserProfile() && (id == "" || id == cfg.Project):
-		return "its sessions report to " + UserProfile
-	case id != "" && id == cfg.ProjectID && cfg.ProjectName != "":
-		return "its sessions report to " + cfg.ProjectName
-	case id != "":
-		return "its sessions report to the project recorded at setup (" + id + ")"
-	}
-	return "its sessions report to the project recorded at setup"
+	return "its sessions report to " + destination.Resolved(cfg, cmp.Or(cfg.Policy.DefaultProjectID, cfg.ProjectID)).Detail()
 }
 
 func CommitHooksCheck(v CommitHooks) Check {
@@ -160,7 +151,7 @@ func HarnessCheck(reg *agents.Registry, verdicts []HarnessVerdict, otlpURL, proj
 		installed = append(installed, v.DisplayName)
 		switch v.Route {
 		case RouteOtherProject:
-			return Check{Status: Fail, Detail: v.DisplayName + " reports to project " + v.OtherProject + ", not " + projectID, Fix: "terma setup"}
+			return Check{Status: Fail, Detail: v.DisplayName + " reports to another destination (" + v.OtherProject + ") than the one set up here", Fix: "terma setup"}
 		case RouteGlobal:
 			connected = append(connected, v.DisplayName)
 		case RouteRepoDecides:
@@ -280,27 +271,6 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 const NoRepositoriesStep = "List repositories in the Terma web app; until then, nothing is collected."
 
 const NoPolicyStep = "Set up your collection policy in the Terma web app; until then, nothing is collected."
-
-func ProjectLabel(cfg *config.Config) string {
-	id := cfg.Policy.Project()
-	if cfg.SendsToUserProfile() && (id == "" || id == cfg.Project) {
-		return UserProfile
-	}
-	if id == "" {
-		return "this machine"
-	}
-	label := "project " + id
-	if cfg.ProjectName != "" && cfg.Project == id {
-		label = "project " + strconv.Quote(cfg.ProjectName) + " (" + id[:min(len(id), 8)] + ")"
-	}
-	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
-		label += " in " + org
-	}
-	if cfg.Environment != "" && cfg.Environment != config.EnvProd {
-		label += " (" + cfg.Environment + ")"
-	}
-	return label
-}
 
 func NothingCollectedStep(p config.Policy) string {
 	if p.Unset {

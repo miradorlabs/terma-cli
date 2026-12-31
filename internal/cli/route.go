@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -198,7 +199,7 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 			OrganizationID:   t.OrganizationID,
 			OrganizationName: names.Orgs[t.OrganizationID],
 			Personal:         t.Personal,
-			Label:            projectLabel(names, t),
+			Label:            names.destination(t).Name(),
 		}
 		if d.Outcome == routing.Hold {
 			v.Fix = routeHoldFix(d, serverKey)
@@ -234,7 +235,7 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 	case v.Outcome == routing.Hold && v.Project != nil && v.Blocked == routing.SignInNeeded:
 		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but needs you to sign in again\n", v.Project.Label)
 	case v.Outcome == routing.Hold && v.Project != nil && (v.Blocked == routing.Suspended || v.Blocked == routing.Refused):
-		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s (%s)\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "), routeRefusalWords(v.LastError))
+		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s (%s)\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "), destination.Problem(v.LastError))
 	case v.Outcome == routing.Hold && v.Project != nil:
 		fmt.Fprintf(w, "Goes to:   held, then dropped: %s would collect it, but is %s\n", v.Project.Label, strings.ReplaceAll(string(v.Blocked), "_", " "))
 	default:
@@ -250,16 +251,6 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 		fmt.Fprintf(w, "Fix:       %s\n", v.Fix)
 	}
 	fmt.Fprintf(w, "Unknown:   %s\n", v.Unknown)
-}
-
-func routeRefusalWords(c routing.ErrorClass) string {
-	switch c {
-	case routing.OrgAccessLost:
-		return orgInaccessibleNote
-	case routing.Terminal:
-		return "Terma could not find it"
-	}
-	return "its refreshes were refused"
 }
 
 func unknownRule(st routing.State, now time.Time, serverKey bool) string {

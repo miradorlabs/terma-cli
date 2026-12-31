@@ -668,7 +668,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 		"late ORG_NOT_ACCESSIBLE on project B": {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
-				"Skipped sessions: org_access_lost=1\n" +
+				"Skipped sessions: access_lost=1\n" +
 				"Upload issues:\n" +
 				"  - project-b (1 skipped): you do not have access (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
 			textStderr: "Checking project-a (1 session(s))...\n" +

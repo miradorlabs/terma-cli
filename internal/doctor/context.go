@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -61,7 +62,7 @@ func RepositoryVerdict(env Env, now time.Time) Check {
 	if env.RepoErr == nil && pol.Global() {
 		return unlessCaptureOff(pol, Check{Status: Pass, Detail: "every session, in global mode: " + GlobalDestination(env.Config)})
 	}
-	return unlessCaptureOff(pol, RepositoryCheck(pol, ProjectLabel(env.Config), env.GitDir, env.RepoErr))
+	return unlessCaptureOff(pol, RepositoryCheck(pol, destination.Resolved(env.Config, env.Config.Policy.Project()).Detail(), env.GitDir, env.RepoErr))
 }
 
 func InContext(c Check) bool { return c.Key == KeyProjects || c.Key == KeyProject }

@@ -395,7 +395,7 @@ func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool, ke
 		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", relocated)
 	}
 	if moved != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", moved)
+		fmt.Fprintf(ui.Detail(), "  could not move the server keys: %v\n", moved)
 	}
 }
 
@@ -426,5 +426,5 @@ func signedInAs(cfg *config.Config) string {
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
 		return cred.UserEmail
 	}
-	return "signed in"
+	return "your account"
 }

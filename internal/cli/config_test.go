@@ -57,7 +57,7 @@ func TestConfigProfilesNameAPersonsDestination(t *testing.T) {
 		}
 	}
 	out, err := runTerma(t, "config", "profiles", "-o", "table")
-	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci › Personal") || strings.Contains(out, "org-mine") {
+	if err != nil || !strings.Contains(out, "your user profile") || !strings.Contains(out, "org-ci › Personal") || !strings.Contains(out, "SAVED DESTINATION") || strings.Count(out, "(nothing is sent now)") != 2 || strings.Contains(out, "org-mine") {
 		t.Fatalf("config profiles: %v\n%s", err, out)
 	}
 	out, err = runTerma(t, "config", "profiles", "-o", "csv")
@@ -77,13 +77,14 @@ func TestConfigShowSaysWhereDataGoes(t *testing.T) {
 		name, key, want, unwanted string
 		args                      []string
 	}{
-		{"a person", "", "your user profile", "Acme", []string{"-o", "table"}},
-		{"a person's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv"}},
-		{"a server key", "ter_srv_x", "TERMA_API_KEY", "your user profile", []string{"-o", "table"}},
-		{"another project", "", "p2", "your user profile", []string{"-o", "table", "--project", "p2"}},
-		{"the saved project named", "", "p1", "your user profile", []string{"-o", "table", "--project", "p1"}},
-		{"another project hides the saved organization", "", "p2", "Acme", []string{"-o", "table", "--project", "p2"}},
-		{"another project's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "sends to", []string{"-o", "csv", "--project", "p2"}},
+		{"never signed in", "", "saved destination:  your user profile (nothing is sent now)", "Acme", []string{"-o", "table"}},
+		{"never signed in, account", "", "not signed in", "cli token", []string{"-o", "table"}},
+		{"a person's csv keeps its rows", "", "organization,Acme\nproject,Personal\nauth,cli token\n", "saved destination", []string{"-o", "csv"}},
+		{"a server key in the environment", "ter_srv_x", "saved destination:  your user profile", "Acme", []string{"-o", "table"}},
+		{"another project", "", "requested project:  p2", "Acme", []string{"-o", "table", "--project", "p2"}},
+		{"another project keeps the saved destination", "", "saved destination:  your user profile", "Acme", []string{"-o", "table", "--project", "p2"}},
+		{"the saved project named", "", "requested project:  p1", "Acme", []string{"-o", "table", "--project", "p1"}},
+		{"another project's csv keeps its rows", "", "organization,Acme\nproject,Personal\n", "saved destination", []string{"-o", "csv", "--project", "p2"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TERMA_API_KEY", tc.key)

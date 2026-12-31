@@ -254,14 +254,14 @@ func (s State) Project(id string) (Project, bool) {
 
 func (s *State) Select(t Project) (string, error) {
 	if t.Policy.FetchedAt.IsZero() || t.OrganizationID == "" || !t.owns(t.Policy) {
-		return "", errors.New("a project is selected only with its organization and its own validated policy")
+		return "", errors.New("a destination is selected only with its own validated policy")
 	}
 	if t.Policy.Global() && !t.Personal {
 		return "", errors.New("only a user profile's policy may collect everything")
 	}
 	for _, have := range s.Projects {
 		if have.ProjectID == t.ProjectID {
-			return "", fmt.Errorf("project %s is already selected", t.ProjectID)
+			return "", fmt.Errorf("destination %s is already selected", t.ProjectID)
 		}
 		if t.Personal && have.Personal {
 			return "", errors.New("only one user profile can be selected")
@@ -302,13 +302,13 @@ func (s State) check() error {
 	for i, t := range s.Projects {
 		switch {
 		case t.EnrollmentID == "" || seen[t.EnrollmentID]:
-			return fmt.Errorf("project %d has a missing or repeated enrollment", i)
+			return fmt.Errorf("destination %d has a missing or repeated enrollment", i)
 		case t.Personal && i != len(s.Projects)-1:
 			return errors.New("the user profile must be last")
 		case t.Policy.Global() && !t.Personal:
-			return fmt.Errorf("project %s collects everything but is not a user profile", t.ProjectID)
+			return fmt.Errorf("destination %s collects everything but is not a user profile", t.ProjectID)
 		case !t.owns(t.Policy):
-			return fmt.Errorf("project %s holds a policy meant for somewhere else", t.ProjectID)
+			return fmt.Errorf("destination %s holds a policy meant for somewhere else", t.ProjectID)
 		}
 		seen[t.EnrollmentID] = true
 	}

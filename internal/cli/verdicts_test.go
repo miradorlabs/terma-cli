@@ -176,8 +176,8 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "reports to another project",
 			facts: doctor.HarnessFacts{Status: other}, bound: true,
 			route:        doctor.RouteOtherProject,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to project " + elsewhere + ", not " + project,
-			status: "→ reporting to project " + elsewhere + ", not this one — run `terma setup`", statusOK: false,
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to another destination (" + elsewhere + ") than the one set up here",
+			status: "→ reporting to another destination (" + elsewhere + ") — run `terma setup`", statusOK: false,
 		},
 		{
 			name:  "routing not live, but the repository's policy makes it send",

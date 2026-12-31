@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -409,15 +408,6 @@ func (app *App) loadConfig() (*config.Config, error) {
 
 func (app *App) resolveFormat() (output.Format, error) {
 	return output.Resolve(app.flags.output)
-}
-
-func (app *App) loadProjectConfig() (*config.Config, error) {
-	cfg, err := app.loadConfig()
-	if err != nil {
-		return nil, err
-	}
-	cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
-	return cfg, nil
 }
 
 func (app *App) newClient(cfg *config.Config) (*api.Client, error) {

@@ -6,10 +6,12 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -49,10 +51,12 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 		Short: "Show the resolved configuration",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := app.loadProjectConfig()
+			cfg, err := app.loadConfig()
 			if err != nil {
 				return err
 			}
+			override := cfg.ProjectID
+			cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
 			format, err := app.resolveFormat()
 			if err != nil {
 				return err
@@ -91,18 +95,33 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
 			}
-			switch {
-			case format == output.FormatTable && app.flags.projectID != "":
-				rows = append(rows, [2]string{"project", app.flags.projectID})
-			case format == output.FormatTable && cfg.APIKey == "" && cfg.SendsToUserProfile():
-				rows = append(rows, [2]string{"sends to", doctor.UserProfile})
-			default:
+			if format == output.FormatTable {
+				routes := app.routingFacts(cfg)
+				rows = append(rows, [2]string{"saved destination", destination.Resolved(cfg, cfg.Project).SavedAs(app.sending(cfg, routes))})
+				if override != "" {
+					rows = append(rows, [2]string{"requested project", override})
+				}
+				if cfg.APIKey == "" && !cfg.ServerKeySignIn && routes.ActiveAccount == "" {
+					authMode = "not signed in"
+				}
+			} else {
 				rows = append(rows, [2]string{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
 					[2]string{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)})
 			}
 			return output.KeyValues(cmd.OutOrStdout(), format, append(rows, [2]string{"auth", authMode}), view)
 		},
 	}
+}
+
+func (app *App) sending(cfg *config.Config, routes *doctor.Routing) bool {
+	return routes.Sending(time.Now()) && (!cfg.ServerKeySignIn || app.storedKeys("", cfg.Project) != "")
+}
+
+func (app *App) savedDestination(name string, p *config.Profile) string {
+	overrides := app.configOverrides()
+	overrides.Profile = name
+	cfg, err := config.Load(app.dir, app.stateDir, overrides)
+	return destination.Saved(p).SavedAs(err == nil && app.sending(cfg, app.routingFacts(cfg)))
 }
 
 func (app *App) newConfigProfilesCommand() *cobra.Command {
@@ -121,9 +140,9 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				return err
 			}
 
-			destination := "ORGANIZATION"
+			header := "ORGANIZATION"
 			if format == output.FormatTable {
-				destination = "SENDS TO"
+				header = "SAVED DESTINATION"
 			}
 			rows := make([][]string, 0, len(file.Profiles))
 			for _, name := range slices.Sorted(maps.Keys(file.Profiles)) {
@@ -132,19 +151,15 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 					marker = "*"
 				}
 				p := file.Profiles[name]
-				sendsTo := cmp.Or(p.OrganizationName, p.OrganizationID)
-				switch {
-				case format != output.FormatTable:
-				case p.SendsToUserProfile():
-					sendsTo = doctor.UserProfile
-				case p.Project != "":
-					sendsTo = doctor.ProjectName(sendsTo, cmp.Or(p.ProjectName, p.Project))
+				value := cmp.Or(p.OrganizationName, p.OrganizationID)
+				if format == output.FormatTable {
+					value = app.savedDestination(name, p)
 				}
-				rows = append(rows, []string{marker, name, sendsTo})
+				rows = append(rows, []string{marker, name, value})
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", destination},
+				Headers: []string{"", "PROFILE", header},
 				Rows:    rows,
 			}, file)
 		},

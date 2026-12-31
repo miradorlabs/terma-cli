@@ -194,9 +194,9 @@ func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 		unnamed bool
 		want    string
 	}{
-		{orgB().ID, false, "--org " + orgB().ID + " is not the account you are signed in to"},
-		{orgB().ID, true, "--org " + orgB().ID + " is not the account you are signed in to"},
-		{"Beta Labs", false, "--org Beta Labs is not the account you are signed in to"},
+		{orgB().ID, false, "--org " + orgB().ID + " does not match your user profile"},
+		{orgB().ID, true, "--org " + orgB().ID + " does not match your user profile"},
+		{"Beta Labs", false, "--org Beta Labs does not match your user profile"},
 		{"acme", false, ""},
 		{orgA().ID, false, ""},
 	} {

@@ -108,12 +108,9 @@ type IngestError struct {
 }
 
 func (e *IngestError) Error() string {
-	detail := e.Detail
-	switch e.Reason {
-	case api.ReasonOrgNotAccessible:
-		detail = "you do not have access (" + e.Reason + ")"
-	case api.ReasonProjectNotFound:
-		detail = "Terma could not find where to send it (" + e.Reason + ")"
+	detail := api.PlainWords(e.Detail)
+	if refusal := api.Refusal(e.Reason); refusal != "" {
+		detail = refusal + " (" + e.Reason + ")"
 	}
 	return fmt.Sprintf("otlp ingest returned %d: %s", e.Status, detail)
 }

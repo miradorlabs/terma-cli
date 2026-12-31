@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
@@ -114,7 +115,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 	} else {
 		admission.Detail = "every session, in global mode: " + GlobalDestination(cfg)
 		if !pol.Global() {
-			admission = RepositoryCheck(pol, ProjectLabel(cfg), gitDir, nil)
+			admission = RepositoryCheck(pol, destination.Resolved(cfg, cfg.Policy.Project()).Detail(), gitDir, nil)
 		}
 		add("Repository", "%s", admission.Detail)
 		if gitDir == "" {
@@ -302,7 +303,7 @@ func agentLine(v HarnessVerdict, bound bool) string {
 	case RouteGlobal:
 		return "→ connected"
 	case RouteOtherProject:
-		return "→ reporting to project " + v.OtherProject + ", not this one — run `terma setup`"
+		return "→ reporting to another destination (" + v.OtherProject + ") — run `terma setup`"
 	case RouteRepoDecides:
 		if bound && !v.RepoAsks {
 			return "→ no telemetry: sessions here send nothing (run `terma setup`)"

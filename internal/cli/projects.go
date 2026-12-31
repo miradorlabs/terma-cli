@@ -12,6 +12,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -102,24 +103,24 @@ func renderProjects(w io.Writer, v projectsView) {
 		}
 	}
 	u := newSetupUI(w, false)
-	var dests []orgProject
+	var dests []destination.Destination
 	now := time.Now()
 	for _, t := range v.state.Projects {
 		if t.StateAt(now) == routing.Refused {
 			continue
 		}
-		dests = append(dests, orgProject{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Projects[t.ProjectID], t.ProjectID), t.Personal})
+		dests = append(dests, names.destination(t))
 	}
 	if len(dests) == 0 {
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")
 	} else {
-		u.Summary("Sending to", sendingTo(dests))
+		u.Summary("Sending to", destination.List(dests))
 	}
 	for _, o := range v.Organizations {
 		for _, t := range o.Projects {
 			if t.Selected {
 				if label, action := projectAttention(t); label != "" {
-					u.Warn(label, projectLabel(names, routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: strings.EqualFold(o.Type, "personal")})+". "+action)
+					u.Warn(label, names.destination(routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: strings.EqualFold(o.Type, "personal")}).Name()+". "+action)
 				}
 			}
 		}

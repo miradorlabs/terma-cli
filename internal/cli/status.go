@@ -38,7 +38,7 @@ Nothing is written and nothing is sent — run
 				if r.Label != "" {
 					label = r.Label + ":"
 				}
-				fmt.Fprintf(out, "%-13s%s\n", label, r.Value)
+				fmt.Fprintf(out, "%-12s %s\n", label, r.Value)
 			}
 			fmt.Fprintf(out, "%-13s%s\n", "Coach:", app.coachSummary(time.Now(), os.Getenv))
 			doctor.RenderSummary(out, doctor.Build(rep.Checks))

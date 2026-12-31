@@ -155,14 +155,17 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	listed, err := fetchProjects(ctx, client, cfg.OrganizationID)
 	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: "your account no longer has access to what setup recorded: run `terma setup` again", cause: err}
+			Message: "your account no longer has access to the destination saved on this machine: run `terma setup` again", cause: err}
 	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
 	if !slices.ContainsFunc(listed, func(p project) bool { return p.ID == projectID }) {
-		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: fmt.Sprintf("project %s does not match this machine's setup: run `terma setup` again, without --project", projectID)}
+		message := "the destination saved on this machine is no longer available: run `terma setup` again"
+		if projectID != cfg.Project {
+			message = fmt.Sprintf("project %s does not match this machine's setup: leave out --project and TERMA_PROJECT_ID", projectID)
+		}
+		return nil, &tokenFailure{Code: tokenNoProject, Message: message}
 	}
 	projects := make([]tokenProject, 0, len(listed))
 	for _, p := range listed {

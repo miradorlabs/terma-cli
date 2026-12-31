@@ -331,7 +331,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			}
 			return ""
 		},
-		ProjectLabel:     func(project routing.Project) string { return projectLabel(names, project) },
+		ProjectLabel:     func(project routing.Project) string { return names.destination(project).Name() },
 		Since:            since,
 		ActiveWindow:     &activeWindow,
 		DryRun:           dryRun,

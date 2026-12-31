@@ -60,7 +60,7 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 				return doctor.Delivery{}, err
 			}
 			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints}
-			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg))
+			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg), app.routingFacts(cfg).NameOf)
 			for _, f := range res.Failures {
 				d.Failures = append(d.Failures, doctorFailure(f, cfg.ServerKeySignIn))
 			}

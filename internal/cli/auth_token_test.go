@@ -351,6 +351,15 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 		signInForToken(t, srv, time.Now().Add(time.Hour), "44444444-4444-4444-8444-444444444444")
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
 		assertTokenError(t, stdout, err, "no_project")
+		if !strings.Contains(stdout, "the destination saved on this machine is no longer available") {
+			t.Errorf("stdout = %s, want the saved destination named as gone", stdout)
+		}
+	})
+	t.Run("another project requested", func(t *testing.T) {
+		srv := newTokenServer(t)
+		signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
+		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json", "--project", "44444444-4444-4444-8444-444444444444")
+		assertTokenFailure(t, stdout, err, "no_project", "leave out --project")
 	})
 	t.Run("unavailable", func(t *testing.T) {
 		srv := newTokenServer(t)

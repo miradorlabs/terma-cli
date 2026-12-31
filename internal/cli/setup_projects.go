@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/destination"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -59,9 +59,9 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 			daemon.Stop(dir)
 		}
 	}
-	ui.Summary("Sending to", doctor.UserProfile)
+	ui.Summary("Sending to", destination.UserProfile)
 	ui.policyFetched("", primary.Policy)
-	return primary.Policy, doctor.UserProfile, nil
+	return primary.Policy, destination.UserProfile, nil
 }
 
 func (app *App) gateRoutingActivation() error {

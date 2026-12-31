@@ -232,10 +232,11 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 }
 
 func formatHTTPFailure(status int, body []byte) string {
-	if sendas.Reason(body) == api.ReasonProjectNotFound {
-		return fmt.Sprintf("HTTP %d %s: Terma could not find where to send it", status, api.ReasonProjectNotFound)
+	reason := sendas.Reason(body)
+	if refusal := api.Refusal(reason); refusal != "" {
+		return fmt.Sprintf("HTTP %d %s: %s", status, reason, refusal)
 	}
-	detail := strings.TrimSpace(string(body))
+	detail := api.PlainWords(strings.TrimSpace(string(body)))
 	if len(detail) > 200 {
 		detail = detail[:200] + "..."
 	}

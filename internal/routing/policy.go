@@ -78,7 +78,7 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 func StoreProjectPolicy(stateDir string, t Project) error {
 	pol := t.Policy
 	if !t.owns(pol) {
-		return errors.New("a project's collection policy is stored only with its project, organization and environment")
+		return errors.New("a collection policy is stored only with its own destination and environment")
 	}
 	pol = sanitizeProjectPolicy(pol, t.Personal)
 	path, err := config.PolicyPath(stateDir, pol.ProjectID)

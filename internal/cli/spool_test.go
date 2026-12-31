@@ -226,12 +226,12 @@ func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 }
 
 func TestDescribeFlushNamesEveryReasonOnce(t *testing.T) {
-	delivered, undelivered := describeFlush(delivery.Result{Sent: 1}, "terma setup")
+	delivered, undelivered := describeFlush(delivery.Result{Sent: 1}, "terma setup", nil)
 	if delivered != "1 event" || len(undelivered) != 0 {
 		t.Fatalf("a clean pass = %q, %q", delivered, undelivered)
 	}
 
-	delivered, undelivered = describeFlush(delivery.Result{Sent: 2, Held: 3, Expired: 4, Pruned: 5, Unroutable: 6, Dropped: 7}, "terma setup")
+	delivered, undelivered = describeFlush(delivery.Result{Sent: 2, Held: 3, Expired: 4, Pruned: 5, Unroutable: 6, Dropped: 7}, "terma setup", nil)
 	if delivered != "2 events" {
 		t.Errorf("delivered = %q", delivered)
 	}

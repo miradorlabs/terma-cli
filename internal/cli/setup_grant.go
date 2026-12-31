@@ -23,9 +23,9 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	case !f.assumeYes:
 		return errors.New("--desktop-grant needs -y")
 	case parseOrgRef(f.org).ID == "":
-		return errors.New("--desktop-grant needs --org with the organization's id")
+		return errors.New("--desktop-grant needs --org with a valid id")
 	case !uuidPattern.MatchString(app.flags.projectID):
-		return errors.New("--desktop-grant needs --project with the project's id")
+		return errors.New("--desktop-grant needs --project with a valid id")
 	case f.noBrowser:
 		return errors.New("--desktop-grant opens no browser: drop --no-browser")
 	case f.deviceAuth:
