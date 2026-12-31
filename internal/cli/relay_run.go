@@ -79,7 +79,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 					}
 					onRelay(r)
 				},
-				Workers: append([]func(context.Context){projectWorker, notifyWorker, coachWorker, app.sweepHookState}, onStart...),
+				Workers: append([]func(context.Context){projectWorker, notifyWorker, coachWorker, app.sweepHookState, app.flushHookQueue}, onStart...),
 				Updater: app.relayUpdater(install),
 				Listening: func(at net.Addr, hold time.Duration) {
 					if !quiet {

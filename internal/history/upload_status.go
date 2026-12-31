@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
+
+const unsupportedFinishDays = 30
 
 type statusEvent struct {
 	Kind    string    `json:"kind"`
@@ -33,6 +36,7 @@ type uploadStatus struct {
 	Started      time.Time
 	Finish       *statusEvent `json:",omitempty"`
 	Pending      []string     `json:",omitempty"`
+	Unsupported  []string     `json:",omitempty"`
 	PendingSince time.Time    `json:",omitzero"`
 	Issues       bool
 	Closed       bool
@@ -156,8 +160,12 @@ func (s *uploadStatus) deliver(ctx context.Context, opts Options, attempts int) 
 	if s.PendingSince.IsZero() {
 		s.PendingSince = now
 	}
-	expired := now.Sub(s.PendingSince) >= 7*24*time.Hour
-	if !expired && len(s.Pending) == 0 {
+	days, unsupported := 7, len(s.Pending) == 0 && len(s.Unsupported) > 0
+	if unsupported {
+		days, attempts = unsupportedFinishDays, 1
+	}
+	expired := now.Sub(s.PendingSince) >= time.Duration(days)*24*time.Hour
+	if !expired && len(s.Pending) == 0 && len(s.Unsupported) == 0 {
 		for _, project := range opts.State.Projects {
 			s.Pending = append(s.Pending, project.EnrollmentID)
 		}
@@ -166,10 +174,13 @@ func (s *uploadStatus) deliver(ctx context.Context, opts Options, attempts int) 
 		}
 	}
 	if !expired {
-		s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending, attempts)
+		s.Pending, s.Unsupported = sendStatus(ctx, opts, *s.Finish, slices.Concat(s.Pending, s.Unsupported), attempts)
 	}
-	if expired || len(s.Pending) == 0 {
-		s.Closed, s.Finish, s.Pending = true, nil, nil
+	if unsupported {
+		s.Pending, s.Unsupported = nil, slices.Concat(s.Pending, s.Unsupported)
+	}
+	if expired || len(s.Pending) == 0 && len(s.Unsupported) == 0 {
+		s.Closed, s.Finish, s.Pending, s.Unsupported = true, nil, nil, nil
 	}
 	if s.save(opts.store) != nil {
 		return true
@@ -177,18 +188,19 @@ func (s *uploadStatus) deliver(ctx context.Context, opts Options, attempts int) 
 	if expired {
 		if dir, err := daemon.Dir(opts.StateDir); err == nil {
 			log := daemon.NewLog(dir)
-			log.Printf("history upload: dropped pending finish after 7 days")
+			log.Printf("history upload: dropped pending finish after %d days", days)
 			log.Close()
 		}
 	}
-	return !s.Closed
+	return len(s.Pending) > 0
 }
 
-func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string, attempts int) []string {
+func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string, attempts int) ([]string, []string) {
+	var unsupported []string
 	finish := event.Kind == "finished"
 	body, err := json.Marshal(event)
 	if err != nil {
-		return pending
+		return pending, unsupported
 	}
 	if !finish {
 		for _, p := range opts.State.Projects {
@@ -208,13 +220,13 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return pending
+				return pending, unsupported
 			case <-time.After(wait):
 			}
 		}
 		fresh, token, err := opts.StatusAuth(finish)
 		if _, changed := errors.AsType[*AccountChangedError](err); changed || err == nil && fresh.Account != "" && fresh.Account != opts.Account {
-			return pending
+			return pending, unsupported
 		}
 		if err == nil && token != "" && fresh.Account == opts.Account {
 			opts.State, opts.ReloadState = fresh, nil
@@ -233,11 +245,15 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 				}
 				wg.Go(func() {
 					delay, code := postStatus(ctx, client, opts, project.ProjectID, token, body)
-					if !finish || !retryFinish(code) {
+					if !finish || code != http.StatusNotFound && !retryFinish(code) {
 						return
 					}
 					mu.Lock()
 					defer mu.Unlock()
+					if code == http.StatusNotFound {
+						unsupported = append(unsupported, id)
+						return
+					}
 					retry = append(retry, id)
 					wait = max(wait, delay)
 				})
@@ -249,7 +265,7 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			break
 		}
 	}
-	return pending
+	return pending, unsupported
 }
 
 func retryFinish(code int) bool {

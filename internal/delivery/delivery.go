@@ -20,6 +20,8 @@ import (
 
 const LossNoDestination = "no_destination"
 
+const maxBatchBytes = 4<<20 - 64<<10
+
 type Router struct {
 	ConfigDir      string
 	StateDir       string
@@ -88,7 +90,7 @@ func (r Router) Flush(ctx context.Context, s *spool.Spool, cfg *config.Config, f
 		failed: map[string]bool{}, waiting: map[string]bool{}, accepted: map[string]bool{},
 		routes: routeCache{}, profiles: map[string]*config.Config{},
 	}
-	fr := s.Flush(ctx, spool.SenderFunc(p.routed), spool.FlushOptions{Force: force, MinInterval: minInterval, Now: now})
+	fr := s.Flush(ctx, spool.SenderFunc(p.routed), spool.FlushOptions{Force: force, MinInterval: minInterval, Now: now, MaxBytes: maxBatchBytes, Size: requestSize})
 	res.Endpoints = slices.Sorted(maps.Keys(p.accepted))
 	res.Held = fr.Held
 	res.Failed = fr.Failed

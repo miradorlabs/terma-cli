@@ -74,13 +74,14 @@ func TestUploadStatusFullSelection(t *testing.T) {
 			captureNotices(t, fx, func(p string, n uploadNotice) int {
 				mu.Lock()
 				events[n.Kind+p] = append(events[n.Kind+p], n)
+				first := len(events[n.Kind+p]) == 1
 				mu.Unlock()
 				if n.Kind == "progress" || n.Kind == "started" {
 					arrived <- struct{}{}
 					<-release
 					return 503
 				}
-				if p == "project-a" {
+				if p == "project-a" && first {
 					waitNotices(t, arrived, 4)
 				}
 				return code
@@ -106,10 +107,14 @@ func TestUploadStatusFullSelection(t *testing.T) {
 			for _, p := range []string{"project-a", "project-b"} {
 				for _, kind := range []string{"started", "progress", "finished"} {
 					ns := events[kind+p]
-					if len(ns) != 1 {
-						t.Fatalf("%s %s requests=%d, want 1", p, kind, len(ns))
+					want := 1
+					if kind == "finished" && code == http.StatusNotFound {
+						want = 2
 					}
-					n := ns[0]
+					if len(ns) != want {
+						t.Fatalf("%s %s requests=%d, want %d", p, kind, len(ns), want)
+					}
+					n := ns[want-1]
 					if id == "" {
 						id = n.ID
 					}

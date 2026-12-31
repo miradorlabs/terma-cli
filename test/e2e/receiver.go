@@ -106,7 +106,7 @@ func (r *Receiver) URL() string { return "http://" + r.addr }
 func (r *Receiver) Down(down bool) { r.down.Store(down) }
 
 func (r *Receiver) read(req *http.Request, msg proto.Message) error {
-	body, err := io.ReadAll(io.LimitReader(req.Body, 32<<20))
+	body, err := io.ReadAll(http.MaxBytesReader(nil, req.Body, 4<<20))
 	if err != nil {
 		return err
 	}

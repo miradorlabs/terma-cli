@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -39,6 +40,7 @@ type Config struct {
 	Log         *Log
 	Backfill    *Backfill
 	Busy        func() bool
+	retrying    bool
 }
 
 type Result struct {
@@ -64,6 +66,23 @@ func (r Result) Restart() bool {
 }
 
 func Run(ctx context.Context, c Config) (Result, error) {
+	res, err := runOnce(ctx, c)
+	if c.Launch != LaunchHook {
+		return res, err
+	}
+	for deadline := time.Now().Add(portWait); errors.Is(err, syscall.EADDRINUSE) && time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return res, err
+		case <-time.After(portPoll):
+		}
+		c.Follow, c.retrying = false, true
+		res, err = runOnce(ctx, c)
+	}
+	return res, err
+}
+
+func runOnce(ctx context.Context, c Config) (Result, error) {
 	res := Result{Service: c.Service}
 	dir := claim.Dir(c.StateDir)
 	if res.Service {
@@ -116,7 +135,9 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	}
 	ln, err := listen(dir, addr)
 	if err != nil {
-		c.Log.Printf("relay pid %d: %v", os.Getpid(), err)
+		if !c.retrying {
+			c.Log.Printf("relay pid %d: %v", os.Getpid(), err)
+		}
 		return res, err
 	}
 	opts := c.Engine
@@ -273,6 +294,10 @@ func (r stopReason) exit(err error) string {
 	}
 	return semconv.TermaRelayExitReasonAsked
 }
+
+var portWait = 5 * time.Minute
+
+const portPoll = 500 * time.Millisecond
 
 func setUp(stateDir string) bool {
 	_, err := Token(stateDir)

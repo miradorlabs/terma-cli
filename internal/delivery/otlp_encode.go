@@ -24,7 +24,7 @@ func appendJSONString(dst []byte, s string) []byte {
 	for i := 0; i < len(s); {
 		b := s[i]
 		if b < utf8.RuneSelf {
-			if b >= 0x20 && b != '\\' && b != '"' && b != '<' && b != '>' && b != '&' {
+			if b >= 0x20 && b != '\\' && b != '"' {
 				i++
 				continue
 			}
@@ -252,4 +252,9 @@ func (o *otlpSender) encodeLogs(events []spool.Event) ([]byte, error) {
 	}
 	buf = append(buf, `]}]}]}`...)
 	return buf, nil
+}
+
+func requestSize(e spool.Event) int {
+	body, _ := new(otlpSender).encodeLogs(wire([]spool.Event{e}))
+	return len(body)
 }

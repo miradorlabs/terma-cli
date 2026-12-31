@@ -280,6 +280,9 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	case !keys.has("", projectID) && !slices.ContainsFunc(reg.With[agents.RelayExporter](), func(e agents.RelayExporter) bool { return keys.has(e.Name(), projectID) }):
 		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or key for this project on this machine, so its sessions wait", Fix: signInFix}
 	}
+	if !relay.ServiceInstalled {
+		state += "; with no relay service, what an agent exports before its first hook can be lost (`terma setup --relay-service on` keeps the relay running)"
+	}
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }
 

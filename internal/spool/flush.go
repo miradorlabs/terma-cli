@@ -23,6 +23,8 @@ import (
 type FlushOptions struct {
 	Timeout     time.Duration
 	Batch       int
+	MaxBytes    int
+	Size        func(Event) int
 	Force       bool
 	MinInterval time.Duration
 	Now         time.Time
@@ -87,6 +89,7 @@ func (s *Spool) Flush(ctx context.Context, sender Sender, opts FlushOptions) Res
 	if batch <= 0 {
 		batch = DefaultBatch
 	}
+	limits := batchLimits{events: batch, bytes: opts.MaxBytes, size: opts.Size}
 
 	var res Result
 	var failures []error
@@ -99,7 +102,7 @@ func (s *Spool) Flush(ctx context.Context, sender Sender, opts FlushOptions) Res
 		if err := ctx.Err(); err != nil {
 			return stop(err)
 		}
-		batchResult, err := s.readFlushBatch(ctx, batch, budget, now)
+		batchResult, err := s.readFlushBatch(ctx, limits, budget, now)
 		res.add(batchResult)
 		if err != nil {
 			return stop(err)
@@ -135,7 +138,7 @@ func (s *Spool) Flush(ctx context.Context, sender Sender, opts FlushOptions) Res
 		res.Held += len(held)
 		res.Failed += len(undelivered)
 		budget -= batchResult.Consumed
-		if len(batchResult.Events) < batch || budget <= 0 {
+		if len(batchResult.Events) < batch && !batchResult.Full || budget <= 0 {
 			s.clearBackoff()
 			if len(failures) > 0 {
 				res.Err = errors.Join(failures...)
@@ -155,9 +158,15 @@ type batch struct {
 	Expired  int
 	Pruned   int
 	Dropped  int
+	Full     bool
 }
 
-func (s *Spool) readFlushBatch(ctx context.Context, n int, budget int64, now time.Time) (batch, error) {
+type batchLimits struct {
+	events, bytes int
+	size          func(Event) int
+}
+
+func (s *Spool) readFlushBatch(ctx context.Context, limits batchLimits, budget int64, now time.Time) (batch, error) {
 	unlock, err := flock.Lock(ctx, filepath.Join(s.dir, lockFile))
 	if err != nil {
 		return batch{}, err
@@ -169,12 +178,12 @@ func (s *Spool) readFlushBatch(ctx context.Context, n int, budget int64, now tim
 			return batch{}, err
 		}
 	}
-	b, err := s.readBatch(n, max(budget, 0), now)
+	b, err := s.readBatch(limits, max(budget, 0), now)
 	b.Pruned = pruned
 	return b, err
 }
 
-func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
+func (s *Spool) readBatch(limits batchLimits, limit int64, now time.Time) (batch, error) {
 	var b batch
 	f, err := os.Open(s.path())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -203,7 +212,8 @@ func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
 	br := bufio.NewReaderSize(r, int(min(max(readSize, int64(4096)), int64(64<<10))))
 	h := sha256.New()
 	var scratch []byte
-	for len(b.Events) < n {
+	size := 0
+	for len(b.Events) < limits.events {
 		if limit > 0 && b.Consumed >= limit {
 			break
 		}
@@ -214,14 +224,23 @@ func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
 			}
 			break
 		}
+		line := raw[:len(raw)-1]
+		var e Event
+		parseErr := json.Unmarshal(line, &e)
+		if parseErr == nil && limits.size != nil {
+			if n := limits.size(e); n <= limits.bytes {
+				if size += n; size > limits.bytes {
+					b.Full = true
+					break
+				}
+			}
+		}
 		b.Consumed += int64(len(raw))
 		_, _ = h.Write(raw)
-		line := raw[:len(raw)-1]
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
-		var e Event
-		if err := json.Unmarshal(line, &e); err != nil || e.Account == "" && !e.NoPerson {
+		if parseErr != nil || e.Account == "" && !e.NoPerson {
 			b.Dropped++
 			continue
 		}
@@ -293,12 +312,11 @@ func (s *Spool) ackBatch(ctx context.Context, consumed int64, prefix [32]byte, h
 	}
 	var heldBytes []byte
 	for _, e := range held {
-		line, err := json.Marshal(e)
+		line, err := encodeLine(e)
 		if err != nil {
 			return err
 		}
 		heldBytes = append(heldBytes, line...)
-		heldBytes = append(heldBytes, '\n')
 	}
 	if heldBytes, err = onNewLine(f, info.Size(), heldBytes); err != nil {
 		return err

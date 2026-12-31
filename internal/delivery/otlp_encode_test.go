@@ -58,7 +58,15 @@ func referenceEncodeLogs(o *otlpSender, events []spool.Event) ([]byte, error) {
 			}},
 		}},
 	}
-	return json.Marshal(payload)
+	return marshalPlain(payload)
+}
+
+func marshalPlain(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(v)
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
 }
 
 func TestAppendJSONStringMatchesStdlib(t *testing.T) {
@@ -80,9 +88,9 @@ func TestAppendJSONStringMatchesStdlib(t *testing.T) {
 	cases = append(cases, string(allBytes))
 
 	for i, s := range cases {
-		want, err := json.Marshal(s)
+		want, err := marshalPlain(s)
 		if err != nil {
-			t.Fatalf("case %d json.Marshal failed: %v", i, err)
+			t.Fatalf("case %d marshal failed: %v", i, err)
 		}
 		got := appendJSONString(nil, s)
 		if !bytes.Equal(got, want) {
@@ -324,7 +332,7 @@ func FuzzAppendJSONString(f *testing.F) {
 	f.Add("\x00\b\f\n\r\t\x1f\x7f\u2028\u2029")
 	f.Add(string([]byte{0xff, 0xfe, 0x80, 0xc3, 0x28}))
 	f.Fuzz(func(t *testing.T, s string) {
-		want, err := json.Marshal(s)
+		want, err := marshalPlain(s)
 		if err != nil {
 			t.Fatalf("json.Marshal(%q): %v", s, err)
 		}
