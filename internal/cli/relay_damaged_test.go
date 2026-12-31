@@ -120,3 +120,23 @@ func TestDoctorFindsAndSetupRepairsAnUnusableRelayToken(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupReplacesARelayTokenCutShort(t *testing.T) {
+	codexConfig, _ := setUpWithCodexHome(t)
+	path := claim.TokenPath(testApp.stateDir)
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, path, string(whole[:12]))
+	if out, err := runTerma(t, "setup", "--harness", "claude"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	token, err := daemon.Token(testApp.stateDir)
+	if err != nil || len(token) != len(strings.TrimSpace(string(whole))) {
+		t.Fatalf("the token is %q (%v)", token, err)
+	}
+	if data, _ := os.ReadFile(codexConfig); !strings.Contains(string(data), "Bearer "+token+`"`) {
+		t.Errorf("Codex was not given the new token:\n%s", data)
+	}
+}

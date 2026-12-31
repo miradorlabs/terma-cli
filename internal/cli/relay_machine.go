@@ -88,7 +88,7 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 
 func (app *App) relayTokenUnusable() bool {
 	token, _ := daemon.Token(app.stateDir)
-	return !validRelayToken(token) && claim.Enabled(app.stateDir)
+	return !wholeRelayToken(token) && claim.Enabled(app.stateDir)
 }
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {

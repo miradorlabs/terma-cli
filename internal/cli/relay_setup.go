@@ -134,18 +134,25 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 	return nil
 }
 
+const relayTokenBytes = 24
+
+func wholeRelayToken(token string) bool {
+	raw, err := hex.DecodeString(token)
+	return err == nil && len(raw) == relayTokenBytes
+}
+
 func (app *App) ensureRelayToken() (string, error) {
-	if token, err := daemon.Token(app.stateDir); err == nil && validRelayToken(token) {
+	if token, err := daemon.Token(app.stateDir); err == nil && wholeRelayToken(token) {
 		return token, nil
 	}
 	if cfg, err := app.loadConfig(); err == nil {
 		account, authURL := daemon.Identity(cfg)
-		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok && validRelayToken(token) {
+		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok && wholeRelayToken(token) {
 			return token, nil
 		}
 	}
 	path := claim.TokenPath(app.stateDir)
-	b := make([]byte, 24)
+	b := make([]byte, relayTokenBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
