@@ -89,7 +89,8 @@ var ownHeaders = []string{
 func Owned(path string) (bool, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return true, nil
+		_, err := os.Lstat(path)
+		return err != nil, nil
 	}
 	if err != nil {
 		return false, config.WrapReadOnly(path, err)
