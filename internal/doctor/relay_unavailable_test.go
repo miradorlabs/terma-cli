@@ -25,6 +25,9 @@ func TestRelayCheckWithoutSystemdNamesAFixThatWorks(t *testing.T) {
 		if c.Fix != tc.fix || (tc.fix == "") != (c.Status == Pass) {
 			t.Errorf("%s: %+v, want the fix %q", name, c, tc.fix)
 		}
+		if strings.Contains(c.Detail, "--relay-service on") {
+			t.Errorf("%s: advises the service: %q", name, c.Detail)
+		}
 		if strings.HasSuffix(tc.fix, "off") && !strings.Contains(c.Detail, "systemd is not running") {
 			t.Errorf("%s: detail %q", name, c.Detail)
 		}
