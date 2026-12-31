@@ -172,6 +172,33 @@ func TestTeardownStopsWhenItCannotReadWhatSetupRecorded(t *testing.T) {
 	}
 }
 
+func TestTeardownUndoesASetupRepeatedUnderTheFirstConfigFolder(t *testing.T) {
+	gateway := newFakeAuth(t)
+	codexConfig, mine := setUpWithCodexHomeAt(t, gateway)
+	first, second := testApp.dir, t.TempDir()
+	testApp.configure(second, testApp.stateDir)
+	if err := saveSignIn(second, storedSession(gateway)); err != nil {
+		t.Fatal(err)
+	}
+	if err := testApp.moveRelay("127.0.0.1:43999"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex,claude"); err != nil {
+		t.Fatalf("second setup: %v\n%s", err, out)
+	}
+	testApp.configure(first, testApp.stateDir)
+	if out, err := runTerma(t, "setup", "--harness", "claude"); err != nil {
+		t.Fatalf("third setup: %v\n%s", err, out)
+	}
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
+		t.Errorf("Codex's config was not restored:\n%s\n%s", data, out)
+	}
+}
+
 func TestTeardownNamesAFolderAnOlderSetupDidNotRecord(t *testing.T) {
 	for name, damage := range map[string]func(path string) error{
 		"no record":      os.Remove,

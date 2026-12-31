@@ -108,12 +108,14 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	}
 	restore := app.newAgentRestore(out)
 	setups, unread := app.setupsNewestFirst()
-	for _, at := range setups {
+	for _, at := range slices.Concat(setups, setups[:len(setups)-1]) {
 		restore.app = at
 		if err := at.inEveryAgentHome(out, func() error { return restore.run(ctx) }); err != nil {
 			return err
 		}
 		at.nameUnvisitedConfigs(out, restore.visited)
+	}
+	for _, at := range setups {
 		if len(restore.warned) == 0 {
 			if err := os.Remove(at.agentHomesPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fmt.Errorf("remove the record of agent folders: %w", err)
