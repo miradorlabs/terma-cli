@@ -131,7 +131,7 @@ func retryAfter(v string) time.Duration {
 func nextBackoff(prev, floor time.Duration) time.Duration {
 	next := max(minBackoff, prev*2, floor)
 	limit := maxBackoff
-	if floor >= refusedBackoff {
+	if floor == refusedBackoff {
 		limit = maxRefusedBackoff
 	}
 	return min(next, max(limit, floor))

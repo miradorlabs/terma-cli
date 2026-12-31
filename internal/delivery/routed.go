@@ -192,12 +192,14 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 
 	var mu sync.Mutex
 	send := func(ctx context.Context, job parcelJob, part []spool.Event, out *parcelOutcome) ([]spool.Event, error) {
+		recheck := p.serverKey && out.retried
+		keyChanged := recheck && p.serverKeyChanged(job)
 		mu.Lock()
 		project, sendEvents, sendRaw, reheld := p.revalidate(job.pc, part, lane)
 		var sender *otlpSender
 		var wireEvents []spool.Event
 		if len(sendEvents) > 0 {
-			if out.retried && p.keySignInChanged(job) || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
+			if keyChanged || recheck && p.keySignInChanged(job) || p.wrongEnvironment(job.cfg, project) || p.wrongServerKeyProject(job.cfg, project) || (p.serverKey && project.ProjectID != job.pc.project.ProjectID) {
 				reheld = append(reheld, sendRaw...)
 				sendEvents = nil
 			} else {
@@ -310,20 +312,18 @@ func (p *pass) wrongEnvironment(cfg *config.Config, project routing.Project) boo
 	return false
 }
 
+func (p *pass) serverKeyChanged(job parcelJob) bool {
+	key, err := keystore.Get(p.r.ConfigDir, job.cfg.Project)
+	return err != nil || key != job.key
+}
+
 func (p *pass) keySignInChanged(job parcelJob) bool {
-	if !p.serverKey {
-		return false
-	}
 	file, err := config.LoadFile(p.r.ConfigDir)
 	if err != nil || file.Profiles[job.pc.profile] == nil {
 		return true
 	}
 	saved := file.Profiles[job.pc.profile]
-	if !saved.ServerKeySignIn || saved.Project != job.cfg.Project || !sameHost(saved.ServerKeyAuthURL, job.cfg.ServerKeyAuthURL) {
-		return true
-	}
-	key, err := keystore.Get(p.r.ConfigDir, job.cfg.Project)
-	return err != nil || key != job.key
+	return !saved.ServerKeySignIn || saved.Project != job.cfg.Project || !sameHost(saved.ServerKeyAuthURL, job.cfg.ServerKeyAuthURL)
 }
 
 func (p *pass) wrongServerKeyProject(cfg *config.Config, project routing.Project) bool {

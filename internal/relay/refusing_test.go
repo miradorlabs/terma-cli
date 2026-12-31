@@ -589,3 +589,13 @@ func TestAnotherKindsLongWaitDoesNotOutlastAnOldRecord(t *testing.T) {
 		}
 	})
 }
+
+func TestAServersLongDelayIsNotStretched(t *testing.T) {
+	wait := time.Duration(0)
+	for range 4 {
+		wait = nextBackoff(wait, 8*time.Minute)
+	}
+	if wait != 8*time.Minute {
+		t.Errorf("a server that keeps asking for 8 minutes is tried after %s", wait)
+	}
+}
