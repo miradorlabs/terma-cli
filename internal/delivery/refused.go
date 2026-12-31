@@ -12,6 +12,7 @@ import (
 
 const (
 	refusedRetry  = time.Hour
+	lastHours     = 2 * time.Hour
 	searchLimit   = 16
 	searchTime    = 15 * time.Second
 	barrenLimit   = 4
@@ -36,7 +37,7 @@ func setAside(e spool.Event, now time.Time) bool {
 }
 
 func lastTry(e spool.Event) time.Time {
-	return cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge - 10*time.Minute)
+	return cmp.Or(e.EnqueuedAt, e.Time).Add(spool.MaxAge - lastHours)
 }
 
 func ship(ctx context.Context, send sendFunc, all []spool.Event, failedBefore bool, spent int, now time.Time) shipped {

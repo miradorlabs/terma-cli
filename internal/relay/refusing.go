@@ -7,6 +7,7 @@ const (
 	refusedRetry  = time.Hour
 	probeEvery    = 5 * time.Minute
 	pauseAfter    = 3
+	lastHours     = 2 * time.Hour
 )
 
 type refusedEntry struct {
@@ -80,7 +81,7 @@ func (s *sender) withoutRefused(entries []entry) []entry {
 	return entries
 }
 
-func lastTry(e entry) time.Time { return e.received().Add(maxOutboxAge - 2*probeEvery) }
+func lastTry(e entry) time.Time { return e.received().Add(maxOutboxAge - lastHours) }
 
 func (s *sender) stepAside(e entry) (alone bool) {
 	s.mu.Lock()

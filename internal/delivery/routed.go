@@ -84,6 +84,11 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		var err error
 		if p.serverKey {
 			key, err = p.r.credential(ctx, true, p.account, pc.project.ProjectID)
+			if first, read := p.serverKeys[dest]; !read && err == nil {
+				p.serverKeys[dest] = key
+			} else if read && first != key {
+				key = ""
+			}
 		} else {
 			if !userKeyFetched {
 				userKey, userKeyErr = p.r.credential(ctx, false, p.account, pc.project.ProjectID)

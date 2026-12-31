@@ -563,3 +563,29 @@ func TestRecordsAboutToExpireStayTogether(t *testing.T) {
 		})
 	}
 }
+
+func TestAnotherKindsLongWaitDoesNotOutlastAnOldRecord(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		queue(records(0, 1)...)
+		time.Sleep(maxOutboxAge - 59*time.Minute)
+		queue(records(1, 2)...)
+		recovers := time.Now().Add(90 * time.Second)
+		cloud.answer = func(body string) (int, error) {
+			switch {
+			case strings.Contains(body, "metric"):
+				return http.StatusForbidden, nil
+			case strings.Contains(body, "rec-000") && time.Now().Before(recovers):
+				return http.StatusInternalServerError, nil
+			}
+			return http.StatusOK, nil
+		}
+		work, stop := start()
+		defer stop()
+		time.Sleep(4 * time.Minute)
+		work("metric")
+		time.Sleep(time.Hour)
+		if missing := cloud.missing(records(0, 2)); len(missing) != 0 {
+			t.Errorf("%v expired behind a refused metric", missing)
+		}
+	})
+}

@@ -625,7 +625,7 @@ func TestEventsSetAsideLeaveTimeForOtherProjects(t *testing.T) {
 
 func TestARefusedEventAboutToExpireDoesNotWait(t *testing.T) {
 	now := time.Now()
-	for age, want := range map[time.Duration]bool{time.Hour: true, spool.MaxAge - 30*time.Minute: true, spool.MaxAge - 5*time.Minute: false} {
+	for age, want := range map[time.Duration]bool{time.Hour: true, spool.MaxAge - 3*time.Hour: true, spool.MaxAge - 20*time.Minute: false} {
 		if got := setAside(spool.Event{EnqueuedAt: now.Add(-age), RefusedAt: now}, now); got != want {
 			t.Errorf("aged %s: set aside %v, want %v", age, got, want)
 		}
@@ -689,6 +689,10 @@ func TestASignInChangeDuringASplitStopsTheNextBatchToo(t *testing.T) {
 	})
 }
 
+func TestAServerKeyReplacedDuringASplitStopsTheNextBatchToo(t *testing.T) {
+	nextBatchStops(t, nil)
+}
+
 func nextBatchStops(t *testing.T, change func(*config.Profile)) {
 	t.Helper()
 	m, r, enr := signInMachine(t, sendas.NoPersonLane, &fakeSignIn{}, "p1")
@@ -707,7 +711,11 @@ func nextBatchStops(t *testing.T, change func(*config.Profile)) {
 		case 1, 2:
 			w.WriteHeader(http.StatusInternalServerError)
 		case 4:
-			update(change)
+			if change != nil {
+				update(change)
+			} else if err := keystore.Set(m.config, "p1", testKey+"2", keystore.Hosts{}); err != nil {
+				t.Error(err)
+			}
 		}
 	}))
 	t.Cleanup(srv.Close)
