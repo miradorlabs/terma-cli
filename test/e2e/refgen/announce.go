@@ -33,6 +33,7 @@ type Announcement struct {
 	Passed       int           `json:"passed"`
 	Unlisted     []Sighting    `json:"unlisted_models,omitempty"`
 	Text         string        `json:"text"`
+	Held         *Held         `json:"held,omitempty"`
 	Slack        *SlackMessage `json:"slack"`
 }
 
@@ -91,41 +92,6 @@ func inSuite(capability string) bool {
 	return slices.ContainsFunc(e2e.Capabilities, func(c e2e.Capability) bool { return c.ID == capability })
 }
 
-func checked(s, previous *Snapshot) bool {
-	if s.Support == nil || len(s.Support.Capabilities) == 0 {
-		return false
-	}
-	switch s.Support.Status {
-	case "supported", "degraded", "unsupported":
-	default:
-		return false
-	}
-	type check struct{ id, platform string }
-	ran := map[check]bool{}
-	for _, c := range s.Support.Capabilities {
-		if c.Result != "pass" && c.Result != "fail" {
-			return false
-		}
-		ran[check{c.ID, c.Platform}] = true
-	}
-	if agentOf(s.Harness) != s.Harness && agentVersion(s) == "" {
-		return false
-	}
-	for _, id := range metaOf(s.Harness).requiredChecks {
-		if !ran[check{id, s.Platform}] {
-			return false
-		}
-	}
-	if previous != nil && previous.Support != nil {
-		for _, c := range previous.Support.Capabilities {
-			if (c.Result == "pass" || c.Result == "fail") && inSuite(c.ID) && !ran[check{c.ID, c.Platform}] {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
 	partialBefore func(version string) bool, silent bool) []Announcement {
 	now := n.now
@@ -151,7 +117,7 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		told = s
 		previous := lastProfile
 		profile := completeProfile(s)
-		verified := profile && checked(s, lastVerified)
+		verified := profile && len(missingChecks(s, lastVerified)) == 0
 		if profile {
 			lastProfile = s
 		}
@@ -172,6 +138,11 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		if previous == nil || !verified {
 			c.PendingPost = i < window
 			entries[i].NeedsChecks = c.PendingPost && profile && !verified
+			if c.PendingPost {
+				if a, ok := n.held(site, entry, entries[i:], window-i, s, previous, lastVerified); ok {
+					out = append(out, a)
+				}
+			}
 			continue
 		}
 		if silent && waited {
@@ -221,20 +192,7 @@ func failedChecks(s *Snapshot) []string {
 		if c.Result != "fail" {
 			continue
 		}
-		label := c.Label
-		if label == "" {
-			label = c.ID
-		}
-		if c.Platform != "" {
-			osName, arch, _ := strings.Cut(c.Platform, "/")
-			switch osName {
-			case "darwin":
-				osName = "macOS"
-			case "linux":
-				osName = "Linux"
-			}
-			label += " (" + strings.TrimSpace(osName+" "+arch) + ")"
-		}
+		label := checkLabel(c.ID, c.Label, c.Platform)
 		if c.Why != "" {
 			label += " — " + c.Why
 		}
@@ -290,13 +248,15 @@ func postText(a Announcement) string {
 	return text + "\n" + a.URL
 }
 
+func slackSection(text string) SlackBlock {
+	return SlackBlock{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: text}}
+}
+
+func slackButton(label, url string) SlackButton {
+	return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
+}
+
 func slackMessage(a Announcement) *SlackMessage {
-	section := func(text string) SlackBlock {
-		return SlackBlock{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: text}}
-	}
-	button := func(label, url string) SlackButton {
-		return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
-	}
 	summary := fmt.Sprintf("*%s %s* is out", a.Name, a.Version)
 	if a.Completed {
 		summary = fmt.Sprintf("*%s %s* checks complete", a.Name, a.Version)
@@ -319,21 +279,21 @@ func slackMessage(a Announcement) *SlackMessage {
 	if len(counts) > 0 {
 		summary += "\n" + strings.Join(counts, " · ")
 	}
-	blocks := []SlackBlock{section(summary)}
+	blocks := []SlackBlock{slackSection(summary)}
 	if len(a.Unlisted) > 0 {
-		blocks = append(blocks, section(slackSightings(a.Unlisted)))
+		blocks = append(blocks, slackSection(slackSightings(a.Unlisted)))
 	}
-	blocks = append(blocks, section(teamVerdict(a)))
+	blocks = append(blocks, slackSection(teamVerdict(a)))
 	if len(a.Highlights) > 0 {
 		var sb strings.Builder
 		for _, h := range a.Highlights {
 			sb.WriteString("• " + slackEscape(h) + "\n")
 		}
-		blocks = append(blocks, section(strings.TrimSpace(sb.String())))
+		blocks = append(blocks, slackSection(strings.TrimSpace(sb.String())))
 	}
-	buttons := []SlackButton{button("View changelog", a.URL)}
+	buttons := []SlackButton{slackButton("View changelog", a.URL)}
 	if a.CompareURL != "" {
-		buttons = append(buttons, button("Compare with "+a.Previous, a.CompareURL))
+		buttons = append(buttons, slackButton("Compare with "+a.Previous, a.CompareURL))
 	}
 	if repo := os.Getenv("GITHUB_REPOSITORY"); repo != "" {
 		for i, id := range a.failedRuns {
@@ -341,7 +301,7 @@ func slackMessage(a Announcement) *SlackMessage {
 			if len(a.failedRuns) > 1 {
 				label += fmt.Sprintf(" %d", i+1)
 			}
-			buttons = append(buttons, button(label, fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id)))
+			buttons = append(buttons, slackButton(label, fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id)))
 		}
 	}
 	blocks = append(blocks, SlackBlock{Type: "actions", Elements: buttons})

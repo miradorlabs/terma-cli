@@ -1019,11 +1019,19 @@ result. `behavior.orchestration` records the API and both agent versions. The po
 `passed` and `checks`, the verdict, failed checks with their platforms and available reasons,
 highlights, links to the page and comparison, `text` (up to 280 characters) and
 `slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
-exhausted retries without results, first publications and backfills stay silent. A release
+first publications and backfills are not announced. A release
 announced as partial under the earlier policy can receive a single verified follow-up
 (`completed`) with the same breakdown. Failed checks carry the originating workflow
 `run_id` in compatibility history when available. Slack uses those IDs for test links,
 including when a later capture completes the report.
+
+A run that tried a release never announced, with no retry to come, writes a note instead, with
+`held` and no `text`. A complete release with no earlier complete one to compare it with waits
+for the retries of the older builds in the window first: the run that makes the last of those
+writes its note. `held` has the `attempts`, the `reasons`, the
+`builds` to give the workflow by hand and `releases_left`, how many more releases put it out of the
+window that can be announced. Each later run that tries it and fails writes the note again. A
+release that leaves the window with attempts to spare gets none.
 
 `unlisted_models` are the models a build names that their vendor has not listed: ids absent
 from the Model Reference's index (`refgen -models docs/models/index.json`), which no earlier

@@ -452,7 +452,8 @@ that its vendor has not listed yet (`refgen/sightings.go`). The post gives the p
 checks and the changes since the last complete profile. A failed check is a result worth
 reporting. An unfinished profile or missing checks keep the release pending. The same
 retry limits apply to missing checks. Running out of attempts never sends an incomplete
-post. A pending build that leaves the retry window stays on the site without a post.
+post: Slack gets a note that the release is held, why, and how to run it by hand
+(`refgen/held.go`). A pending build that leaves the retry window stays on the site without a post.
 
 A new model does not wait for a release post. `new-models.yml` watches the newest Claude Code
 build, the model lists in Codex's and the vendors' SDK source, the vendors' docs and APIs and the public catalogs, and posts a model the
