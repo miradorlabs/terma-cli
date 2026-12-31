@@ -178,7 +178,7 @@ func TestHelpHidesHowAccountsAreOrganized(t *testing.T) {
 
 func TestSetupHelpDoesNotRecommendTheRetiredRelease(t *testing.T) {
 	help, err := runTerma(t, "setup", "--help")
-	if err != nil || !strings.Contains(strings.Join(strings.Fields(help), " "), "your user profile, which your session data goes to") || strings.Contains(help, "0.3") {
+	if err != nil || !strings.Contains(strings.Join(strings.Fields(help), " "), "your user profile. Your session data goes there.") || strings.Contains(help, "0.3") {
 		t.Fatalf("`terma setup --help` does not say where session data goes, or names terma 0.3 (%v):\n%s", err, help)
 	}
 }

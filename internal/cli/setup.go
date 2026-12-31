@@ -54,7 +54,7 @@ func (app *App) newSetupCommand() *cobra.Command {
      remote machine, --device-auth prints a URL to open in a browser on any
      device and reads the 6-character code that page shows, typed into this
      terminal within 15 minutes.
-  2. Finds your user profile, which your session data goes to; without one it
+  2. Finds your user profile. Your session data goes there. Without one, setup
      stops and nothing is set up.
   3. Fetches your collection policy.
   4. Records which coding agents you work with.

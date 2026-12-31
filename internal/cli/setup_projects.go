@@ -59,7 +59,11 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 			daemon.Stop(dir)
 		}
 	}
-	ui.Summary("Sending to", destination.UserProfile)
+	label := "Sending to"
+	if primary.Policy.AdmitsNone() {
+		label = "Destination"
+	}
+	ui.Summary(label, destination.UserProfile)
 	ui.policyFetched("", primary.Policy)
 	return primary.Policy, destination.UserProfile, nil
 }

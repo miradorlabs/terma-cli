@@ -20,6 +20,8 @@ import (
 
 var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: to use your user profile, unset TERMA_API_KEY and run `terma setup` to sign in as yourself")
 
+var errServerKeySet = errors.New("TERMA_API_KEY is set, and `terma projects` does not work with a server key: unset TERMA_API_KEY to see where this machine sends session data")
+
 func (app *App) newProjectsCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
@@ -51,7 +53,7 @@ func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	if cfg.APIKey != "" || cfg.ServerKeySignIn {
+	if cfg.ServerKeySignIn {
 		return errServerKeyProjects
 	}
 	st, err := loadRoutingState(app.stateDir, cfg.ProfileName)
@@ -60,6 +62,9 @@ func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
 	}
 	if st.Account == sendas.NoPersonLane {
 		return errServerKeyProjects
+	}
+	if cfg.APIKey != "" {
+		return errServerKeySet
 	}
 	if err := verifyProjectsAccount(app.dir, cfg, st); err != nil {
 		return err
@@ -127,7 +132,7 @@ func renderProjects(w io.Writer, v projectsView) {
 	if v.Unlisted != "" {
 		u.Caution("Note", "Your account could not be checked just now.")
 	}
-	u.title, u.warnTitle = "All set.", "Your user profile needs you."
+	u.title, u.warnTitle = "All set.", "Your setup needs attention."
 	if len(dests) == 0 {
 		u.warnTitle = "Nothing is sent from this machine."
 	}

@@ -142,8 +142,9 @@ func TestProjectsRefusesServerKeyProfiles(t *testing.T) {
 	t.Run("TERMA_API_KEY env", func(t *testing.T) {
 		routedMachine(t, "alice", nil)
 		t.Setenv("TERMA_API_KEY", testServerKey)
-		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "server key") {
-			t.Fatalf("err = %v, want server key refusal", err)
+		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "unset TERMA_API_KEY") ||
+			strings.Contains(err.Error(), "terma setup") || strings.Contains(err.Error(), "signs in with") {
+			t.Fatalf("err = %v, want only the variable to unset", err)
 		}
 	})
 
