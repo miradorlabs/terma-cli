@@ -534,6 +534,7 @@ func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
 				}
 			}
 			if way == "queued again" {
+				t.Chdir(t.TempDir())
 				if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "claude"); err != nil {
 					t.Fatal(err)
 				}
@@ -738,11 +739,11 @@ func TestResumeLeavesAnUploadOfAnotherSetupAlone(t *testing.T) {
 func TestTheSameHistoryMeansTheSameFolders(t *testing.T) {
 	a := backfillmeta.Job{FullWindow: true, Harnesses: []string{"claude"}, DiscoveryEnv: map[string]string{"CODEX_HOME": ".codex"}, DiscoveryHome: "/h", DiscoveryCwd: "/a"}
 	b := a
-	if !sameHistory(a, b) {
+	if !sameHistory(a, b, true) {
 		t.Error("an equal upload is not the same history")
 	}
-	if b.DiscoveryCwd = "/b"; sameHistory(a, b) {
-		t.Error("relative agent folders under another folder count as the same history")
+	if b.DiscoveryCwd = "/b"; !sameHistory(a, b, false) || sameHistory(a, b, true) {
+		t.Error("the folder of the command counts only for relative agent folders")
 	}
 }
 

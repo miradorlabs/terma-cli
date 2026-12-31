@@ -84,8 +84,8 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 	}
 }
 
-func sameHistory(a, b backfillmeta.Job) bool {
-	return a.FullWindow == b.FullWindow && a.DiscoveryHome == b.DiscoveryHome && a.DiscoveryCwd == b.DiscoveryCwd &&
+func sameHistory(a, b backfillmeta.Job, needsCwd bool) bool {
+	return a.FullWindow == b.FullWindow && a.DiscoveryHome == b.DiscoveryHome && (!needsCwd || a.DiscoveryCwd == b.DiscoveryCwd) &&
 		slices.Equal(a.Harnesses, b.Harnesses) && maps.Equal(a.DiscoveryEnv, b.DiscoveryEnv)
 }
 
