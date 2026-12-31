@@ -231,8 +231,12 @@ func TestGrokHistoryRefusesSymlinks(t *testing.T) {
 	if err := os.Symlink(root+"-real", root); err != nil {
 		t.Fatal(err)
 	}
-	if files, err := (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{}); err != nil || len(files) != 0 {
-		t.Errorf("a symlinked sessions folder gave %d sessions (%v)", len(files), err)
+	g.session(g.collected, sessD, nil, g.lines(sessD).user("p", 0).done(prompt1, usage("m", 1, 1, 1)).out...)
+	if files := g.discover(); len(files) != 1 || files[sessD].Path == "" {
+		t.Errorf("through a symlinked sessions folder: %v, want its one real session", files)
+	}
+	if len(g.mustUpload(sessD)) == 0 {
+		t.Error("the session was found there but not read")
 	}
 }
 
