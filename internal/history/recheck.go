@@ -339,10 +339,6 @@ func measureDryRunSession(
 		}
 		st, hasState := existingStates[eid]
 		if hasState && opts.settled(&st, key) {
-			cur := byRoute[eid]
-			cur.project = target.Project
-			cur.records += seg.RecordCount
-			byRoute[eid] = cur
 			return nil
 		}
 		var resumeMax time.Time
