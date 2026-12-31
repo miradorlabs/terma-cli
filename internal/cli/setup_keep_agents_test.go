@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -60,5 +61,27 @@ func TestSetupPickerTicksAgentsChosenEarlier(t *testing.T) {
 	}
 	if it := got["pi"]; it.Selected {
 		t.Errorf("pi row = %+v, want it unticked", it)
+	}
+}
+
+func TestSetupYesLeavesOutASavedAgentTooOldToConnect(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for grok")
+	}
+	setupMachine(t, newFakeAuth(t))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if out, err := runTerma(t, "setup", "--harness", "claude,grok"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "grok"), []byte("#!/bin/sh\necho grok 1.0.1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runTerma(t, "setup", "--yes", "--no-browser")
+	if err != nil {
+		t.Fatalf("an old grok stopped setup for the others: %v\n%s", err, out)
+	}
+	if got := savedAgents(t); !slices.Contains(got, "claude") || slices.Contains(got, "grok") {
+		t.Errorf("saved agents = %v, want claude and not grok\n%s", got, out)
 	}
 }

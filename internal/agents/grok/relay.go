@@ -27,9 +27,16 @@ const (
 	trustPromptNote = "Grok asks \"Do you trust the contents of this directory?\" the first time it opens a folder; answer Yes, as No quits grok."
 )
 
-func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
+func (Agent) RelayRefusal(ctx context.Context) error {
 	if why, old := tooOld(ctx); old {
-		return agents.RelayResult{}, errors.New(why)
+		return errors.New(why)
+	}
+	return nil
+}
+
+func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
+	if err := a.RelayRefusal(ctx); err != nil {
+		return agents.RelayResult{}, err
 	}
 	conflicts, err := a.Harness().ConflictsWith(harness.Exporter{Endpoint: cfg.Endpoint, APIKey: cfg.Token})
 	if err != nil {
@@ -169,6 +176,7 @@ func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 
 var (
 	_ agents.RelayExporter     = Agent{}
+	_ agents.RelayRefuser      = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )
