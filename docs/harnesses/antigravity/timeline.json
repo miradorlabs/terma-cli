@@ -3,6 +3,36 @@
   "harness": "antigravity",
   "steps": [
     {
+      "version": "1.6.7",
+      "previous": "1.6.6",
+      "changes": [
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+523 −226 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.swarm.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "swarm tool description changed (+130 −38 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars_uncertain.AGY_PLUGIN_AUTH_CALLBACK_PORTREMOTE_AGENT_AUTH_UNSUPPORTED",
+          "category": "config",
+          "op": "removed",
+          "title": "config.env_vars_uncertain.AGY_PLUGIN_AUTH_CALLBACK_PORTREMOTE_AGENT_AUTH_UNSUPPORTED removed",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.6.6",
       "previous": "1.6.5",
       "changes": [

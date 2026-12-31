@@ -3,8 +3,8 @@
   "harness": "antigravity",
   "window": {
     "oldest": "1.5.29",
-    "newest": "1.6.6",
-    "builds": 11
+    "newest": "1.6.7",
+    "builds": 12
   },
   "items": {
     "cli.commands.agy acp": {

@@ -1,7 +1,47 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T20:08:45.516556406Z",
+  "generated_at": "2026-12-31T03:20:35.184387324Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.7",
+      "released_at": "2026-12-31T03:16:12Z",
+      "captured_at": "2026-12-31T03:20:35.184387324Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.6",
+      "changes": 3,
+      "categories": {
+        "config": 1,
+        "prompt": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 1,
+        "notable": 2
+      },
+      "undocumented": 1,
+      "highlights": [
+        "System prompt changed (+523 −226 chars)",
+        "swarm tool description changed (+130 −38 chars)",
+        "config.env_vars_uncertain.AGY_PLUGIN_AUTH_CALLBACK_PORTREMOTE_AGENT_AUTH_UNSUPPORTED removed"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 315706672,
+          "after": 316366000
+        }
+      },
+      "attempted_at": "2026-12-31T03:20:35.184387324Z",
+      "attempts": 1
+    },
     {
       "harness": "antigravity",
       "name": "Antigravity CLI",
@@ -7674,29 +7714,6 @@
           "after": 312806400
         }
       }
-    },
-    {
-      "harness": "pi",
-      "name": "Pi",
-      "version": "1.5.0",
-      "released_at": "2026-11-02T11:05:09.564Z",
-      "captured_at": "2026-11-05T11:12:22.390019Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.4.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }
