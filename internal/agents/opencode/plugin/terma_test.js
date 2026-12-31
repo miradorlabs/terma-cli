@@ -756,6 +756,62 @@ describe("a shell command starts after the edits before it are recorded", () => 
     await close()
   })
 
+  const together2 = async (oc) => {
+    for (const [id, name] of [["c1", "write"], ["c2", "shell"]]) {
+      await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID: "msg_s1", id, name }))
+      await oc.event(e2("session.tool.called", 1310, { assistantMessageID: "msg_s1", id, input: { path: "a" } }))
+    }
+    await oc.hook("tool.execute.before", call2("c1", "write"))
+    return before2(oc)
+  }
+
+  test("OpenCode 2: an edit started in the same step, in the order recorded in 08-commit", async () => {
+    const recorded = readCase2(join(FIXTURES2, "08-commit", "plugin-view.jsonl"))
+    const at = (name, tool) => recorded.findIndex((rec) => rec.name === name && rec.data.tool === tool)
+    expect(at("tool.execute.before", "edit")).toBeLessThan(at("tool.execute.before", "shell"))
+    expect(at("tool.execute.before", "shell")).toBeLessThan(at("tool.execute.after", "edit"))
+
+    const { r, oc, close } = await start2({}, { terma: { delayed: { [EDITED]: 0.4 } } })
+    const waiting = together2(oc)
+    await Bun.sleep(20)
+    await oc.hook("tool.execute.after", call2("c1", "write", { status: "completed", result: { output: "ok", content: [], metadata: {} } }))
+    await written2(oc)
+    await waiting
+    expect(finishedAt(r.dir, EDITED)).toBeDefined()
+    await close()
+  })
+
+  test("OpenCode 2: an edit that is refused or fails holds up nothing", async () => {
+    for (const ran of [false, true]) {
+      const { oc, close } = await start2()
+      const waiting = together2(oc)
+      await Bun.sleep(20)
+      if (ran) await oc.hook("tool.execute.after", call2("c1", "write", { status: "error" }))
+      else await oc.event(e2("session.tool.failed", 1320, { assistantMessageID: "msg_s1", id: "c1", error: { type: "permission.rejected", message: "no" } }))
+      expect(await waiting).toBeLessThan(1000)
+      expect(await before2(oc)).toBeLessThan(100)
+      await close()
+    }
+  })
+
+  test("OpenCode 2: an edit cancelled without an event holds up one command, for a bounded time", async () => {
+    const { oc, close } = await start2()
+    expect(await together2(oc)).toBeLessThan(2500)
+    expect(await before2(oc)).toBeLessThan(100)
+    await close()
+  }, 15_000)
+
+  test("OpenCode 2: an edit that waited for its permission is still waited for", async () => {
+    const { r, oc, close } = await start2({}, { terma: { delayed: { [EDITED]: 0.4 } } })
+    await together2(oc)
+    await oc.hook("tool.execute.after", call2("c1", "write", { status: "completed", result: { output: "ok", content: [], metadata: {} } }))
+    const waiting = before2(oc)
+    await written2(oc)
+    await waiting
+    expect(finishedAt(r.dir, EDITED)).toBeDefined()
+    await close()
+  }, 15_000)
+
   test("OpenCode 2: an edit of a session that is not recorded holds up nothing", async () => {
     const { oc, close } = await start2({}, { get: () => ({ id: "ses_unknown" }) })
     globalThis[KEY].dark.add(sid2)
