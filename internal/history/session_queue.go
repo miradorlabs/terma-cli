@@ -36,10 +36,11 @@ type routeLedger struct {
 	sum        *Summary
 	report     func(ProgressEvent)
 	orgBlocked map[string]string
+	now        func() time.Time
 }
 
 func newRouteLedger(opts Options, st *RouteState, b *routeBucket, report func(ProgressEvent), orgBlocked map[string]string, sum *Summary) *routeLedger {
-	return &routeLedger{stateDir: opts.StateDir, store: opts.store, supervised: opts.Supervised, st: st, b: b, sum: sum, report: report, orgBlocked: orgBlocked}
+	return &routeLedger{stateDir: opts.StateDir, store: opts.store, supervised: opts.Supervised, st: st, b: b, sum: sum, report: report, orgBlocked: orgBlocked, now: opts.Now}
 }
 
 func (l *routeLedger) persist(fn func(s *Store, enrollment, projectID string) error) error {
@@ -259,7 +260,7 @@ func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
 	l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].Rejected = stop.settled
 	if stop.refused {
-		l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].RefusedAt = time.Now().UTC()
+		l.sum.ProjectIssues[len(l.sum.ProjectIssues)-1].RefusedAt = l.now().UTC()
 	}
 }
 

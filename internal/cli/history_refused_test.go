@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -468,6 +469,48 @@ func TestAnotherSetupDoesNotShowTheRefusal(t *testing.T) {
 		if got := jobSetupChanged(job, cfg, sendas.NoPersonLane); got != (name != "") {
 			t.Errorf("%q: setup changed = %v", name, got)
 		}
+	}
+}
+
+func TestAnUploadOfAllAgentsStillFinishesOnceAnotherHasHistory(t *testing.T) {
+	for _, manual := range []bool{false, true} {
+		t.Run(fmt.Sprintf("manual upload %v", manual), func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			noBackfillRelay(t)
+			on := refusing(fx, http.StatusForbidden, func(path string) bool { return strings.HasSuffix(path, "/logs") || strings.HasSuffix(path, "/traces") })
+			var finished atomic.Int32
+			captureNotices(t, fx, func(_ string, n uploadNotice) int {
+				if n.Kind == "finished" {
+					finished.Add(1)
+				}
+				return http.StatusNoContent
+			})
+			later := fx.cxPath + ".later"
+			if err := os.Rename(fx.cxPath, later); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "claude"); err != nil {
+				t.Fatal(err)
+			}
+			supervisedPass(t, fx)
+			if !currentJob(t, fx).Refused.Whole {
+				t.Fatal("not refused as an upload of the whole history")
+			}
+			if err := os.Rename(later, fx.cxPath); err != nil {
+				t.Fatal(err)
+			}
+			on.Store(false)
+			if manual {
+				if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				supervisedPass(t, fx)
+			}
+			if n := finished.Load(); n != 2 {
+				t.Errorf("%d of 2 projects were told that the upload finished", n)
+			}
+		})
 	}
 }
 

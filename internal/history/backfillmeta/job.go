@@ -184,6 +184,7 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, error) {
 	return updateCurrent(stateDir, account, profile, generation, func(j *Job) {
 		j.DesiredState = DesiredIdle
+		j.Refused = Refusal{}
 		j.OfflineDeferrals = nil
 		j.WaitState = ""
 		j.NextAttemptAt = time.Time{}

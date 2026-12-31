@@ -354,7 +354,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			if supervised {
 				opts.StatusOutcome = args.sup.statusOutcome
 			}
-			if chosen != nil {
+			if chosen != nil && !(supervised && args.sup.job.Refused.Whole) {
 				for _, src := range historySources(app.agents, nil) {
 					if !chosen[src.Name()] {
 						opts.OmittedSources = append(opts.OmittedSources, src)

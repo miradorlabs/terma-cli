@@ -75,8 +75,12 @@ func (app *App) foregroundStatusOutcome(cfg *config.Config, lane string) func(hi
 			return done, issues
 		}
 		job, found, jobErr := backfillmeta.LoadJob(app.stateDir, lane, cfg.ProfileName)
-		waits := jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane)
-		return done && !waits, issues
+		_, refused := refusal(backfillmeta.Refusal{}, sum, true)
+		left := refused || sum.SkippedSessions[history.SkipActive] > 0
+		if left && jobErr == nil && found && job.Refused.Whole && !jobSetupChanged(job, cfg, lane) {
+			return false, issues
+		}
+		return done, issues
 	}
 }
 
