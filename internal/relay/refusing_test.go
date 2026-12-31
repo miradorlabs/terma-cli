@@ -650,3 +650,32 @@ func TestAKindSentOneByOneLeavesOthersInBatches(t *testing.T) {
 		}
 	})
 }
+
+func TestFailuresOfOneKindDoNotSplitAnother(t *testing.T) {
+	inEveryQueue(t, func(t *testing.T, cloud *fakeCloud, queue func(...string), start func() (func(string), func()), _ string) {
+		logs, metrics := 0, 0
+		cloud.answer = func(body string) (int, error) {
+			if strings.Contains(body, "rec-") {
+				if logs++; logs <= stuckAttempts {
+					return http.StatusServiceUnavailable, nil
+				}
+			} else if logs >= stuckAttempts {
+				if metrics++; metrics == 1 {
+					return http.StatusServiceUnavailable, nil
+				}
+			}
+			return http.StatusOK, nil
+		}
+		queue(records(0, 1)...)
+		work, stop := start()
+		defer stop()
+		time.Sleep(time.Second)
+		for range 64 {
+			work("metric")
+		}
+		time.Sleep(10 * time.Minute)
+		if len(cloud.missing(records(0, 1))) != 0 || metrics > 3 {
+			t.Errorf("the metrics took %d requests after one failure of their own, want at most three", metrics)
+		}
+	})
+}

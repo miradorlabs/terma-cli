@@ -114,7 +114,7 @@ func (s *sender) loop() {
 	ctx := s.r.sendCtx
 	backoff := time.Duration(0)
 	single := false
-	failures, alone := 0, map[Signal]int{}
+	failures, alone := map[Signal]int{}, map[Signal]int{}
 	mergeBytes := maxMergeBytes
 	var c claim.Claim
 	if s.project == nil {
@@ -255,7 +255,7 @@ func (s *sender) loop() {
 				s.delivered(batch[0].signal)
 			}
 			single, backoff = false, 0
-			failures, alone[batch[0].signal] = 0, max(0, alone[batch[0].signal]-1)
+			failures[batch[0].signal], alone[batch[0].signal] = 0, max(0, alone[batch[0].signal]-1)
 			mergeBytes = max(mergeBytes, mergeAfter(size, took))
 		case aborted:
 			continue
@@ -304,15 +304,15 @@ func (s *sender) loop() {
 			if wait == 0 {
 				before := s.wasRefused(batch[0])
 				if s.failing(batch[0].signal) {
-					failures = stuckAttempts
+					failures[batch[0].signal] = stuckAttempts
 				} else if !before {
-					failures++
+					failures[batch[0].signal]++
 				}
 				if !time.Now().Before(lastTry(batch[0])) {
 					alone[batch[0].signal] = 0
-				} else if len(batch) > 1 && failures >= stuckAttempts {
+				} else if len(batch) > 1 && failures[batch[0].signal] >= stuckAttempts {
 					alone[batch[0].signal] = len(batch)
-				} else if before || failures >= stuckAttempts {
+				} else if before || failures[batch[0].signal] >= stuckAttempts {
 					alone[batch[0].signal] = max(0, alone[batch[0].signal]-1)
 					if s.stepAside(batch[0]) {
 						backoff = 0

@@ -41,7 +41,7 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			continue
 		}
 		pr := b.profile(e.Profile)
-		project, out, action := p.admit(e, pr, lane, now)
+		project, _, action := p.admit(e, pr, lane, now)
 		switch {
 		case action == admitHold:
 			held = append(held, e)
@@ -50,10 +50,9 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 		case action == admitSend:
 			k := parcelKey{profile: e.Profile, enrollment: e.Enrollment}
 			if parcels[k] == nil {
-				parcels[k] = &parcel{profile: e.Profile, enrollment: e.Enrollment, state: pr.state, project: project}
+				parcels[k] = &parcel{profile: e.Profile, enrollment: e.Enrollment, project: project}
 			}
 			parcels[k].raw = append(parcels[k].raw, e)
-			parcels[k].events = append(parcels[k].events, out)
 		}
 	}
 
@@ -338,8 +337,6 @@ type parcelKey struct{ profile, enrollment string }
 type parcel struct {
 	profile    string
 	enrollment string
-	state      routing.State
 	project    routing.Project
 	raw        []spool.Event
-	events     []spool.Event
 }

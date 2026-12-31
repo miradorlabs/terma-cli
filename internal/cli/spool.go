@@ -88,7 +88,7 @@ The exit status distinguishes the outcomes a script needs apart:
      its project goes on
   2  nothing was attempted: an earlier failure's retry window is open (--force overrides)
   3  the pass ran but left work: events held for a sign-in, key, or until their
-     project can send, or waiting out their project's retry window (--force overrides),
+     project can send, or waiting out their own hour or their project's retry window (--force overrides),
      or given up on for age, disk pressure, no destination, or being unreadable
 
 Events dropped by policy are reported but are not a failure: those a project's

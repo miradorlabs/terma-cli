@@ -927,3 +927,31 @@ func TestARefusedEventIsRetriedBesideManyProjects(t *testing.T) {
 		t.Errorf("%d requests, %d pending; want all five projects sent", posts.Load(), m.pending())
 	}
 }
+
+func TestConsentWithdrawnWhileAnotherProjectIsSentCoversTheNext(t *testing.T) {
+	m := newRoutedMachine(t)
+	projects := []routing.Project{orgProject("org-1", "p1", "github.com/acme/r1"), orgProject("org-2", "p2", "github.com/acme/r2")}
+	enr := m.createState(config.DefaultProfile, aliceLane, projects, nil)
+	var consented atomic.Bool
+	consented.Store(true)
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(body))
+		consented.Store(false)
+	}))
+	t.Cleanup(srv.Close)
+	for _, project := range projects {
+		e := routedEvent(aliceLane, config.DefaultProfile, enr[project.ProjectID], project.Policy.Repositories[0], semconv.TermaToolCallEvent)
+		e.Attrs[semconv.GenAIMainAgentNameKey] = "codex"
+		e.Attrs[semconv.GenAIToolCallArgumentsKey] = "PRIVATE"
+		m.queueRaw(e)
+	}
+	r := m.router(&fakeSignIn{account: aliceLane, token: "t"})
+	r.OTLPPinned, r.maxConcurrency = true, 1
+	r.Consent = func(string, hookrun.Consent) bool { return consented.Load() }
+	r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
+	if len(bodies) != 2 || !strings.Contains(bodies[0], "PRIVATE") || strings.Contains(bodies[1], "PRIVATE") {
+		t.Errorf("%d requests; want two, and the content only in the one before consent was withdrawn", len(bodies))
+	}
+}
