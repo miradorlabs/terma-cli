@@ -149,7 +149,7 @@ Vacuity breaks in `breaks.tsv` prove each guarded invariant/property fails on it
 
 ## Run it
 
-From the repo root (once wired into `tests/formal/run.sh`, or inside a Boat `--type large` sandbox):
+From the repo root (once wired into `tests/formal/run.sh`, or inside an offload machine):
 
 ```sh
 tests/formal/run.sh daemon-handoff              # all configs and vacuity breaks
@@ -158,7 +158,7 @@ tests/formal/run.sh daemon-handoff breaks       # breaks.tsv only
 tests/formal/run.sh daemon-handoff one handoff-finding-ensure-wrong-pid
 ```
 
-Total runtime across all 10 configs and 21 vacuity breaks is ~1.8 minutes on a `large` Boat sandbox (8 vCPU, 16 GB RAM).
+Total runtime across all 10 configs and 21 vacuity breaks is ~1.8 minutes on 8 vCPUs and 16 GB RAM.
 
 ## Bounds and assumptions
 
@@ -169,11 +169,11 @@ Total runtime across all 10 configs and 21 vacuity breaks is ~1.8 minutes on a `
 
 ## Real bug or modeling error?
 
-1. Read the counterexample trace (via `statechart` with `handoff-view.mjs`, or `bash ./run.sh one <config>` inside a Boat sandbox) and match each action against the code map above.
+1. Read the counterexample trace (via `statechart` with `handoff-view.mjs`, or `bash ./run.sh one <config>` inside an offload machine) and match each action against the code map above.
 2. If a step cannot occur in the Go code, fix `DaemonHandoff.tla` rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `go test` in `internal/relay/daemon/` before treating it as confirmed, keep the failing config with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or finding config passes means the model lost reach to check that guard.
 
 ## Keeping it in step
 
-When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite in a `large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`.
+When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite with `tests/formal/run.sh daemon-handoff`, and advance the sync commit above only once every config and break reports `OK`.

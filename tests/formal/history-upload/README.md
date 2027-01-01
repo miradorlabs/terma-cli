@@ -203,7 +203,7 @@ The worktree model follows one missing path in one account and profile. The path
 
 ## Real bug or modeling error?
 
-1. Read the counterexample trace (via `statechart` with `transport-view.mjs` or `discovery-view.mjs`, or `tests/formal/run.sh --local history-upload one <config>` in a Boat sandbox) and match each action against the code map above.
+1. Read the counterexample trace (via `statechart` with `transport-view.mjs` or `discovery-view.mjs`, or `tests/formal/run.sh --local history-upload one <config>` in an offload machine) and match each action against the code map above.
 2. If a step cannot occur in the Go code, fix the `.tla` model rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `go test` in `internal/history/` before treating it as confirmed, keep the failing config with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or bug config passes means the model lost reach to check that guard.

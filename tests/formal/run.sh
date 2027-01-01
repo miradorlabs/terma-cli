@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
 # Runs the repo's formal verification checks (TLA+ models with TLC).
-# Uses a Boat sandbox when the boat CLI is on PATH, otherwise this machine.
+# Uses throwaway offload jobs when the offload CLI is installed, otherwise this machine.
 #
-#   tests/formal/run.sh [--boat|--local] <area|all> [area args...]
+#   tests/formal/run.sh [--offload|--local] <area|all> [area args...]
 #
 # Areas: history-upload, history-queue, oauth-refresh, relay-fencing,
 # spool-routing, daemon-handoff, session-manifests. Extra args go to the area's
 # own script (all, configs, breaks, or one <cfg-name>). Environment:
-#   FORMAL_RUNNER=boat|local   same as --boat / --local
-#   FORMAL_BOAT_TYPE           sandbox size (default: large)
-#   FORMAL_BOAT_TIMEOUT        seconds before the sandbox run is stopped (default 7200)
-#   TLC_XMX, TLC_TIMEOUT       passed through to the area scripts
+#   FORMAL_RUNNER=offload|local  same as --offload / --local
+#   FORMAL_OFFLOAD_MEM           memory each job claims, a hard limit (default 8G)
+#   FORMAL_OFFLOAD_CPU           CPUs each job claims (default 8)
+#   FORMAL_OFFLOAD_TIMEOUT       seconds before a job's command is stopped (default 7200)
+#   TLC_XMX, TLC_TIMEOUT         passed through to the area scripts
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 AREAS="history-upload history-queue oauth-refresh relay-fencing spool-routing daemon-handoff session-manifests"
 
 usage() {
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 }
 
@@ -34,10 +35,9 @@ area_entry() {
   esac
 }
 
-area_boat_type() {
-  case $1 in
-    *) echo large ;;
-  esac
+offload_bin() {
+  command -v offload && return
+  [ -x "$HOME/.fleet/bin/offload" ] && echo "$HOME/.fleet/bin/offload"
 }
 
 ensure_tlc_java() {
@@ -59,27 +59,27 @@ run_local() {
   bash "$here/$entry" "$@"
 }
 
-run_boat() {
-  local area=$1 envs=() v
-  shift
+run_offload() {
+  local area=$1 mem=${FORMAL_OFFLOAD_MEM:-8G} cpu=${FORMAL_OFFLOAD_CPU:-8} bin cmd v
   area_entry "$area" >/dev/null || { echo "unknown area: $area" >&2; usage; }
+  bin=$(offload_bin) || { echo "offload is not on PATH or in ~/.fleet/bin; use --local" >&2; return 127; }
+  cmd="FORMAL_INSTALL=1"
   for v in TLC_XMX TLC_TIMEOUT; do
-    if [ -n "${!v:-}" ]; then envs+=(-e "$v=${!v}"); fi
+    if [ -n "${!v:-}" ]; then cmd+=" $v=$(printf %q "${!v}")"; fi
   done
-  echo "== $area (boat, ${FORMAL_BOAT_TYPE:-$(area_boat_type "$area")})"
-  boat run --no-env --type "${FORMAL_BOAT_TYPE:-$(area_boat_type "$area")}" \
-    --timeout "${FORMAL_BOAT_TIMEOUT:-7200}" --push "$here" \
-    -e FORMAL_INSTALL=1 ${envs[@]+"${envs[@]}"} \
-    -- bash run.sh --local "$area" "$@"
+  cmd+=" bash run.sh --local$(printf ' %q' "$@")"
+  echo "== $area (offload, $mem, $cpu CPUs)"
+  (cd "$here" && "$bin" run --mem "$mem" --cpu "$cpu" \
+    --timeout "${FORMAL_OFFLOAD_TIMEOUT:-7200}" -- "$cmd")
 }
 
 mode=${FORMAL_RUNNER:-}
 case ${1:-} in
-  --boat) mode=boat; shift ;;
+  --offload) mode=offload; shift ;;
   --local) mode=local; shift ;;
 esac
 if [ -z "$mode" ]; then
-  if command -v boat >/dev/null 2>&1; then mode=boat; else mode=local; fi
+  if offload_bin >/dev/null; then mode=offload; else mode=local; fi
 fi
 [ $# -ge 1 ] || usage
 target=$1
@@ -92,11 +92,11 @@ fi
 
 [ $# -eq 0 ] || { echo "'all' takes no area args" >&2; exit 2; }
 status=0
-if [ "$mode" = boat ]; then
+if [ "$mode" = offload ]; then
   logs=$(mktemp -d)
   pids=""
   for a in $AREAS; do
-    run_boat "$a" >"$logs/$a.log" 2>&1 &
+    run_offload "$a" >"$logs/$a.log" 2>&1 &
     pids="$pids $!"
   done
   set -- $pids

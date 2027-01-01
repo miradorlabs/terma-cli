@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in a Boat sandbox when boat is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, internal/trailer/trailer.go, internal/agents/*/history*.go, internal/agents/codex/spawn.go, internal/agents/antigravity/transcript*.go, internal/agents/muse/{parser,tools}.go, or internal/agents/builtin/builtin.go.
+description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in offload jobs when offload is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, internal/trailer/trailer.go, internal/agents/*/history*.go, internal/agents/codex/spawn.go, internal/agents/antigravity/transcript*.go, internal/agents/muse/{parser,tools}.go, or internal/agents/builtin/builtin.go.
 ---
 
 # Formal verification
@@ -24,17 +24,17 @@ Each area README's code map names the exact functions and lines. A change that d
 
 ## Run
 
-Run TLC and bounded Go fuzzing in a `--type large` Boat sandbox rather than on a worker VM. From the repo root:
+Run TLC and bounded Go fuzzing in an `offload` job rather than on a worker VM. From the repo root:
 
 ```sh
 tests/formal/run.sh <area>              # all configs and vacuity breaks for one area
 tests/formal/run.sh <area> configs      # configs only
 tests/formal/run.sh <area> breaks       # vacuity breaks only
 tests/formal/run.sh <area> one <config> # one config with full TLC output
-tests/formal/run.sh all                 # every TLA+ area (parallel Boat runs)
+tests/formal/run.sh all                 # every TLA+ area (parallel offload jobs)
 ```
 
-With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--type large` Boat sandbox (`--no-env`, deleted when the run finishes); pass `--local` only inside an existing Boat sandbox or on a developer workstation with Java 11+.
+With `offload` on `PATH` or in `~/.fleet/bin`, `tests/formal/run.sh` runs each area in a throwaway offload job (deleted when the run finishes); pass `--local` only inside an existing offload machine or on a developer workstation with Java 11+.
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
 
@@ -61,7 +61,7 @@ TERMA_ENV=dev go test -race ./internal/agents/antigravity -run 'TestAntigravityP
 GOOS=windows go test -c ./internal/history -o /dev/null
 ```
 
-Run the bounded fuzzers in a `--type large --no-env` Boat sandbox, 30 seconds each:
+Run the bounded fuzzers in an offload job (`offload run --mem 16G --cpu 8 -- '<command>'`), 30 seconds each:
 
 ```sh
 TERMA_ENV=dev go test ./internal/agents/claude -run='^$' -fuzz=FuzzClaudeHistoryStreamInterleaving -fuzztime=30s
@@ -87,7 +87,7 @@ Keep `statechart` runs to small/chart-sized or failing configs; rely on multi-wo
 
 ## Tell a real bug from a modeling error
 
-1. Read the counterexample trace (via `statechart` or `tests/formal/run.sh --local <area> one <config>` inside a Boat sandbox) and walk every step against the Go file and line listed in the area's `README.md`.
+1. Read the counterexample trace (via `statechart` or `tests/formal/run.sh --local <area> one <config>` inside an offload machine) and walk every step against the Go file and line listed in the area's `README.md`.
 2. If a trace takes a transition the Go code cannot take (wrong lock scope, missing check, merged steps that execute separately), the model is wrong: fix the `.tla` action and rerun.
 3. If every step matches the Go code, replay the trace against the real Go code with a focused `go test` before calling it confirmed. Keep the failing config in `expect.tsv`, pair it with a sibling must-pass twin, and report the confirmed finding.
 4. If a vacuity break in `breaks.tsv` or a historical bug config starts passing (`MISMATCH`), the model lost reach to check that guard; fix the bounds or switches before trusting any `pass`.

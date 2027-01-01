@@ -104,7 +104,7 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 16 per-rule vacuity checks. All 24 checks finish in ~21 s on a `large` Boat sandbox (excluding sandbox boot and OpenJDK install).
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 16 per-rule vacuity checks. All 24 checks finish in ~21 s on 8 vCPUs and 16 GB RAM (excluding machine startup and OpenJDK install).
 
 | Config | Expect | States | Time | Purpose |
 |---|---|---:|---:|---|
@@ -123,7 +123,7 @@ Vacuity breaks in `breaks.tsv` prove each guarded invariant and temporal propert
 
 ## Run it
 
-From the repo root (once wired into `tests/formal/run.sh`), or directly inside a `--type large` Boat sandbox:
+From the repo root (once wired into `tests/formal/run.sh`), or directly inside an offload machine:
 
 ```sh
 tests/formal/run.sh relay-fencing              # all configs and vacuity breaks
@@ -141,11 +141,11 @@ tests/formal/run.sh relay-fencing one sender-finding-multiprofile-deselect
 
 ## Real bug or modeling error?
 
-1. Read the counterexample trace (via `statechart` with `fencing-view.mjs` or `sender-view.mjs`, or `bash tests/formal/relay-fencing/run.sh one <config>` inside a Boat sandbox) and match each action against the code map above.
+1. Read the counterexample trace (via `statechart` with `fencing-view.mjs` or `sender-view.mjs`, or `bash tests/formal/relay-fencing/run.sh one <config>` inside an offload machine) and match each action against the code map above.
 2. If a step cannot occur in the Go code, fix the `.tla` model rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `TERMA_ENV=dev go test` before calling it confirmed, keep the failing config with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or finding config passes means the model lost reach to check that guard (or a bug was fixed — verify and promote if fixed).
 
 ## Keeping it in step
 
-When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `relay-fencing/run.sh` in a `--type large` Boat sandbox, inspect changed charts with `statechart`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh relay-fencing`, inspect changed charts with `statechart`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.

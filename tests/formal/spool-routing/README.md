@@ -156,7 +156,7 @@ Vacuity breaks in `breaks.tsv` (25 checks, all verified failing on their targete
 
 ## Run it
 
-From the repo root (via Boat on `--type large`):
+From the repo root (via offload where it is installed):
 
 ```sh
 tests/formal/run.sh spool-routing              # all configs and vacuity breaks
@@ -176,11 +176,11 @@ tests/formal/run.sh spool-routing one flush-finding-stale-signin
 
 ## Real bug or modeling error?
 
-1. Inspect the counterexample trace (via `statechart` with `flush-view.mjs` or `cas-view.mjs`, or `tests/formal/run.sh --local spool-routing one <config>` inside a Boat sandbox) and match every action against the code maps above.
+1. Inspect the counterexample trace (via `statechart` with `flush-view.mjs` or `cas-view.mjs`, or `tests/formal/run.sh --local spool-routing one <config>` inside an offload machine) and match every action against the code maps above.
 2. If a step cannot happen in the Go code, fix the `.tla` model rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `go test` (`TERMA_ENV=dev`, zero Go comments) before calling it confirmed, keep the failing config in `expect.tsv` with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or finding config passes means the model lost reach to exercise that guard.
 
 ## Keeping it in step
 
-When covered Go code changes, update the matching actions and code maps, add a vacuity break for any new guard, rerun `tests/formal/run.sh spool-routing` in Boat, and advance the sync commit only after every config and break reports `OK`.
+When covered Go code changes, update the matching actions and code maps, add a vacuity break for any new guard, rerun `tests/formal/run.sh spool-routing`, and advance the sync commit only after every config and break reports `OK`.
