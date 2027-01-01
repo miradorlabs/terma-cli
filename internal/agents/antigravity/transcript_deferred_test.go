@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -81,6 +83,39 @@ func (a *acpRig) want(calls, touched string) {
 	if got := strings.Join(gotTouched, " "); got != touched {
 		a.t.Errorf("files touched\n got %q\nwant %q", got, touched)
 	}
+}
+
+func (a *acpRig) commitCredited(name string) bool {
+	a.t.Helper()
+	ctx := context.Background()
+	if _, err := gitx.Git(ctx, a.root, "add", name); err != nil {
+		a.t.Fatal(err)
+	}
+	message := filepath.Join(a.t.TempDir(), "COMMIT_EDITMSG")
+	if err := os.WriteFile(message, []byte("made-up commit\n"), 0o600); err != nil {
+		a.t.Fatal(err)
+	}
+	if err := hookrun.PrepareCommitMsg(ctx, hookrun.Env{StateDir: a.stateDir, Now: time.Now(), Cwd: a.root, Policy: a.policy(), Args: []string{message, "message"}, Stdin: strings.NewReader(""), Spool: a.sp, Version: "test"}); err != nil {
+		a.t.Fatal(err)
+	}
+	b, err := os.ReadFile(message)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return strings.Contains(string(b), "Agent-Session-Id: "+a.id)
+}
+
+func (a *acpRig) waiting() int {
+	a.t.Helper()
+	b, err := os.ReadFile(filepath.Join(a.stateDir, antigravityCallDir, hookrun.EvidenceID(a.id)+".json"))
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	var state antigravityCallState
+	if err := json.Unmarshal(b, &state); err != nil {
+		a.t.Fatal(err)
+	}
+	return len(state.DeferredCalls)
 }
 
 func (a *acpRig) edit(name string) string {
@@ -286,4 +321,71 @@ func TestAntigravityACPEarlierStateFileStillLoads(t *testing.T) {
 	a.add(callLine(3, a.edit("b.go")), toolStepLine(4, "CODE_ACTION", "DONE", ""))
 	a.run(postInvocation, turnDone)
 	a.want(onlyA+" write_to_file/step-4/turn-1/completed", aTouched+" b.go/step-4/turn-1")
+}
+
+func TestAntigravityACPSingleCallEndsInItsOwnHook(t *testing.T) {
+	commit := `{"name":"run_command","args":{"CommandLine":"git commit -m made-up"}}`
+	for _, tc := range []struct {
+		name, failure, result string
+		calls, touched        string
+		credited              bool
+	}{
+		{"done", "", toolStepLine(2, "CODE_ACTION", "DONE", ""), onlyA, aTouched, true},
+		{"refused", "permission denied", toolStepLine(2, "CODE_ACTION", "ERROR", `,"error":"permission denied"`), "write_to_file/step-2/turn-1/error", "", false},
+		{"failed", "disk full", toolStepLine(2, "CODE_ACTION", "INVALID", ""), "write_to_file/step-2/turn-1/error", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newACPRig(t)
+			a.add(callLine(1, a.edit("a.go")))
+			a.run(postToolUse, counted(1, tc.failure))
+			if got := a.commitCredited("a.go"); got != tc.credited {
+				t.Errorf("commit credited = %v, want %v", got, tc.credited)
+			}
+			a.want(tc.calls, tc.touched)
+			a.add(tc.result, callLine(3, commit))
+			a.run(postToolUse, counted(2, ""))
+			a.add(resultLine(4), replyLine(5))
+			a.run(postInvocation, turnDone)
+			a.run(stop, stopped)
+			a.want(tc.calls+" run_command/step-4/turn-1/completed", tc.touched)
+		})
+	}
+}
+
+func TestAntigravityACPCounterIsNoEvidenceForAClosedBatch(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		lines []string
+		call  string
+	}{
+		{"after a later response", []string{toolStepLine(3, "CODE_ACTION", "CANCELED", "")}, "step-5"},
+		{"after a notice", []string{toolStepLine(3, "CODE_ACTION", "CANCELED", ""), toolStepLine(4, "SYSTEM_MESSAGE", "DONE", "")}, "step-6"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newACPRig(t)
+			a.add(callLine(1, a.edit("a.go"), a.edit("b.go")), toolStepLine(2, "CODE_ACTION", "DONE", ""))
+			a.run(postToolUse, counted(1, ""))
+			if got := a.waiting(); got != 1 {
+				t.Fatalf("%d batches waiting, want 1", got)
+			}
+			a.add(tc.lines...)
+			a.add(callLine(len(a.lines), `{"name":"run_command","args":{"CommandLine":"made-up"}}`))
+			a.run(postToolUse, counted(3, "exit status 1"))
+			if got := a.waiting(); got != 0 {
+				t.Errorf("%d batches still waiting after a later response", got)
+			}
+			a.run(postInvocation, turnDone)
+			a.want(onlyA+" run_command/"+tc.call+"/turn-1/error", aTouched)
+		})
+	}
+}
+
+func TestAntigravityACPClosedBatchKeepsItsTranscriptOutcomes(t *testing.T) {
+	a := newACPRig(t)
+	a.add(callLine(1, a.edit("a.go"), a.edit("b.go")))
+	a.run(postToolUse, counted(1, ""))
+	a.add(toolStepLine(2, "CODE_ACTION", "DONE", ""), toolStepLine(3, "CODE_ACTION", "DONE", ""), callLine(4, a.edit("c.go")))
+	a.run(postToolUse, counted(3, "permission denied"))
+	a.run(postInvocation, turnDone)
+	a.want(bothDone+" write_to_file/step-5/turn-1/error", bothWent)
 }

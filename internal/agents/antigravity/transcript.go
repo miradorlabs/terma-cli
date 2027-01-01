@@ -294,6 +294,10 @@ func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravi
 	if model == "" {
 		model = c.modelFor(ctx, *s.StepIndex, "")
 	}
+	closed := false
+	for step := range c.state.StepBarriers {
+		closed = closed || step > *s.StepIndex
+	}
 	waiting := false
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
@@ -304,12 +308,18 @@ func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravi
 			continue
 		}
 		failed, ended := outcomes[stepIdx]
-		if !ended && hasHookStep && int64(hookStep) == stepIdx {
+		if !ended && hasHookStep {
 			failed = c.in.Error != ""
-			ended = c.in.ToolCall != nil || (failed && i == len(s.ToolCalls)-1)
+			own := int64(hookStep) == stepIdx
+			switch {
+			case c.in.ToolCall != nil:
+				ended = own
+			case !closed:
+				ended = len(s.ToolCalls) == 1 || (own && failed && i == len(s.ToolCalls)-1)
+			}
 		}
 		if !ended {
-			waiting = true
+			waiting = !closed
 			continue
 		}
 		errText := ""
