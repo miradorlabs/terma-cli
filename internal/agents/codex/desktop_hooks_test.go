@@ -106,3 +106,19 @@ func TestCodexApprovalCarriesTheTurnsTraceID(t *testing.T) {
 		})
 	}
 }
+
+func TestCodexApprovalOverTheInputLimitIsStillRecorded(t *testing.T) {
+	env := fundingEnv(t)
+	env.Policy.IncludePrompts, env.Policy.IncludeToolContent = true, true
+	routeCodex(t, &env)
+	b, _ := json.Marshal(map[string]any{"session_id": testCodexID, "cwd": env.Cwd, "turn_id": replyTurn, "tool_name": "apply_patch", "permission_mode": "default",
+		"tool_input": map[string]any{"command": strings.Repeat("+a line\n", hookrun.MaxInput/8), "description": "write the file"}})
+	env.Stdin = strings.NewReader(string(b))
+	if err := permissionRequest(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	approvals := hookruntest.Named(delivered(env, hookruntest.Spooled(t, env.Spool)), semconv.TermaApprovalRequestedEvent)
+	if len(approvals) != 1 || approvals[0].Attrs[semconv.GenAIToolNameKey] != "apply_patch" || approvals[0].Attrs[semconv.TermaApprovalReasonKey] != "write the file" {
+		t.Fatalf("%d bytes: approvals %+v, want one with its reason", len(b), approvals)
+	}
+}

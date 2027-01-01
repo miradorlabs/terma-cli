@@ -13,7 +13,7 @@ import (
 )
 
 func permissionRequest(ctx context.Context, env hookrun.Env) error {
-	in, err := readCodexHookInput(env.Stdin)
+	in, err := readCodexToolInput(env.Stdin)
 	if err != nil || !session.ValidID(in.SessionID) {
 		return nil
 	}

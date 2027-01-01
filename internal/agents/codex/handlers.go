@@ -102,7 +102,7 @@ func readCodexHookInput(r io.Reader) (*codexHookInput, error) {
 }
 
 func readCodexToolInput(r io.Reader) (*codexHookInput, error) {
-	return checkCodexHookInput(hookrun.ReadToolInput[codexHookInput](r, "command", "file_path", "path"))
+	return checkCodexHookInput(hookrun.ReadToolInput[codexHookInput](r, "command", "file_path", "path", "description"))
 }
 
 func checkCodexHookInput(in *codexHookInput, err error) (*codexHookInput, error) {
