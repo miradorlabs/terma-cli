@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T00:34:01.824675694Z",
+  "generated_at": "2027-01-01T09:14:05.135406623Z",
   "events": [
+    {
+      "at": "2027-01-01T09:14:05.135406623Z",
+      "model": "llama-3.1-8b-instruct",
+      "vendor": "meta",
+      "name": "Llama 3.1 8B Instruct",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 117,964 → 16,384"
+      ]
+    },
     {
       "at": "2027-01-01T00:34:01.824675694Z",
       "model": "llama-3.1-8b-instruct",
@@ -1929,15 +1940,6 @@
       "model": "deepseek-v4-pro-0813",
       "vendor": "deepseek",
       "name": "DeepSeek V4 Pro 0813",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v4-pro",
-      "vendor": "deepseek",
-      "name": "DeepSeek V4 Pro",
       "event": "listed",
       "changes": 0,
       "highlights": []
