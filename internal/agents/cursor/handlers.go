@@ -84,7 +84,14 @@ func copyModelParams(in *cursorHookInput, a map[string]any) {
 }
 
 func readCursorInput(r io.Reader) (*cursorHookInput, error) {
-	in, err := hookrun.ReadInput[cursorHookInput](r)
+	return checkCursorInput(hookrun.ReadInput[cursorHookInput](r))
+}
+
+func readCursorToolInput(r io.Reader) (*cursorHookInput, error) {
+	return checkCursorInput(hookrun.ReadToolInput[cursorHookInput](r))
+}
+
+func checkCursorInput(in *cursorHookInput, err error) (*cursorHookInput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +139,7 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 }
 
 func fileEdit(ctx context.Context, env hookrun.Env) error {
-	in, err := readCursorInput(env.Stdin)
+	in, err := readCursorToolInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil

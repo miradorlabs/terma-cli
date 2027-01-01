@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"slices"
@@ -61,27 +60,6 @@ func (in *antigravityHookInput) cwd(fallback string) string {
 		return in.WorkspacePaths[0]
 	}
 	return fallback
-}
-
-func readAntigravityInput(r io.Reader) (*antigravityHookInput, error) {
-	in, err := hookrun.ReadInput[antigravityHookInput](r)
-	if err != nil {
-		return nil, err
-	}
-	if !session.ValidID(in.id()) {
-		return nil, errors.New("hook input has no safe conversationId")
-	}
-	return in, nil
-}
-
-func antigravityInput(env hookrun.Env) (*antigravityHookInput, bool) {
-	in, err := readAntigravityInput(env.Stdin)
-	if err != nil {
-		env.Logf("%v", err)
-		endAntigravityTurnInEnvironment(env)
-		return nil, false
-	}
-	return in, true
 }
 
 func antigravityAck(env hookrun.Env) {
@@ -219,7 +197,7 @@ func antigravityCallEditedPaths(name string, raw json.RawMessage) []string {
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	defer antigravityAck(env)
-	in, ok := antigravityInput(env)
+	in, ok := antigravityReadable(env, readAntigravityToolInput)
 	if !ok {
 		return nil
 	}

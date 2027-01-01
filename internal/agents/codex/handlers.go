@@ -98,7 +98,14 @@ func codexDesktopRoute(e hookrun.Env, r *hookrun.Repo) bool {
 }
 
 func readCodexHookInput(r io.Reader) (*codexHookInput, error) {
-	in, err := hookrun.ReadInput[codexHookInput](r)
+	return checkCodexHookInput(hookrun.ReadInput[codexHookInput](r))
+}
+
+func readCodexToolInput(r io.Reader) (*codexHookInput, error) {
+	return checkCodexHookInput(hookrun.ReadToolInput[codexHookInput](r, "command", "file_path", "path"))
+}
+
+func checkCodexHookInput(in *codexHookInput, err error) (*codexHookInput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +178,7 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
-	in, err := readCodexHookInput(env.Stdin)
+	in, err := readCodexToolInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
