@@ -3,6 +3,29 @@
   "id": "llama-3.1-8b-instruct",
   "steps": [
     {
+      "at": "2027-01-01T00:34:01.824675694Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 16,384 → 117,964",
+          "impact": "notable",
+          "before": 16384,
+          "after": 117964,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-24T08:16:28.736522793Z",
       "event": "changed",
       "changes": [

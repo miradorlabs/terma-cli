@@ -12,7 +12,7 @@
       "text"
     ],
     "knowledge_cutoff": "2023-12-31",
-    "max_output": 16384,
+    "max_output": 117964,
     "name": "Llama 3.1 8B Instruct",
     "output_modalities": [
       "text"
@@ -32,7 +32,7 @@
       "openrouter": "2023-12-31"
     },
     "max_output": {
-      "openrouter": 16384
+      "openrouter": 117964
     },
     "name": {
       "openrouter": "Llama 3.1 8B Instruct"

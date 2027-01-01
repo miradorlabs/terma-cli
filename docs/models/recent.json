@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T21:11:14.885789786Z",
+  "generated_at": "2027-01-01T00:34:01.824675694Z",
   "events": [
+    {
+      "at": "2027-01-01T00:34:01.824675694Z",
+      "model": "llama-3.1-8b-instruct",
+      "vendor": "meta",
+      "name": "Llama 3.1 8B Instruct",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 16,384 → 117,964"
+      ]
+    },
     {
       "at": "2026-12-31T21:11:14.885789786Z",
       "model": "grok-5-beta",
@@ -1927,15 +1938,6 @@
       "model": "deepseek-v4-pro",
       "vendor": "deepseek",
       "name": "DeepSeek V4 Pro",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "deepseek-v4-flash-vision-exp",
-      "vendor": "deepseek",
-      "name": "DeepSeek V4 Flash Vision Exp",
       "event": "listed",
       "changes": 0,
       "highlights": []
