@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "harness": "codex-desktop",
+  "from": "26.1218.102019",
+  "to": "26.1218.151242",
+  "generated_at": "2027-01-01T23:01:14.667469428Z",
+  "source": null,
+  "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1646220152,
+      "after": 1646194421
+    }
+  },
+  "summary": {
+    "changes": 6,
+    "categories": {
+      "binary": 1,
+      "cli": 3,
+      "network": 1,
+      "storage": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 2,
+      "notable": 4
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CODEX_MCP_PARENT_PID"
+      ],
+      "title": "The app's agent's CODEX_MCP_PARENT_PID: 2544 → 2742",
+      "impact": "notable",
+      "before": "2544",
+      "after": "2742",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6020496472720481194,14727777959865748533,524288 --field-trial-handle=1718379636,r,10154218002079972059,8382608023141414979,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,10350133348624628026,3775501838177865604,4 --trace-process-track-uuid=3190708992871164437",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6020496472720481194,14727777959865748533,524288 --field-trial-handle=1718379636,r,10154218002079972059,8382608023141414979,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,10350133348624628026,3775501838177865604,4 --trace-process-track-uuid=3190708992871164437"
+      ],
+      "title": "The processes between the app and its agent added",
+      "impact": "notable",
+      "before": null,
+      "after": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6020496472720481194,14727777959865748533,524288 --field-trial-handle=1718379636,r,10154218002079972059,8382608023141414979,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,10350133348624628026,3775501838177865604,4 --trace-process-track-uuid=3190708992871164437",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,7117057423498261395,8488469269336448025,524288 --field-trial-handle=1718379636,r,15625236334152584049,17128421388805788741,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,8695868966912494669,3857797277219726856,4 --trace-process-track-uuid=3190708992871164437",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,7117057423498261395,8488469269336448025,524288 --field-trial-handle=1718379636,r,15625236334152584049,17128421388805788741,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,8695868966912494669,3857797277219726856,4 --trace-process-track-uuid=3190708992871164437"
+      ],
+      "title": "The processes between the app and its agent removed",
+      "impact": "notable",
+      "before": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,7117057423498261395,8488469269336448025,524288 --field-trial-handle=1718379636,r,15625236334152584049,17128421388805788741,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,8695868966912494669,3857797277219726856,4 --trace-process-track-uuid=3190708992871164437",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.CONNECT clients2.google.com.error",
+      "category": "network",
+      "op": "changed",
+      "path": [
+        "network",
+        "egress",
+        "CONNECT clients2.google.com",
+        "error"
+      ],
+      "title": "Network request CONNECT clients2.google.com error changed",
+      "impact": "notable",
+      "before": "tls: EOF",
+      "after": "tls: read tcp <local>-><local>: read: connection reset by peer",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.goals.format",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "goals",
+        "format"
+      ],
+      "title": "On-disk goals format changed: \"sqlite-shm\" → \"\"",
+      "impact": "informational",
+      "before": "sqlite-shm",
+      "after": "",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.app.build",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "app",
+        "build"
+      ],
+      "title": "Binary app.build: 49173 → 49946",
+      "impact": "informational",
+      "before": "49173",
+      "after": "49946",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

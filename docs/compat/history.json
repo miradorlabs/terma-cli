@@ -15039,10 +15039,10 @@
     "platform": "darwin/arm64",
     "capability": "relay.desktop",
     "result": "pass",
-    "last_run": "2026-12-28T23:19:16.150814Z",
+    "last_run": "2027-01-01T23:00:09.312438Z",
     "first_passed": "2026-12-23T02:21:59.219378Z",
     "terma": "terma version dev",
-    "test": "TestRelayCodexDesktop/v26.1218.102019"
+    "test": "TestRelayCodexDesktop/v26.1218.151242"
   },
   {
     "harness": "codex-desktop",
@@ -15050,10 +15050,10 @@
     "platform": "darwin/arm64",
     "capability": "relay.resumed_elsewhere",
     "result": "pass",
-    "last_run": "2026-12-28T23:19:30.772414Z",
+    "last_run": "2027-01-01T23:00:24.317725Z",
     "first_passed": "2026-12-23T02:22:14.562611Z",
     "terma": "terma version dev",
-    "test": "TestRelayCodexDesktopResumedElsewhere/v26.1218.102019"
+    "test": "TestRelayCodexDesktopResumedElsewhere/v26.1218.151242"
   },
   {
     "harness": "codex-desktop",

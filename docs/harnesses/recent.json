@@ -1,7 +1,48 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T10:08:53.146646102Z",
+  "generated_at": "2027-01-01T23:01:14.667469428Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1218.151242",
+      "released_at": "2027-01-01T22:45:53Z",
+      "captured_at": "2027-01-01T23:01:14.667469428Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1218.102019",
+      "changes": 6,
+      "categories": {
+        "binary": 1,
+        "cli": 3,
+        "network": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "The app's agent's CODEX_MCP_PARENT_PID: 2544 → 2742",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1646220152,
+          "after": 1646194421
+        }
+      },
+      "attempted_at": "2027-01-01T23:01:14.667469428Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -7663,43 +7704,6 @@
       "signing": null,
       "attempted_at": "2026-11-13T14:02:26.572801989Z",
       "attempts": 1
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.318",
-      "released_at": "2026-11-03T21:55:17.247Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.317",
-      "changes": 26,
-      "categories": {
-        "config": 26
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 26,
-        "notable": 0
-      },
-      "undocumented": 26,
-      "highlights": [
-        "attributionProject description changed (+44 −10 chars)",
-        "attributionProjectPolicy.default description changed (+44 −10 chars)",
-        "cleanupPeriodDays description changed (+66 −0 chars)"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 312806400,
-          "after": 319598464
-        }
-      }
     }
   ]
 }
