@@ -136,6 +136,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		if conv.state.PendingPre != nil {
 			conv.flushPendingPre(ctx, conv.state.PendingPre.TurnID, time.Time{}, false)
 		}
+		conv.sendDeferredCalls(ctx)
 		first = invocationKnown && invocation == 1 && (!stepsKnown || steps == 0) && (!conv.held || conv.began)
 	}
 	turn := beginAntigravityTurnAfter(env, r, in, conv.state.Step)

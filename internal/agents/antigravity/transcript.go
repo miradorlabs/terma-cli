@@ -25,6 +25,8 @@ var antigravityCallDir = hookrun.AgentStateDir(Agent{}.Name(), "calls")
 
 const antigravityCallLockWait = 3 * time.Second
 
+const antigravityMaxDeferred = 16
+
 func antigravityTrajectoryAppData(in *antigravityHookInput) (string, bool) {
 	p := in.TranscriptPath
 	if p == "" || !filepath.IsAbs(p) {
@@ -70,6 +72,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	e, r, id := c.e, c.r, c.in.id()
 	c.sawPrompt = false
 	c.failedLoaded, c.failedSteps = false, nil
+	c.sendDeferredCalls(ctx)
 	own := antigravityTurnID(e, r, id)
 	first := antigravityTurnNumber(own)
 	prompt := int64(-1)
@@ -141,6 +144,8 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	next.OutcomesOffset = c.state.OutcomesOffset
 	next.OutcomesTail = c.state.OutcomesTail
 	next.StepOutcomes = c.state.StepOutcomes
+	next.StepBarriers = c.state.StepBarriers
+	next.DeferredCalls = c.state.DeferredCalls
 	next.GenMetaNextIdx = c.state.GenMetaNextIdx
 	next.GenMetaFileKey = c.state.GenMetaFileKey
 	next.StepModels = c.state.StepModels
@@ -260,6 +265,24 @@ func (c *antigravityConversation) send(ctx context.Context, s antigravityStep, t
 	return true
 }
 
+func (c *antigravityConversation) sendDeferredCalls(ctx context.Context) {
+	deferred := c.state.DeferredCalls
+	if len(deferred) == 0 {
+		return
+	}
+	c.state.DeferredCalls = nil
+	turn := antigravityTurnID(c.e, c.r, c.in.id())
+	for _, d := range deferred {
+		if d.TurnID != turn {
+			continue
+		}
+		s, ok := readAntigravityPlannerAt(antigravityTranscript(c.in), d.Offset, d.Step)
+		if !ok || !c.sendToolCalls(ctx, s, turn, antigravityLineTime(s, c.e.Time())) {
+			c.state.DeferredCalls = append(c.state.DeferredCalls, d)
+		}
+	}
+}
+
 func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravityStep, turn string, at time.Time) bool {
 	if !c.acp || len(s.ToolCalls) == 0 {
 		return true
@@ -267,19 +290,31 @@ func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravi
 	e, r, id := c.e, c.r, c.in.id()
 	outcomes := c.stepOutcomes()
 	hookStep, _, hasHookStep := hookrun.JSONNumber(c.in.StepIdx, true)
-	model := c.modelFor(ctx, *s.StepIndex, s.Model)
+	model := s.Model
+	if model == "" {
+		model = c.modelFor(ctx, *s.StepIndex, "")
+	}
+	waiting := false
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
+		if c.state.StepBarriers[stepIdx] {
+			break
+		}
 		if slices.Contains(c.state.EmittedToolSteps, stepIdx) {
 			continue
 		}
+		failed, ended := outcomes[stepIdx]
+		if !ended && hasHookStep && int64(hookStep) == stepIdx {
+			failed = c.in.Error != ""
+			ended = c.in.ToolCall != nil || (failed && i == len(s.ToolCalls)-1)
+		}
+		if !ended {
+			waiting = true
+			continue
+		}
 		errText := ""
-		if isFailed, known := outcomes[stepIdx]; known {
-			if isFailed {
-				errText = "error"
-			}
-		} else if c.in.Error != "" && hasHookStep && int64(hookStep) == stepIdx {
-			errText = c.in.Error
+		if failed {
+			errText = "error"
 		}
 		in := &antigravityHookInput{
 			ModelName: model,
@@ -332,6 +367,10 @@ func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravi
 			}
 			c.at(e).Touch(r, session.Session{ID: id, Tool: antigravityTool, Model: model}, tc.Name, files, ids)
 		}
+	}
+	if waiting {
+		deferred := append(c.state.DeferredCalls, antigravityDeferredCalls{Offset: s.offset, Step: *s.StepIndex, TurnID: turn})
+		c.state.DeferredCalls = deferred[max(0, len(deferred)-antigravityMaxDeferred):]
 	}
 	return true
 }

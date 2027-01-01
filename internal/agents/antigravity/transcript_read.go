@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
+	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -41,10 +43,18 @@ type antigravityCallState struct {
 	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
 	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
 	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
+	StepBarriers        map[int64]bool                 `json:"step_barriers,omitempty"`
+	DeferredCalls       []antigravityDeferredCalls     `json:"deferred_calls,omitempty"`
 	GenMetaNextIdx      int64                          `json:"gen_meta_next_idx,omitempty"`
 	GenMetaFileKey      *sqliteread.FileKey            `json:"gen_meta_file_key,omitempty"`
 	StepModels          map[int64]string               `json:"step_models,omitempty"`
 	Model               string                         `json:"model,omitempty"`
+}
+
+type antigravityDeferredCalls struct {
+	Offset int64  `json:"offset"`
+	Step   int64  `json:"step"`
+	TurnID string `json:"turn_id"`
 }
 
 const antigravityLineLimit = 8 << 20
@@ -77,6 +87,7 @@ type antigravityStep struct {
 	toolResult          bool
 	withheld            bool
 	prompt              bool
+	offset              int64
 }
 
 type antigravityToolCall struct {
@@ -192,6 +203,7 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			if state.Offset >= state.Before || s.prompt {
 				s.toolResult = s.Type == "GENERIC" && batch.open
 				s.withheld = s.toolResult && batch.isTainted()
+				s.offset = state.Offset
 				if !emit(s) {
 					return stop(), nil
 				}
@@ -308,7 +320,7 @@ func scanAntigravityStepLine(line []byte, outcomes, barriers *map[int64]bool) {
 	if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
 		return
 	}
-	if barriers != nil && (s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" || s.Type == "SYSTEM_MESSAGE") {
+	if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" || s.Type == "SYSTEM_MESSAGE" {
 		if *barriers == nil {
 			*barriers = map[int64]bool{}
 		}
@@ -361,7 +373,7 @@ func updateAntigravityStepOutcomes(path string, state *antigravityCallState) map
 	offset := state.OutcomesOffset
 	if offset > info.Size() || antigravityTail(f, offset) != state.OutcomesTail {
 		offset = 0
-		state.StepOutcomes = nil
+		state.StepOutcomes, state.StepBarriers = nil, nil
 	}
 	if offset == info.Size() {
 		return state.StepOutcomes
@@ -378,23 +390,40 @@ func updateAntigravityStepOutcomes(path string, state *antigravityCallState) map
 			break
 		}
 		offset += n
-		scanAntigravityStepLine(line, &state.StepOutcomes, nil)
+		scanAntigravityStepLine(line, &state.StepOutcomes, &state.StepBarriers)
 	}
-	if len(state.StepOutcomes) > antigravityMaxOutcomes {
-		var maxStep int64
-		for step := range state.StepOutcomes {
-			if step > maxStep {
-				maxStep = step
-			}
-		}
-		cutoff := maxStep - antigravityMaxOutcomes
-		for step := range state.StepOutcomes {
-			if step <= cutoff {
-				delete(state.StepOutcomes, step)
-			}
-		}
-	}
+	pruneAntigravitySteps(state.StepOutcomes)
+	pruneAntigravitySteps(state.StepBarriers)
 	state.OutcomesOffset = offset
 	state.OutcomesTail = antigravityTail(f, offset)
 	return state.StepOutcomes
+}
+
+func pruneAntigravitySteps(steps map[int64]bool) {
+	if len(steps) <= antigravityMaxOutcomes {
+		return
+	}
+	cutoff := slices.Max(slices.Collect(maps.Keys(steps))) - antigravityMaxOutcomes
+	maps.DeleteFunc(steps, func(step int64, _ bool) bool { return step <= cutoff })
+}
+
+func readAntigravityPlannerAt(path string, offset, step int64) (antigravityStep, bool) {
+	var s antigravityStep
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return s, false
+	}
+	defer func() { _ = f.Close() }()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return s, false
+	}
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return s, false
+	}
+	line, _, err := antigravityLine(bufio.NewReader(f))
+	if err != nil || json.Unmarshal(line, &s) != nil {
+		return s, false
+	}
+	s.offset = offset
+	return s, s.Type == "PLANNER_RESPONSE" && s.StepIndex != nil && *s.StepIndex == step
 }
