@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
 )
@@ -252,7 +253,7 @@ func TestARunningRelayOutlivesItsLostRecord(t *testing.T) {
 	t.Parallel()
 	for name, lose := range map[string]func(path string) error{
 		"emptied": func(path string) error { return os.WriteFile(path, nil, 0o600) },
-		"removed": os.Remove,
+		"removed": config.Remove,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -302,7 +303,7 @@ func TestARelayBlockedFromItsRoutingLockTakesItOnceItCan(t *testing.T) {
 			t.Fatal("the relay never took its routing lock after the path recovered")
 		}
 	}
-	if err := os.Remove(filepath.Join(dir, RunFile)); err != nil {
+	if err := config.Remove(filepath.Join(dir, RunFile)); err != nil {
 		t.Fatal(err)
 	}
 	if !PreRoutingGone(dir) {
