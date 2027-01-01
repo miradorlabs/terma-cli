@@ -23,14 +23,19 @@ const (
 var errInputTooLarge = errors.New("hook input too large")
 
 func ReadToolInput[T any](r io.Reader, nested ...string) (*T, error) {
+	in, _, err := ReadReducedToolInput[T](r, nested...)
+	return in, err
+}
+
+func ReadReducedToolInput[T any](r io.Reader, nested ...string) (in *T, reduced bool, err error) {
 	if r == nil {
-		return nil, errors.New("no hook input")
+		return nil, false, errors.New("no hook input")
 	}
 	data, err := io.ReadAll(io.LimitReader(r, MaxInput+1))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if len(data) > MaxInput {
+	if reduced = len(data) > MaxInput; reduced {
 		keep := map[string]bool{}
 		jsonNames(reflect.TypeFor[T](), keep)
 		for _, name := range nested {
@@ -42,14 +47,14 @@ func ReadToolInput[T any](r io.Reader, nested ...string) (*T, error) {
 			err = errInputTooLarge
 		}
 		if err != nil {
-			return nil, fmt.Errorf("parse large hook input: %w", err)
+			return nil, false, fmt.Errorf("parse large hook input: %w", err)
 		}
 	}
-	var in T
-	if err := json.Unmarshal(data, &in); err != nil {
-		return nil, fmt.Errorf("parse hook input: %w", err)
+	in = new(T)
+	if err := json.Unmarshal(data, in); err != nil {
+		return nil, false, fmt.Errorf("parse hook input: %w", err)
 	}
-	return &in, nil
+	return in, reduced, nil
 }
 
 func jsonNames(t reflect.Type, into map[string]bool) {

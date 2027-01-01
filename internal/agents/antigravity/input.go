@@ -17,7 +17,11 @@ func readAntigravityToolInput(r io.Reader) (*antigravityHookInput, error) {
 	for _, tool := range antigravityPathTools {
 		names = append(names, tool.keys...)
 	}
-	return checkAntigravityInput(hookrun.ReadToolInput[antigravityHookInput](r, names...))
+	in, reduced, err := hookrun.ReadReducedToolInput[antigravityHookInput](r, names...)
+	if err == nil {
+		in.reduced = reduced
+	}
+	return checkAntigravityInput(in, err)
 }
 
 func checkAntigravityInput(in *antigravityHookInput, err error) (*antigravityHookInput, error) {
