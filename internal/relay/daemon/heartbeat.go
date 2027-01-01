@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -28,21 +26,27 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 	client := &http.Client{Timeout: 20 * time.Second}
 	var resp *http.Response
 	wait := 15 * time.Second
-	if unlock, err := flock.TryLock(filepath.Join(dir, LockFile)); err == nil {
-		unlock()
+	if !Running(dir) {
 		if _, service := ServiceInstalled(stateDir); !service {
 			wait = 0
 		}
 	}
 	for deadline := time.Now().Add(wait); ; time.Sleep(250 * time.Millisecond) {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/heartbeat?reason="+semconv.TermaRelayHeartbeatReasonSetup, nil)
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp, err = client.Do(req)
-		if err == nil || time.Now().After(deadline) || ctx.Err() != nil {
+		if Running(dir) {
+			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/heartbeat?reason="+semconv.TermaRelayHeartbeatReasonSetup, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			if resp, err = client.Do(req); err == nil {
+				break
+			}
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
 			break
 		}
 	}
-	if err != nil {
+	if resp == nil {
+		if !Running(dir) && Squatted(addr) {
+			return false, "another process is listening on " + addr + ", where the relay should; `terma doctor` says what to do"
+		}
 		return false, "the relay did not answer on " + addr + "; `terma doctor` says why"
 	}
 	defer resp.Body.Close()

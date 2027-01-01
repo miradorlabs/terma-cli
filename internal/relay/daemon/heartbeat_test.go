@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -67,6 +69,99 @@ func TestRelayCheckIn(t *testing.T) {
 		if ok != tc.ok || !strings.Contains(what, tc.says) {
 			t.Errorf("%d %s: %v %q", tc.status, tc.body, ok, what)
 		}
+	}
+}
+
+func TestCheckInKeepsTheTokenFromAnotherProcess(t *testing.T) {
+	stateDir, dir, _ := setUpRelay(t)
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	defer srv.Close()
+	addr := srv.Listener.Addr().String()
+	if err := os.WriteFile(filepath.Join(dir, AddrFile), []byte(addr), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ok, what := CheckIn(t.Context(), stateDir)
+	if ok || !strings.Contains(what, "another process is listening on "+addr) {
+		t.Errorf("CheckIn = %v %q, want it to name the other process", ok, what)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the other process got %d requests, want none", n)
+	}
+}
+
+func TestCheckInWaitsForAStartingRelay(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		service bool
+	}{{"holding its lock", false}, {"as a service", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			stateDir, dir := sandboxService(t)
+			if err := os.WriteFile(claim.TokenPath(stateDir), []byte("tok\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			free, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			addr := free.Addr().String()
+			_ = free.Close()
+			if err := os.WriteFile(filepath.Join(dir, AddrFile), []byte(addr), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			hold := func() func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				unlock, err := flock.Lock(ctx, filepath.Join(dir, LockFile))
+				if err != nil {
+					t.Error(err)
+					return func() {}
+				}
+				return unlock
+			}
+			unlock := func() {}
+			if tc.service {
+				m, err := Service(stateDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				path, err := m.Path()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				unlock = hold()
+			}
+			var auth atomic.Value
+			srv := &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { auth.Store(r.Header.Get("Authorization")) })}
+			started := make(chan struct{})
+			go func() {
+				defer close(started)
+				time.Sleep(400 * time.Millisecond)
+				if tc.service {
+					unlock = hold()
+				}
+				ln, err := net.Listen("tcp", addr)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				go func() { _ = srv.Serve(ln) }()
+			}()
+			ok, what := CheckIn(t.Context(), stateDir)
+			<-started
+			_ = srv.Close()
+			unlock()
+			if !ok || auth.Load() != "Bearer tok" {
+				t.Errorf("CheckIn = %v %q with %v, want it to reach the relay once it serves", ok, what, auth.Load())
+			}
+		})
 	}
 }
 
