@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"slices"
@@ -43,6 +42,7 @@ type antigravityHookInput struct {
 	ExecutionNum      json.RawMessage `json:"executionNum"`
 	TerminationReason string          `json:"terminationReason"`
 	FullyIdle         *bool           `json:"fullyIdle"`
+	reduced           bool
 }
 
 const antigravityTool = "antigravity"
@@ -61,27 +61,6 @@ func (in *antigravityHookInput) cwd(fallback string) string {
 		return in.WorkspacePaths[0]
 	}
 	return fallback
-}
-
-func readAntigravityInput(r io.Reader) (*antigravityHookInput, error) {
-	in, err := hookrun.ReadInput[antigravityHookInput](r)
-	if err != nil {
-		return nil, err
-	}
-	if !session.ValidID(in.id()) {
-		return nil, errors.New("hook input has no safe conversationId")
-	}
-	return in, nil
-}
-
-func antigravityInput(env hookrun.Env) (*antigravityHookInput, bool) {
-	in, err := readAntigravityInput(env.Stdin)
-	if err != nil {
-		env.Logf("%v", err)
-		endAntigravityTurnInEnvironment(env)
-		return nil, false
-	}
-	return in, true
 }
 
 func antigravityAck(env hookrun.Env) {
@@ -219,7 +198,7 @@ func antigravityCallEditedPaths(name string, raw json.RawMessage) []string {
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	defer antigravityAck(env)
-	in, ok := antigravityInput(env)
+	in, ok := antigravityReadable(env, readAntigravityToolInput)
 	if !ok {
 		return nil
 	}
@@ -244,18 +223,24 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !acp || in.ToolCall != nil {
 		call, called = antigravityToolCallAttrs(in, turn, version)
 	}
-	if step, stepped := call[semconv.TermaStepIndexKey].(int64); stepped {
+	step, stepped := call[semconv.TermaStepIndexKey].(int64)
+	if stepped {
 		conv.call.step = step
-		if acp && in.ToolCall != nil {
-			if slices.Contains(conv.state.EmittedToolSteps, step) {
-				called = false
-				files = nil
-			} else {
-				conv.markToolStep(step)
-			}
+	}
+	if in.reduced {
+		conv.read(ctx)
+	}
+	if stepped && acp && in.ToolCall != nil {
+		if slices.Contains(conv.state.EmittedToolSteps, step) {
+			called = false
+			files = nil
+		} else {
+			conv.markToolStep(step)
 		}
 	}
-	conv.read(ctx)
+	if !in.reduced {
+		conv.read(ctx)
+	}
 	model := conv.modelFor(ctx, conv.call.step, in.ModelName)
 	sess.Model = model
 	if conv.turn != "" && conv.turn != turn {
@@ -274,7 +259,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 			}
 		}
-		if turn != "" && conv.held && !refused && in.ToolCall != nil && conv.contentFor().tools {
+		if turn != "" && conv.held && !refused && !in.reduced && in.ToolCall != nil && conv.contentFor().tools {
 			if args, ok := cutArguments(in.ToolCall.Args); ok {
 				call[semconv.GenAIToolCallArgumentsKey] = args
 			}

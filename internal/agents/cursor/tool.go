@@ -18,7 +18,7 @@ func postToolUseFailure(ctx context.Context, env hookrun.Env) error {
 }
 
 func cursorToolCall(ctx context.Context, env hookrun.Env, hook string) error {
-	in, err := readCursorInput(env.Stdin)
+	in, err := readCursorToolInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil

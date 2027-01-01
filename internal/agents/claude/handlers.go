@@ -41,7 +41,14 @@ type claudeToolInput struct {
 }
 
 func readClaudeInput(r io.Reader) (*claudeHookInput, error) {
-	in, err := hookrun.ReadInput[claudeHookInput](r)
+	return checkClaudeInput(hookrun.ReadInput[claudeHookInput](r))
+}
+
+func readClaudeToolInput(r io.Reader) (*claudeHookInput, error) {
+	return checkClaudeInput(hookrun.ReadToolInput[claudeHookInput](r, "status", "agentId", "agentType", "resolvedModel", "totalDurationMs"))
+}
+
+func checkClaudeInput(in *claudeHookInput, err error) (*claudeHookInput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +116,7 @@ func stop(ctx context.Context, env hookrun.Env) error {
 func preToolUse(context.Context, hookrun.Env) error { return nil }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
-	in, err := readClaudeInput(env.Stdin)
+	in, err := readClaudeToolInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil

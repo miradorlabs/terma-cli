@@ -34,6 +34,15 @@ var editTools = map[string]bool{
 
 func readInput(env hookrun.Env) (*hookInput, bool) {
 	in, err := hookrun.ReadInput[hookInput](env.Stdin)
+	return checkInput(env, in, err)
+}
+
+func readToolInput(env hookrun.Env) (*hookInput, bool) {
+	in, err := hookrun.ReadToolInput[hookInput](env.Stdin, "path", "file_path", "filePath", "notebook_path", "input", "replacements")
+	return checkInput(env, in, err)
+}
+
+func checkInput(env hookrun.Env, in *hookInput, err error) (*hookInput, bool) {
 	if err != nil {
 		env.Logf("%v", err)
 		return nil, false
@@ -98,7 +107,7 @@ func promptSkills(ctx context.Context, env hookrun.Env, in *hookInput) {
 }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
-	in, ok := readInput(env)
+	in, ok := readToolInput(env)
 	if !ok {
 		return nil
 	}

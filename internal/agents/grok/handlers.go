@@ -57,7 +57,15 @@ func (in *grokHookInput) toolFilePath() string {
 }
 
 func readInput(r io.Reader) (*grokHookInput, error) {
-	in, err := hookrun.ReadInput[grokHookInput](r)
+	return checkInput(hookrun.ReadInput[grokHookInput](r))
+}
+
+func readToolInput(r io.Reader) (*grokHookInput, error) {
+	return checkInput(hookrun.ReadToolInput[grokHookInput](r, "file_path", "path", "type", "EditsApplied",
+		"subagent_id", "subagent_type", "duration_ms", "text", "Result", "task_id", "status", "exit_code", "duration_secs", "outcome"))
+}
+
+func checkInput(in *grokHookInput, err error) (*grokHookInput, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +131,7 @@ func stop(ctx context.Context, env hookrun.Env) error {
 }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
-	in, err := readInput(env.Stdin)
+	in, err := readToolInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
