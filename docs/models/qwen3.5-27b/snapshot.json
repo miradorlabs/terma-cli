@@ -48,7 +48,7 @@
     },
     "max_output": {
       "models.dev": 65536,
-      "openrouter": 81920
+      "openrouter": 65536
     },
     "name": {
       "models.dev": "Qwen3.5 27B",
@@ -84,8 +84,7 @@
     }
   },
   "disagreements": [
-    "name",
-    "max_output"
+    "name"
   ],
   "sources": {
     "models.dev": "https://models.dev",
