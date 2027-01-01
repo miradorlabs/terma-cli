@@ -30,19 +30,19 @@ From the repo root:
 
 ```sh
 tests/formal/run.sh <area> [args...]   # one area; args go to the area's script
-tests/formal/run.sh all                # every TLA+ area (in parallel on Boat)
+tests/formal/run.sh all                # every TLA+ area (in parallel on offload)
 ```
 
-- **Boat or local.** With `boat` on `PATH`, each area runs in its own throwaway Boat sandbox (`boat run --no-env`, deleted when the run ends) that installs OpenJDK 21 itself. Without `boat`, the area runs on this machine. `--boat` / `--local` (or `FORMAL_RUNNER=boat|local`) override the choice.
+- **Offload or local.** With `offload` on `PATH` or in `~/.fleet/bin`, each area runs in its own throwaway job on a homelab runner (`offload run`, deleted when the run ends) that installs OpenJDK 21 itself. Without `offload`, the area runs on this machine. `--offload` / `--local` (or `FORMAL_RUNNER=offload|local`) override the choice.
 - **Local prerequisites.** Java 11+; `tla2tools.jar` v1.7.4 is downloaded once to `~/.cache/tla` and checked against its sha256. The scripts work on Linux and macOS bash 3.2.
-- **Sizes and timeouts.** Every area uses a `large` Boat sandbox by default (`FORMAL_BOAT_TYPE` to change it). Locally TLC uses 75% of RAM unless `TLC_XMX` is set. `TLC_TIMEOUT` caps each TLC run in seconds.
-- **Time** on Boat (`large`), including sandbox startup and Java install: individual areas take roughly 1 to 2.5 minutes across all configs and vacuity breaks, and `all` runs them concurrently.
+- **Sizes and timeouts.** Each offload job claims 8 GB and 8 CPUs (`FORMAL_OFFLOAD_MEM` and `FORMAL_OFFLOAD_CPU` to change it). Jobs that do not fit yet wait in the queue. `FORMAL_OFFLOAD_TIMEOUT` caps a job's run in seconds, not counting the wait (default 7200). TLC uses 75% of RAM, in a job or locally, unless `TLC_XMX` is set. `TLC_TIMEOUT` caps each TLC run in seconds.
+- **Time** on offload: individual areas take roughly 0.5 to 3.5 minutes across all configs and vacuity breaks, including startup and Java install, and peak below 4 GB. `all` queues them together and took about 4.5 minutes with up to four running at once.
 
 The models are hand-written abstractions of the Go code. Each area README maps every action to the exact file and line it represents, and confirmed findings are replayed against the real Go code with a focused `go test`.
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is either a documented finding on `main` (paired with a sibling must-pass twin) or a regression check reproducing a historical bug; the area's README lists each one.
 
-On Boat, TLC's logs stay inside the throwaway sandbox. To inspect a counterexample trace in full, run `tests/formal/run.sh --local <area> one <config>` inside a kept Boat sandbox (or locally where Java 11+ is installed); failing configs finish in about a second.
+On offload, TLC's logs stay inside the throwaway job. To inspect a counterexample trace in full, run `tests/formal/run.sh --local <area> one <config>` inside a kept offload machine (`offload new`, then `offload exec`) (or locally where Java 11+ is installed); failing configs finish in about a second.
 
 ## When a check fails
 

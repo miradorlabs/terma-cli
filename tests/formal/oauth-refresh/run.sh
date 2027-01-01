@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every config in expect.tsv and every vacuity break in breaks.tsv, and
 # compares each TLC verdict with the expected one. Start it through
-# ../run.sh oauth-refresh, which picks Boat or this machine.
+# ../run.sh oauth-refresh, which picks offload or this machine.
 #   ./run.sh                 all configs and breaks
 #   ./run.sh configs         configs only
 #   ./run.sh breaks          breaks only

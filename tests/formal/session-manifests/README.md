@@ -167,7 +167,7 @@ Per-rule vacuity breaks in `breaks.tsv` verify every guarded property and active
 
 ## Run it
 
-From the repo root (via Boat on `--type large`):
+From the repo root (via offload where it is installed):
 
 ```sh
 tests/formal/run.sh session-manifests              # all configs and vacuity breaks
@@ -188,11 +188,11 @@ tests/formal/run.sh session-manifests one manifests-safety-merge-claim-fixed
 
 ## Real bug or modeling error?
 
-1. Inspect the counterexample trace (via `statechart` with `manifests-view.mjs`, or `tests/formal/run.sh --local session-manifests one <config>` inside a kept Boat sandbox) and match each step against the code map above.
+1. Inspect the counterexample trace (via `statechart` with `manifests-view.mjs`, or `tests/formal/run.sh --local session-manifests one <config>` inside a kept offload machine) and match each step against the code map above.
 2. If a step cannot occur in the Go code, fix `SessionManifests.tla` rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `go test` in `internal/session/` (using `TERMA_ENV=dev` and no Go comments) before treating it as confirmed, keep the failing config with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or finding config passes means the model lost reach to check that guard (or a confirmed finding was fixed — in which case promote the finding config and update `expect.tsv`).
 
 ## Keeping it in step
 
-When covered Go code in `internal/session/` or `internal/flock/` changes, update matching actions and the code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh session-manifests` in Boat, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+When covered Go code in `internal/session/` or `internal/flock/` changes, update matching actions and the code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh session-manifests`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.

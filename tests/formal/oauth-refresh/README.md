@@ -199,7 +199,7 @@ Vacuity breaks in `breaks.tsv` prove every guarded invariant, temporal property,
 
 ## Run it
 
-From the repo root (via the shared Boat/local wrapper once wired into `tests/formal/run.sh`, or inside a `--type large` Boat sandbox):
+From the repo root (via the shared offload/local wrapper once wired into `tests/formal/run.sh`, or inside an offload machine):
 
 ```sh
 tests/formal/run.sh oauth-refresh              # all configs and vacuity breaks
@@ -218,11 +218,11 @@ tests/formal/run.sh oauth-refresh one oauth-finding-unsaved-wipe
 
 ## Real bug or modeling error?
 
-1. Inspect the counterexample trace (via `statechart` with `oauth-refresh-view.mjs` or `keychain-dual-write-view.mjs`, or `bash tests/formal/oauth-refresh/run.sh one <config>` inside a Boat sandbox) and match each action against the code map above.
+1. Inspect the counterexample trace (via `statechart` with `oauth-refresh-view.mjs` or `keychain-dual-write-view.mjs`, or `bash tests/formal/oauth-refresh/run.sh one <config>` inside an offload machine) and match each action against the code map above.
 2. If a step cannot occur in the Go code, fix the `.tla` model rather than weakening an invariant.
 3. If every step matches the Go code, replay it with a focused `go test` (`TERMA_ENV=dev`) in `internal/account/api/` or `internal/account/auth/` before treating it as confirmed, keep the failing config with a sibling must-pass twin, and report it.
 4. A `MISMATCH` where a break or finding config passes means the model lost reach to check that guard.
 
 ## Keeping it in step
 
-When covered files in `internal/account/api/` or `internal/account/auth/` change, update the matching actions and code map, add a vacuity break for any new guard, rerun `oauth-refresh/run.sh` in a `--type large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+When covered files in `internal/account/api/` or `internal/account/auth/` change, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh oauth-refresh`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
