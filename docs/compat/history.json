@@ -1226,7 +1226,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.desktop",
     "result": "pass",
-    "last_run": "2026-12-31T21:25:08.175081Z",
+    "last_run": "2027-01-01T03:44:39.944413Z",
     "first_passed": "2026-12-24T04:02:20.877383Z",
     "terma": "terma version dev",
     "test": "TestRelayClaudeDesktop/v20.12914.0"
