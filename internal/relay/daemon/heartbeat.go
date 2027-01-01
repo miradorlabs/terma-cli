@@ -32,7 +32,7 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 		}
 	}
 	for deadline := time.Now().Add(wait); ; time.Sleep(250 * time.Millisecond) {
-		if Running(dir) {
+		if _, up := RunningRelay(dir); up {
 			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/heartbeat?reason="+semconv.TermaRelayHeartbeatReasonSetup, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
 			if resp, err = client.Do(req); err == nil {
@@ -44,7 +44,7 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 		}
 	}
 	if resp == nil {
-		if !Running(dir) && Squatted(addr) {
+		if _, up := RunningRelay(dir); !up && Squatted(addr) {
 			return false, "another process is listening on " + addr + ", where the relay should; `terma doctor` says what to do"
 		}
 		return false, "the relay did not answer on " + addr + "; `terma doctor` says why"

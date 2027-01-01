@@ -37,6 +37,7 @@ func TestRelayCheckIn(t *testing.T) {
 	if ok, what := CheckIn(t.Context(), stateDir); ok || !strings.Contains(what, "did not answer") || time.Since(start) > 3*time.Second {
 		t.Fatalf("no relay: %v %q after %v", ok, what, time.Since(start))
 	}
+	writeRunInfo(t, dir, RunInfo{PID: os.Getpid()})
 	for _, tc := range []struct {
 		status int
 		body   string
@@ -81,13 +82,25 @@ func TestCheckInKeepsTheTokenFromAnotherProcess(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, AddrFile), []byte(addr), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ok, what := CheckIn(t.Context(), stateDir)
-	if ok || !strings.Contains(what, "another process is listening on "+addr) {
-		t.Errorf("CheckIn = %v %q, want it to name the other process", ok, what)
+	check := func(ctx context.Context, when string) {
+		t.Helper()
+		ok, what := CheckIn(ctx, stateDir)
+		if ok || !strings.Contains(what, "another process is listening on "+addr) {
+			t.Errorf("%s: CheckIn = %v %q, want it to name the other process", when, ok, what)
+		}
+		if n := asked.Swap(0); n != 0 {
+			t.Errorf("%s: the other process got %d requests, want none", when, n)
+		}
 	}
-	if n := asked.Load(); n != 0 {
-		t.Errorf("the other process got %d requests, want none", n)
+	check(t.Context(), "no relay")
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer unlock()
+	ctx, cancel := context.WithTimeout(t.Context(), 600*time.Millisecond)
+	defer cancel()
+	check(ctx, "a relay that has not bound its port")
 }
 
 func TestCheckInWaitsForAStartingRelay(t *testing.T) {
@@ -153,6 +166,9 @@ func TestCheckInWaitsForAStartingRelay(t *testing.T) {
 					return
 				}
 				go func() { _ = srv.Serve(ln) }()
+				if err := os.WriteFile(filepath.Join(dir, RunFile), fmt.Appendf(nil, `{"pid":%d}`, os.Getpid()), 0o600); err != nil {
+					t.Error(err)
+				}
 			}()
 			ok, what := CheckIn(t.Context(), stateDir)
 			<-started
