@@ -66,7 +66,7 @@
     },
     "max_output": {
       "models.dev": 524288,
-      "openrouter": 943718
+      "openrouter": 524288
     },
     "name": {
       "models.dev": "Muse Ember 1.1",
@@ -119,9 +119,7 @@
       "openrouter": true
     }
   },
-  "disagreements": [
-    "max_output"
-  ],
+  "disagreements": [],
   "sources": {
     "models.dev": "https://models.dev",
     "openrouter": "https://openrouter.ai/meta/muse-ember-1.1"
