@@ -34,3 +34,33 @@ func TestSetupWithCursorAloneTurnsHooksOn(t *testing.T) {
 		t.Fatal("the installed Cursor prompt hook gave `terma coach` no reply")
 	}
 }
+
+func TestAgentsAgreesWithSetupOnCursor(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	row := func(name string) string {
+		t.Helper()
+		out, err := runTerma(t, "agents")
+		if err != nil {
+			t.Fatalf("agents: %v\n%s", err, out)
+		}
+		for line := range strings.Lines(out) {
+			if fields := strings.Fields(line); len(fields) > 1 && strings.Contains(line, " "+name+" ") {
+				return strings.Join(fields, " ")
+			}
+		}
+		t.Fatalf("no row for %s:\n%s", name, out)
+		return ""
+	}
+	if got := row("cursor"); !strings.Contains(got, "not connected (hooks only)") {
+		t.Errorf("before setup: %q", got)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "cursor"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if got := row("cursor"); !strings.Contains(got, "cursor connected (hooks only)") {
+		t.Errorf("after setup: %q", got)
+	}
+	if got := row("hermes"); !strings.Contains(got, "coming soon") {
+		t.Errorf("an agent setup refuses: %q", got)
+	}
+}

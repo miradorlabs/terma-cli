@@ -21,6 +21,9 @@ harness export, the event spool, and delivery of what it holds to the backend.
 Every failure names the command that fixes it, and the report ends with the
 remaining steps to complete setup.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := app.textOnly(cmd); err != nil {
+				return err
+			}
 			if app.executeDoctor(cmd, app.doctorEnv(cmd.Context())).Failed() {
 				return errors.New("some checks failed")
 			}

@@ -17,11 +17,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-func (p *pass) inLane(e spool.Event) bool {
-	if p.serverKey {
+func (p *pass) inLane(e spool.Event) bool { return InLane(e, p.account, p.serverKey) }
+
+func InLane(e spool.Event, account string, serverKey bool) bool {
+	if serverKey {
 		return e.NoPerson && e.Account == ""
 	}
-	return !e.NoPerson && routing.ValidAccount(p.account) && p.account != sendas.NoPersonLane && e.Account == p.account
+	return !e.NoPerson && routing.ValidAccount(account) && account != sendas.NoPersonLane && e.Account == account
 }
 
 func (p *pass) lane() string {

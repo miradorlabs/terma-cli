@@ -23,6 +23,7 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	if s.project != nil {
 		account, project, enrollment = s.project.account, first.q.Project, s.project.enrollment
 	}
+	size := len(body)
 	endpoint, gzipped := strings.TrimRight(pol.Endpoint, "/"), false
 	if config.IsTermaOTLP(endpoint) {
 		body, gzipped = sendas.GzipBody(body)
@@ -83,6 +84,8 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
 	case code/100 == 3 || code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:
 		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d", code), 0
+	case size > maxOTLPBody:
+		return refused, 0, tooLarge, 0
 	default:
 		return refused, 0, "refused_" + strconv.Itoa(code), 0
 	}

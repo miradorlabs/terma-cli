@@ -100,7 +100,7 @@ func refreshExtension() (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	return relayexport.RefreshTemplate(filepath.Join(dir, extensionPath), func(data []byte) ([]byte, bool, error) {
+	return relayexport.RefreshOwn(filepath.Join(dir, extensionPath), func(data []byte) ([]byte, bool, error) {
 		cfg, _, _, ok := parseExtensionConfig(data)
 		if !ok {
 			return nil, false, nil

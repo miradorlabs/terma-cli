@@ -2,11 +2,10 @@ package hermes
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
@@ -31,15 +30,26 @@ func (Agent) UnconfigureRelay(ctx context.Context, _ string) (agents.RelayResult
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+	initPath := filepath.Join(dir, "__init__.py")
+	if there, err := relayexport.FileThere(initPath); err != nil || !there {
+		return agents.RelayResult{}, err
+	}
+	data, err := os.ReadFile(initPath)
+	if err != nil {
+		return agents.RelayResult{}, err
+	}
+	if !strings.Contains(string(data), hermesConfigSuffix) {
 		return agents.RelayResult{}, nil
 	}
 	disabled := disablePlugin(ctx)
-	result, err := relayexport.RemoveOwn(dir, filepath.Join(dir, "__init__.py"))
-	if err == nil && disabled != nil {
+	if err := relayexport.RemoveOwnDir(dir, initPath); err != nil {
+		return agents.RelayResult{}, err
+	}
+	result := agents.RelayResult{Paths: []string{dir}}
+	if disabled != nil {
 		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it: %v.", dir, disabled))
 	}
-	return result, err
+	return result, nil
 }
 
 var _ agents.RelayExporter = Agent{}

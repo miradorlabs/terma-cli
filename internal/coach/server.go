@@ -125,8 +125,11 @@ func WipeServer(stateDir, keep string) error {
 	if stateDir == "" {
 		return nil
 	}
+	dir := filepath.Join(stateDir, DirName, serverDir)
+	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	return flock.Locked(serverLock(stateDir), serverLockWait, func() error {
-		dir := filepath.Join(stateDir, DirName, serverDir)
 		info, err := os.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil

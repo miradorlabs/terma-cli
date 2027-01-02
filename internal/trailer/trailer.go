@@ -10,6 +10,14 @@ const (
 	KeyTool      = "Agent-Tool"
 )
 
+const NoComments = "\x00"
+
+func OnlyScissors(commentChar string) string { return NoComments + commentChar }
+
+func cutsHere(line, commentChar string) bool {
+	return commentChar != NoComments && strings.HasPrefix(line, strings.TrimPrefix(commentChar, NoComments)) && strings.Contains(line, scissors)
+}
+
 type Trailer struct {
 	SessionID string
 	Tool      string
@@ -106,6 +114,68 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 	return b.String(), true
 }
 
+const signOff = "Signed-off-by: "
+
+func Content(message, commentChar string) string {
+	if commentChar == "" {
+		commentChar = "#"
+	}
+	var kept []string
+	for line := range strings.SplitSeq(message, "\n") {
+		if cutsHere(line, commentChar) {
+			break
+		}
+		if strings.HasPrefix(line, commentChar) {
+			continue
+		}
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, signOff) {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
+func AboveScissors(message, commentChar string) string {
+	end := 0
+	for line := range strings.SplitAfterSeq(message, "\n") {
+		if cutsHere(strings.TrimRight(line, "\r\n"), commentChar) {
+			return message[:end]
+		}
+		end += len(line)
+	}
+	return message
+}
+
+const autoCommentChars = "#;@!$%^&|:"
+
+func HintChar(message string) string {
+	last := ""
+	for line := range strings.SplitSeq(message, "\n") {
+		if strings.TrimSpace(line) != "" {
+			last = line
+		}
+		if prefix, ok := strings.CutSuffix(strings.TrimRight(line, "\r"), scissors); ok && prefix != "" {
+			return prefix
+		}
+	}
+	if last == "" || !strings.Contains(autoCommentChars, last[:1]) {
+		return "#"
+	}
+	return last[:1]
+}
+
+func HasEditorHints(message, commentChar string) bool {
+	if commentChar == "" {
+		commentChar = "#"
+	}
+	for line := range strings.SplitSeq(message, "\n") {
+		if line == commentChar || line == commentChar+scissors {
+			return true
+		}
+	}
+	return false
+}
+
 func splitComments(message, commentChar string) (body, tail string) {
 	if commentChar == "" {
 		commentChar = "#"
@@ -113,7 +183,7 @@ func splitComments(message, commentChar string) (body, tail string) {
 	lines := strings.Split(message, "\n")
 	cut := len(lines)
 	for i, line := range lines {
-		if strings.HasPrefix(line, commentChar) && strings.Contains(line, scissors) {
+		if cutsHere(line, commentChar) {
 			cut = i
 			break
 		}

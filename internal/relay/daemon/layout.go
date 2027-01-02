@@ -2,9 +2,11 @@ package daemon
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,12 +37,37 @@ func Dir(stateDir string) (string, error) {
 }
 
 func Addr(dir string) string {
-	if data, err := os.ReadFile(filepath.Join(dir, AddrFile)); err == nil {
-		if a := strings.TrimSpace(string(data)); a != "" {
-			return a
-		}
+	if a := savedAddr(dir); a != "" && CheckAddr(a) == nil {
+		return a
 	}
 	return claim.DefaultAddr
+}
+
+func AddrDamaged(dir string) bool {
+	a := savedAddr(dir)
+	return a != "" && CheckAddr(a) != nil
+}
+
+func savedAddr(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, AddrFile))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func CheckAddr(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("want host:port (%w)", err)
+	}
+	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return errors.New("the relay listens on a loopback address, such as 127.0.0.1:4319")
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return errors.New("want a port from 1 to 65535")
+	}
+	return nil
 }
 
 func Token(stateDir string) (string, error) {

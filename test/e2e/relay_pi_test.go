@@ -558,7 +558,7 @@ func TestPiExtensionRefreshedInPlace(t *testing.T) {
 		}
 		_, rest, _ := strings.Cut(string(data), "const CONFIG: TermaConfig | null = ")
 		line, _, _ := strings.Cut(rest, "\n")
-		sb.writeAbs(path, "// terma's Pi extension, wire version 1\nconst CONFIG: TermaConfig | null = "+line+"\nexport default function (pi: any) {}\n")
+		sb.writeAbs(path, "// Terma extension for Pi (@earendil-works/pi-coding-agent).\nconst CONFIG: TermaConfig | null = "+line+"\nexport default function (pi: any) {}\n")
 		sb.terma(sb.Repo, "update", "--refresh")
 		if refreshed, _ := os.ReadFile(path); string(refreshed) != string(data) {
 			t.Fatalf("the refreshed extension is not this build's for the same configuration")

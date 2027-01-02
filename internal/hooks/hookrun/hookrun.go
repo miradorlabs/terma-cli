@@ -54,6 +54,14 @@ type Env struct {
 	parent string
 }
 
+func (e Env) RecordsDir() string {
+	dir, err := config.RecordsDir(e.ConfigDir, e.StateDir)
+	if err != nil {
+		e.Logf("setup records: %v", err)
+	}
+	return dir
+}
+
 func (e Env) CoachAccount() string {
 	if e.ServerKey || (e.Routing != nil && e.Routing.WithholdNotifications) {
 		return ""

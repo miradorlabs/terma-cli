@@ -250,9 +250,7 @@ func (s *sender) loop() {
 				continue
 			}
 			single = false
-			s.r.stats.dropped(batch[0].signal, "upstream_"+detail, batch[0].records)
-			s.r.warnf("upstream %s refused %d %s: %s", s.name, batch[0].records, batch[0].signal, detail)
-			s.buryFile(batch[0])
+			s.setAside(batch[0], detail)
 		case keyless:
 			s.setKeyless(true)
 			backoff = 0

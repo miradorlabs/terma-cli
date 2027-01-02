@@ -46,6 +46,9 @@ func prepareRouteWork(
 	for _, sp := range sortedPlans(b.sessions) {
 		if st.IsDone(sp.key) {
 			skipped(SkipAlreadyDone)
+			if sp.file.ModTime.After(st.Done[sp.key].UpdatedAt) {
+				sum.ChangedSinceUpload++
+			}
 			continue
 		}
 		if frec, failed := st.IsFailed(sp.key); failed && opts.retryFailure(frec) {

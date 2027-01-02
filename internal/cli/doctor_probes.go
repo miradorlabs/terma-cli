@@ -52,7 +52,14 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 				return doctor.SpoolState{}
 			}
 			n, _, _ := s.Pending()
-			return doctor.SpoolState{Open: true, Queued: n, WriteErr: s.Writable(), NextAttempt: s.NextAttempt(), Windows: s.RetryWindows(time.Now())}
+			held := 0
+			events, _ := s.Peek(n)
+			for _, e := range events {
+				if !delivery.InLane(e, cfg.Account, cfg.ServerKeySignIn) {
+					held++
+				}
+			}
+			return doctor.SpoolState{Open: true, Queued: n, Held: held, WriteErr: s.Writable(), NextAttempt: s.NextAttempt(), Windows: s.RetryWindows(time.Now())}
 		},
 		Deliver: func(ctx context.Context) (doctor.Delivery, error) {
 			res, err := app.flushSpool(ctx, true, 0)
@@ -150,9 +157,11 @@ func (app *App) relayFacts() doctor.Relay {
 		}
 	}
 	r.Token, _ = daemon.Token(app.stateDir)
+	r.TokenUnusable = app.relayTokenUnusable()
 	if service.Supported() {
 		state := daemon.CheckService(app.stateDir)
 		r.ServiceInstalled, r.ServiceCurrent = state.Installed, state.Current
+		r.ServiceUnavailable = service.Unavailable()
 	}
 	return r
 }

@@ -3,7 +3,6 @@ package opencode
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -29,9 +28,11 @@ const (
 	maxReason   = 200
 )
 
+func (Agent) TooOld(ctx context.Context) error { return agents.RefuseOld(tooOld(ctx)) }
+
 func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
-	if why, old := tooOld(ctx); old {
-		return agents.RelayResult{}, errors.New(why)
+	if err := a.TooOld(ctx); err != nil {
+		return agents.RelayResult{}, err
 	}
 	h := exporter{dir: a.ConfigDir, hook: cfg.HookCommand}
 	if err := h.Connect(harness.Exporter{Endpoint: cfg.Endpoint, APIKey: cfg.Token, Signals: harness.AllSignals}, true); err != nil {
@@ -293,6 +294,7 @@ func (a Agent) HookPluginInstalled() bool {
 var (
 	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
+	_ agents.MinimumVersioned  = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )

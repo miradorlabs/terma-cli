@@ -163,7 +163,7 @@ func (a Agent) InstallStatusLine() (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
-	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = &rec }); err != nil {
+	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[config.PathKey(recs, path)] = &rec }); err != nil {
 		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	if err := s.write(after); err != nil {
@@ -246,7 +246,7 @@ func (a Agent) rewriteStatusLine(path string, s *antigravitySettings, entry anti
 	} else {
 		next.After, next.Before = "", nil
 	}
-	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = &next }); err != nil {
+	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[config.PathKey(recs, path)] = &next }); err != nil {
 		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	if err := s.write(after); err != nil {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/repohooks"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -23,26 +24,70 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if len(env.Args) > 1 {
 		source = env.Args[1]
 	}
-	switch source {
-	case "merge", "squash":
-		return nil
-	}
 	r, err := env.resolve(ctx)
 	if err != nil || r.GitDir == "" {
 		return nil
 	}
-	if env.Routing != nil && !env.Routing.stampsCommits(r.dest.d) {
+	env.dropDraft(r)
+	switch source {
+	case "merge", "squash":
 		return nil
 	}
-	env.Cwd = ""
-	cutoff := env.Time().Add(-ManifestRetention)
-	mtimeCutoff := cutoff
-	if wall := time.Now().Add(-ManifestRetention); wall.Before(mtimeCutoff) {
-		mtimeCutoff = wall
-	}
-	if !r.Store.HasManifestsSince(mtimeCutoff) {
+	if !env.mayStamp(r) {
 		return nil
 	}
+	c, ok := env.creditStaged(ctx, r)
+	if !ok {
+		return nil
+	}
+	message, err := os.ReadFile(msgPath)
+	if err != nil {
+		env.Logf("read message: %v", err)
+		return nil
+	}
+	hintChar := trailer.HintChar(string(message))
+	rules := messageRulesFor(r)
+	if trailer.HasEditorHints(string(message), hintChar) {
+		rules.commentChar = hintChar
+	}
+	comments, wait := rules.beforeEditor(source, string(message))
+	if wait && repohooks.StampsAfterEditor(r.GitDir) {
+		d := draft{Source: source, CommentChar: hintChar, credit: c}
+		if source == "template" {
+			d.Template = trailer.AboveScissors(string(message), hintChar)
+		}
+		env.saveDraft(r, d)
+		return nil
+	}
+	return c.stamp(env, r, msgPath, source, string(message), comments)
+}
+
+type credit struct {
+	Sessions []creditedSession `json:"sessions"`
+	Staged   int               `json:"staged"`
+}
+
+type creditedSession struct {
+	ID      string `json:"id"`
+	Tool    string `json:"tool,omitempty"`
+	Account string `json:"account,omitempty"`
+}
+
+func (e Env) manifestCutoff() time.Time { return e.Time().Add(-ManifestRetention) }
+
+func (e Env) mayStamp(r *Repo) bool {
+	if e.Routing != nil && !e.Routing.stampsCommits(r.dest.d) {
+		return false
+	}
+	cutoff := e.manifestCutoff()
+	if wall := time.Now().Add(-ManifestRetention); wall.Before(cutoff) {
+		cutoff = wall
+	}
+	return r.Store.HasManifestsSince(cutoff)
+}
+
+func (e Env) creditStaged(ctx context.Context, r *Repo) (c credit, ok bool) {
+	cutoff := e.manifestCutoff()
 	type stagedResult struct {
 		files []gitx.StagedFile
 		err   error
@@ -56,19 +101,19 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	}()
 	manifests, err := r.Store.Manifests()
 	if err != nil {
-		env.Logf("manifests: %v", err)
+		e.Logf("manifests: %v", err)
 	}
 	manifests = slices.DeleteFunc(manifests, func(m session.Manifest) bool { return m.UpdatedAt.Before(cutoff) })
 	if len(manifests) == 0 {
 		cancelStaged()
 		<-stagedCh
-		return nil
+		return credit{}, false
 	}
 	sr := <-stagedCh
 	staged, err := sr.files, sr.err
 	if err != nil {
-		env.Logf("staged files: %v", err)
-		return nil
+		e.Logf("staged files: %v", err)
+		return credit{}, false
 	}
 	paths := make([]string, 0, len(staged))
 	for _, f := range staged {
@@ -77,20 +122,22 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 			paths = append(paths, f.OldPath)
 		}
 	}
-	attributions := session.Attribute(paths, manifests)
-	if len(attributions) == 0 {
-		return nil
+	c.Staged = len(staged)
+	for _, a := range session.Attribute(paths, manifests) {
+		c.Sessions = append(c.Sessions, creditedSession{ID: a.SessionID, Tool: a.Tool, Account: a.Account})
 	}
-	original, err := os.ReadFile(msgPath)
-	if err != nil {
-		env.Logf("read message: %v", err)
-		return nil
+	return c, len(c.Sessions) > 0
+}
+
+func (c credit) stamp(env Env, r *Repo, msgPath, source, message, commentChar string) error {
+	env.Cwd = ""
+	trailers := make([]trailer.Trailer, 0, len(c.Sessions))
+	accounts := make([]string, 0, len(c.Sessions))
+	for _, s := range c.Sessions {
+		trailers = append(trailers, trailer.Trailer{SessionID: s.ID, Tool: s.Tool})
+		accounts = append(accounts, s.Account)
 	}
-	trailers := make([]trailer.Trailer, 0, len(attributions))
-	for _, a := range attributions {
-		trailers = append(trailers, trailer.Trailer{SessionID: a.SessionID, Tool: a.Tool})
-	}
-	stamped, changed := trailer.Stamp(string(original), trailers, gitx.CommentCharFS(r.GitDir))
+	stamped, changed := trailer.Stamp(message, trailers, commentChar)
 	if !changed {
 		return nil
 	}
@@ -101,16 +148,12 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	ids := sessionIDs(trailers)
 	attrs := map[string]any{
 		semconv.TermaCommitSessionIDsKey: ids, semconv.TermaCommitSessionsKey: sessionsAttr(trailers),
-		semconv.TermaCommitSessionCountKey: len(trailers), semconv.TermaCommitStagedCountKey: len(staged),
+		semconv.TermaCommitSessionCountKey: len(trailers), semconv.TermaCommitStagedCountKey: c.Staged,
 	}
 	if source != "" {
 		attrs[semconv.TermaCommitMessageSourceKey] = source
 	}
 	vcsAttrs(attrs, r)
-	accounts := make([]string, 0, len(attributions))
-	for _, a := range attributions {
-		accounts = append(accounts, a.Account)
-	}
 	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitStampedEvent, SessionID: ids[0], Attrs: attrs}, accounts)
 	return nil
 }

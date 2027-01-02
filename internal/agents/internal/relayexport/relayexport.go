@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -76,8 +78,51 @@ func WithTemplateLock(path string, fn func() error) error {
 	return fn()
 }
 
+var ownHeaders = []string{
+	"// Terma telemetry plugin for OpenCode.",
+	"// Terma extension for Pi (@earendil-works/pi-coding-agent).",
+	"// Terma extension for OMP.",
+	"// Terma extension for Pi (@earendil-works/pi-coding-agent) and omp (oh-my-pi, Pi's fork,",
+	"// Terma telemetry extension for omp.",
+}
+
+func Owned(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		_, err := os.Lstat(path)
+		return err != nil, nil
+	}
+	if err != nil {
+		return false, config.WrapReadOnly(path, err)
+	}
+	if info.IsDir() {
+		return false, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, config.WrapReadOnly(path, err)
+	}
+	return len(bytes.TrimSpace(data)) == 0 || HasOwnHeader(data), nil
+}
+
+func HasOwnHeader(data []byte) bool {
+	first, _, _ := bytes.Cut(data, []byte("\n"))
+	return slices.Contains(ownHeaders, string(bytes.TrimSuffix(first, []byte("\r"))))
+}
+
+func RefuseForeign(path string) error {
+	owned, err := Owned(path)
+	if err == nil && !owned {
+		return &agents.ForeignFileError{Path: path}
+	}
+	return err
+}
+
 func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	return WithTemplateLock(path, func() error {
+		if err := RefuseForeign(path); err != nil {
+			return err
+		}
 		writePath, _, err := config.ResolveWritePath(path)
 		if err != nil {
 			return err
@@ -86,48 +131,57 @@ func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	})
 }
 
-func RemoveOwn(path string, lockPaths ...string) (agents.RelayResult, error) {
+func RemoveOwn(path string) (bool, error) {
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-		return agents.RelayResult{}, nil
-	}
-	lockKey := path
-	if len(lockPaths) > 0 && lockPaths[0] != "" {
-		lockKey = lockPaths[0]
+		return false, nil
 	}
 	var removed bool
-	err := WithTemplateLock(lockKey, func() error {
-		info, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
+	err := WithTemplateLock(path, func() error {
+		owned, err := Owned(path)
+		if err != nil || !owned {
+			return err
+		}
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if err != nil {
-			return config.WrapReadOnly(path, err)
-		}
-		if !info.IsDir() {
-			if err := config.RemoveExternalFile(path); err != nil {
-				return err
-			}
-			removed = true
-			return nil
-		}
-		if procinfo.WriteDenied(path) || procinfo.WriteDenied(filepath.Dir(path)) {
-			return &config.ReadOnlyError{Path: path, Err: fs.ErrPermission}
-		}
-		if err := os.RemoveAll(path); err != nil {
-			return config.WrapReadOnly(path, err)
+		if err := config.RemoveExternalFile(path); err != nil {
+			return err
 		}
 		removed = true
 		return nil
 	})
-	if err != nil || !removed {
-		return agents.RelayResult{}, err
+	return removed, err
+}
+
+func FileThere(path string) (bool, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return false, nil
 	}
-	return agents.RelayResult{Paths: []string{path}}, nil
+	return err == nil && info.Mode().IsRegular(), err
+}
+
+func RemoveOwnDir(dir, lockPath string) error {
+	return WithTemplateLock(lockPath, func() error {
+		if procinfo.WriteDenied(dir) || procinfo.WriteDenied(filepath.Dir(dir)) {
+			return &config.ReadOnlyError{Path: dir, Err: fs.ErrPermission}
+		}
+		return config.WrapReadOnly(dir, os.RemoveAll(dir))
+	})
+}
+
+func RefreshOwn(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {
+	return RefreshTemplate(path, func(data []byte) ([]byte, bool, error) {
+		if !HasOwnHeader(data) {
+			return nil, false, nil
+		}
+		return render(data)
+	})
 }
 
 func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return path, false, nil
+	if there, err := FileThere(path); err != nil || !there {
+		return path, false, err
 	}
 	var changed bool
 	err := WithTemplateLock(path, func() error {

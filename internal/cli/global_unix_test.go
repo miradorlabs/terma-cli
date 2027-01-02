@@ -139,7 +139,7 @@ func TestAClaimedSessionInstallsTheRepositorysCommitHooks(t *testing.T) {
 	if err := c.ExecuteContext(context.Background()); err != nil {
 		t.Fatalf("terma hook session-start: %v", err)
 	}
-	for _, name := range []string{"prepare-commit-msg", "post-commit"} {
+	for _, name := range []string{"prepare-commit-msg", "commit-msg", "post-commit"} {
 		data, err := os.ReadFile(filepath.Join(hooks, name))
 		if err != nil || !strings.Contains(string(data), "hook "+name) {
 			t.Fatalf("%s was not installed: %v\n%s", name, err, data)
@@ -155,7 +155,7 @@ func TestAClaimedSessionInstallsTheRepositorysCommitHooks(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(hooks, "prepare-commit-msg.pre-terma")); string(data) != theirs {
 		t.Fatalf("teardown touched the repository's own hook:\n%s", data)
 	}
-	for _, name := range []string{"prepare-commit-msg", "post-commit"} {
+	for _, name := range []string{"prepare-commit-msg", "commit-msg", "post-commit"} {
 		if data, err := os.ReadFile(filepath.Join(hooks, name)); err != nil || !strings.Contains(string(data), "hook "+name) {
 			t.Errorf("teardown changed %s: %v", name, err)
 		}

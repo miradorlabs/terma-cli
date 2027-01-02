@@ -50,6 +50,18 @@ func Supported() bool {
 	return false
 }
 
+func Unavailable() bool {
+	return runtime.GOOS == "linux" && !systemdRuns("/run/systemd/system")
+}
+
+func systemdRuns(booted string) bool {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return false
+	}
+	_, err := os.Stat(booted)
+	return err == nil
+}
+
 func errUnsupported() error {
 	return fmt.Errorf("a relay service is not supported on %s; hooks start the relay on demand", runtime.GOOS)
 }

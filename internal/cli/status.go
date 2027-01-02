@@ -21,6 +21,9 @@ hook wiring, connected agents, the event spool, and remaining setup steps.
 Nothing is written and nothing is sent — run
 ` + "`terma doctor`" + ` for the end-to-end verification.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := app.textOnly(cmd); err != nil {
+				return err
+			}
 			if !app.stateReady() {
 				return errTornDown
 			}
@@ -38,9 +41,9 @@ Nothing is written and nothing is sent — run
 				if r.Label != "" {
 					label = r.Label + ":"
 				}
-				fmt.Fprintf(out, "%-13s%s\n", label, r.Value)
+				fmt.Fprintf(out, "%-12s %s\n", label, r.Value)
 			}
-			fmt.Fprintf(out, "%-13s%s\n", "Coach:", app.coachSummary(time.Now(), os.Getenv))
+			fmt.Fprintf(out, "%-12s %s\n", "Coach:", app.coachSummary(time.Now(), os.Getenv))
 			doctor.RenderSummary(out, doctor.Build(rep.Checks))
 			fmt.Fprintln(out, "Run `terma doctor` to verify hook execution and backend delivery.")
 			return nil

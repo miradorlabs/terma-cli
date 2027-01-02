@@ -144,11 +144,11 @@ func (s *Spool) appendEvents(ctx context.Context, bind bool, events []Event) err
 			}
 			continue
 		}
-		line, err := json.Marshal(e)
+		line, err := encodeLine(e)
 		if err != nil {
 			return err
 		}
-		lines = append(append(lines, line...), '\n')
+		lines = append(lines, line...)
 	}
 	countLost := func() {
 		for why, n := range lost {
@@ -185,6 +185,14 @@ func (s *Spool) appendEvents(ctx context.Context, bind bool, events []Event) err
 	return nil
 }
 
+func encodeLine(e Event) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(e)
+	return b.Bytes(), err
+}
+
 func onNewLine(f *os.File, size int64, lines []byte) ([]byte, error) {
 	if size == 0 || len(lines) == 0 {
 		return lines, nil
@@ -197,6 +205,14 @@ func onNewLine(f *os.File, size int64, lines []byte) ([]byte, error) {
 		return lines, nil
 	}
 	return slices.Insert(lines, 0, '\n'), nil
+}
+
+func (s *Spool) Queued() (changed time.Time, ok bool) {
+	info, err := os.Stat(s.path())
+	if err != nil || info.Size() == 0 {
+		return time.Time{}, false
+	}
+	return info.ModTime(), true
 }
 
 func (s *Spool) Pending() (count int, size int64, err error) {
@@ -242,17 +258,23 @@ func (s *Spool) Writable() error {
 	if err := f.Truncate(info.Size()); err != nil {
 		return err
 	}
-	return f.Sync()
+	if err := f.Sync(); err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Chtimes(s.path(), time.Time{}, info.ModTime())
 }
 
 func (s *Spool) Peek(n int) ([]Event, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), localLockTimeout)
-	defer cancel()
-	unlock, err := flock.Lock(ctx, filepath.Join(s.dir, lockFile))
+	data, err := os.ReadFile(s.path())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer unlock()
-	events, err := s.readBatch(n, 0, time.Time{})
-	return events.Events, err
+	b, err := readLines(bytes.NewReader(data), int64(len(data)), batchLimits{events: n}, 0, time.Time{})
+	return b.Events, err
 }

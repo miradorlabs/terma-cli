@@ -28,6 +28,7 @@ const LOG_SETTLE_MS = 1500
 const EXIT_FLUSH_MS = 4000
 const EXIT_QUEUE_MS = 8000
 const RECORD_WAIT_MS = 5000
+const EDIT_WAIT_MS = 2000
 const MAX_SESSIONS = 512
 const MAX_PARENTS = 65536
 const MAX_EVENTS = 8192
@@ -37,6 +38,7 @@ const MAX_SMALL = 256
 const SCOPE = { name: "terma-opencode", version: "2" }
 const DEFAULT_HOOK = ["terma", "hook"]
 const EDIT_TOOLS = new Set(["write", "edit", "apply_patch", "patch"])
+const SHELL_TOOLS = new Set(["bash", "shell"])
 const FILE_READ_TOOLS = new Set([
   "read",
   "read_file",
@@ -255,6 +257,7 @@ function newState() {
     sessions: new Map(),
     dark: new Set(),
     parents: new Map(),
+    edits: new Set(),
     seenEvents: new Set(),
     owners: 0,
   }
@@ -693,6 +696,7 @@ function newSession(id, owner) {
     hookQueue: Promise.resolve(),
     hookPending: 0,
     claimed: false,
+    edited: null,
     dark: false,
     policy: {},
     owner,
@@ -826,6 +830,16 @@ function run(s, fn) {
     }
   })
   return s.queue
+}
+
+function awaitEdit(recorded) {
+  const edits = (state.edits ??= new Set())
+  const edit = Promise.race([recorded, sleep(EDIT_WAIT_MS, true)]).finally(() => edits.delete(edit))
+  edits.add(edit)
+}
+
+async function editsRecorded(toolName) {
+  if (SHELL_TOOLS.has(toolName)) await Promise.all(state.edits ?? [])
 }
 
 function blocked(s) {
@@ -1063,7 +1077,7 @@ function tool(s, t) {
     }, t.end ?? t.start, t.policy)
   }
   if (EDIT_TOOLS.has(t.name) && t.status === "completed" && files.length > 0) {
-    runHook(s, "opencode-file-edit", { ...base(s), tool: t.name, tool_call_id: id, files })
+    s.edited = runHook(s, "opencode-file-edit", { ...base(s), tool: t.name, tool_call_id: id, files })
   }
 }
 
@@ -1396,7 +1410,8 @@ async function server(input) {
           run(s, () => keepText1(s, part))
         } else if (part.type === "tool") {
           const s = see(part.sessionID)
-          run(s, () => onToolPart1(s, part, mcpServers))
+          const handled = run(s, () => onToolPart1(s, part, mcpServers))
+          if (EDIT_TOOLS.has(part.tool) && part.state?.status === "completed") awaitEdit(handled.then(() => s.edited))
         } else if (part.type === "step-start" || part.type === "step-finish") {
           const s = see(part.sessionID)
           run(s, () => remember(entry1(s).steps, part.messageID))
@@ -1487,6 +1502,8 @@ async function server(input) {
       run(s, () => titleCallStarted(s, c))
     }),
 
+    "tool.execute.before": guard((inp) => editsRecorded(inp?.tool)),
+
     dispose: guard(async () => {
       await shutdown(owner)
       const left = warnedAt ? LOG_SETTLE_MS - (Date.now() - warnedAt) : 0
@@ -1544,7 +1561,19 @@ function data2(s) {
     e.floor = 0
     e.stamps = new Map()
   }
+  e.edits ??= new Map()
   return e
+}
+
+function pendingEdit2(s, input) {
+  const edits = data2(s).edits
+  const q = qualify(input.messageID, input.id)
+  if (!edits.has(q)) {
+    const edit = {}
+    edit.recorded = new Promise((seen) => (edit.seen = seen))
+    remember(edits, q, edit, MAX_SMALL)
+  }
+  return edits.get(q)
 }
 
 function begun2(e, turn, t) {
@@ -1776,6 +1805,7 @@ function endTool2(s, e, event) {
   e.tools.delete(q)
   const asked = e.asked.delete(q)
   e.code.delete(q)
+  e.edits.delete(q)
   if (!t?.name) return
   const ok = event.type === "session.tool.success"
   const end = num(event.created)
@@ -1934,7 +1964,8 @@ async function setup(ctx) {
       default:
         s = see(id, undefined, directory)
     }
-    run(s, () => handle2(s, event))
+    const handled = run(s, () => handle2(s, event))
+    if (event.type === "session.tool.success" || event.type === "session.tool.failed") data2(s).edits.get(qualify(d.assistantMessageID, d.id))?.seen(handled.then(() => s.edited))
   }
 
   const hooks = {
@@ -2005,6 +2036,8 @@ async function setup(ctx) {
         if (!s || typeof input.id !== "string") return
         const at = Date.now()
         run(s, () => remember(data2(s).code, qualify(input.messageID, input.id), { at, policy: s.policy }, MAX_SMALL))
+        if (EDIT_TOOLS.has(input.tool) && input.codemode !== true) awaitEdit(pendingEdit2(s, input).recorded)
+        await editsRecorded(input.tool)
       },
       "execute.after": async (input) => {
         if (typeof input.id !== "string") return
@@ -2013,6 +2046,10 @@ async function setup(ctx) {
         if (input.codemode === true) {
           const at = Date.now()
           run(s, () => codeCall2(s, input, at))
+        } else if (EDIT_TOOLS.has(input.tool)) {
+          const edit = pendingEdit2(s, input)
+          if (input.status === "completed") awaitEdit(edit.recorded)
+          else edit.seen()
         }
         await coachTool2(s, input)
         if (input.codemode === true) run(s, () => data2(s).code.delete(qualify(input.messageID, input.id)))

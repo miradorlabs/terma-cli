@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -77,14 +78,13 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 	return cmd
 }
 
-func (app *App) relayRefusal(ctx context.Context, selected []string) error {
-	for _, name := range app.agents.RelayTargets(selected) {
-		r, ok := app.agents.Find[agents.RelayRefuser](name)
-		if !ok {
-			continue
-		}
-		if err := r.RelayRefusal(ctx); err != nil {
-			return fmt.Errorf("%s: %w", r.DisplayName(), err)
+func (app *App) tooOldToConnect(ctx context.Context, selected []string) error {
+	for _, name := range selected {
+		agent, _ := app.agents.Selected(name)
+		if a, ok := agent.(agents.MinimumVersioned); ok {
+			if err := a.TooOld(ctx); err != nil {
+				return fmt.Errorf("%s: %w", a.DisplayName(), err)
+			}
 		}
 	}
 	return nil
@@ -98,6 +98,10 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 			return fmt.Errorf("unknown relay exporter %q (choose %v)", name, app.agents.RelayTargets(app.agents.Names()))
 		}
 		result, err := integration.ConfigureRelay(ctx, cfg)
+		if foreign, ok := errors.AsType[*agents.ForeignFileError](err); ok && warn != nil {
+			warn(integration.DisplayName(), foreignFileHint(foreign.Path))
+			continue
+		}
 		ros, readOnly := config.ReadOnlyErrors(err)
 		if err != nil && (!readOnly || warn == nil) {
 			return fmt.Errorf("%s: %w", integration.DisplayName(), err)
@@ -130,18 +134,25 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 	return nil
 }
 
+const relayTokenBytes = 24
+
+func wholeRelayToken(token string) bool {
+	raw, err := hex.DecodeString(token)
+	return err == nil && len(raw) == relayTokenBytes
+}
+
 func (app *App) ensureRelayToken() (string, error) {
-	if token, err := daemon.Token(app.stateDir); err == nil && token != "" {
+	if token, err := daemon.Token(app.stateDir); err == nil && wholeRelayToken(token) {
 		return token, nil
 	}
 	if cfg, err := app.loadConfig(); err == nil {
 		account, authURL := daemon.Identity(cfg)
-		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok {
+		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok && wholeRelayToken(token) {
 			return token, nil
 		}
 	}
 	path := claim.TokenPath(app.stateDir)
-	b := make([]byte, 24)
+	b := make([]byte, relayTokenBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}

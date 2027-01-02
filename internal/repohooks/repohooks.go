@@ -2,23 +2,36 @@ package repohooks
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-var names = []string{"prepare-commit-msg", "post-commit", prePush}
+var names = []string{"prepare-commit-msg", commitMsg, "post-commit", prePush}
 
-const prePush = "pre-push"
+const (
+	commitMsg = "commit-msg"
+	prePush   = "pre-push"
+)
+
+const draftFile = "commit-draft"
+
+func DraftPath(gitDir string) string {
+	return filepath.Join(gitDir, project.GitStoreDir, draftFile)
+}
 
 const preTermaSuffix = ".pre-terma"
 
@@ -42,10 +55,16 @@ func script(hook, terma string) string {
 		b.WriteString(prePushBody(terma))
 		return b.String()
 	}
+	if hook == commitMsg {
+		fmt.Fprintf(&b, "[ -n \"$PRE_COMMIT_RUNNING_LEGACY\" ] && grep -q '%s' \"$prev\" 2>/dev/null && prev=\n", preCommitHeader)
+	}
 	b.WriteString("if [ -x \"$prev\" ]; then \"$prev\" \"$@\" || exit $?; fi\n")
 	b.WriteString("g=\"${GIT_DIR:-.git}\"\n")
 	b.WriteString("if [ ! -d \"$g\" ]; then IFS= read -r line < \"$g\" 2>/dev/null && g=\"${line#gitdir: }\"; fi\n")
 	fmt.Fprintf(&b, "for s in %s; do\n  [ -e \"$g/$s\" ] && exit 0\ndone\n", strings.Join(replayState, " "))
+	if hook == commitMsg {
+		fmt.Fprintf(&b, "[ -e \"$g/%s/%s\" ] || exit 0\n", project.GitStoreDir, draftFile)
+	}
 	fmt.Fprintf(&b, "[ -x %[1]s ] && %[1]s hook %[2]s \"$@\" || true\nexit 0\n", shellQuote(terma), hook)
 	return b.String()
 }
@@ -80,7 +99,8 @@ func isOurs(data []byte) bool {
 func found(path string) (data []byte, present bool, err error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
+		_, err = os.Lstat(path)
+		return nil, err == nil, nil
 	}
 	if err != nil {
 		return nil, false, err
@@ -104,13 +124,35 @@ func hooksDirFor(gitDir string) (dir, common string, err error) {
 	return filepath.Join(common, hooksDir), common, nil
 }
 
+func ownedNames(gitDir string) []string {
+	dir, common, err := hooksDirFor(gitDir)
+	if err != nil {
+		return names
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return names
+	}
+	if rel, err := filepath.Rel(common, resolved); err == nil && filepath.IsLocal(rel) {
+		return names
+	}
+	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return name == commitMsg })
+}
+
 var ErrTaken = errors.New("another tool's hook has replaced terma's, and the hook terma set aside is still there")
 
 func Install(stateDir, terma, gitDir string) (changed bool, err error) {
 	if current(gitDir, terma) {
 		return false, nil
 	}
-	err = flock.Locked(lockPath(stateDir), lockWait, func() error {
+	dir, _, err := hooksDirFor(gitDir)
+	if err != nil {
+		return false, err
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	err = flock.Locked(lockPath(stateDir, dir), lockWait, func() error {
 		changed, err = install(terma, gitDir)
 		return err
 	})
@@ -122,7 +164,7 @@ func current(gitDir, terma string) bool {
 	if !ok {
 		return false
 	}
-	for _, name := range names {
+	for _, name := range ownedNames(gitDir) {
 		path := filepath.Join(dir, name)
 		switch h := hooks[name]; h.state {
 		case hookOurs:
@@ -132,14 +174,24 @@ func current(gitDir, terma string) bool {
 			return false
 		}
 		there, present, err := found(path)
-		if err != nil || !present || !bytes.Equal(there, []byte(script(name, terma))) {
+		if err != nil || !present || !bytes.Equal(there, []byte(script(name, terma))) || !gitRuns(name, path) {
 			return false
 		}
 	}
 	return true
 }
 
-func lockPath(stateDir string) string { return filepath.Join(stateDir, "repo-hooks-install") }
+func gitRuns(name, path string) bool {
+	if name != commitMsg || runtime.GOOS == "windows" {
+		return true
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode()&0o111 != 0
+}
+
+func lockPath(stateDir, dir string) string {
+	return filepath.Join(stateDir, "repo-hooks-install", fmt.Sprintf("%x", sha256.Sum256([]byte(dir))))
+}
 
 const lockWait = 2 * time.Second
 
@@ -154,7 +206,7 @@ func install(terma, gitDir string) (changed bool, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, err
 	}
-	for _, name := range names {
+	for _, name := range ownedNames(gitDir) {
 		wrote, err := installOne(dir, name, terma)
 		changed = changed || wrote
 		if err != nil {
@@ -173,12 +225,12 @@ func installOne(dir, name, terma string) (bool, error) {
 	}
 	switch h.state {
 	case hookViaTool:
-		if there, _, err := found(h.copy); err == nil && bytes.Equal(there, want) {
+		if there, _, err := found(h.copy); err == nil && bytes.Equal(there, want) && gitRuns(name, h.copy) {
 			return false, nil
 		}
 		return true, config.WriteFileAtomic(h.copy, want, 0o755)
 	case hookOurs:
-		if there, _, err := found(path); err == nil && bytes.Equal(there, want) {
+		if there, _, err := found(path); err == nil && bytes.Equal(there, want) && gitRuns(name, path) {
 			return false, nil
 		}
 	case hookTaken:
@@ -253,9 +305,25 @@ func Installed(gitDir string) (installed, chained bool) {
 			if _, err := os.Lstat(filepath.Join(dir, name+preTermaSuffix)); err == nil {
 				chained = true
 			}
+		case hookAbsent, hookOther:
+			if name != commitMsg {
+				return false, false
+			}
 		default:
 			return false, false
 		}
 	}
 	return true, chained
+}
+
+func StampsAfterEditor(gitDir string) bool {
+	dir, _, err := hooksDirFor(gitDir)
+	if err != nil {
+		return false
+	}
+	h, err := stateOf(dir, commitMsg)
+	if err != nil || !gitRuns(commitMsg, filepath.Join(dir, commitMsg)) || OwnHooksPath(gitDir) {
+		return false
+	}
+	return h.state == hookOurs || h.state == hookViaTool && gitRuns(commitMsg, h.copy)
 }

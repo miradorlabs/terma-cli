@@ -103,9 +103,9 @@ Non-interactive / CI setup (project server key with **Ingest only** scope; see t
 TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
 ```
 
-With `terma setup --harness`, Terma configures the listed agents and leaves previous selections in place. To remove an agent, run `terma setup` interactively and clear its checkbox.
+With `terma setup --harness`, Terma configures the listed agents and leaves previous selections in place. `terma setup --yes` on its own configures the agents it detects and keeps the ones you chose earlier, even when their command is not on `PATH`. To remove an agent, run `terma setup` interactively and clear its checkbox.
 
-Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remote machine: open the printed URL in any browser and type the 6-character code it shows), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
+Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remote machine: open the printed URL in any browser and type the 6-character code it shows), `--relay-service off` (start relay on demand instead of as a background service; the first records of a Codex session can then be lost, because Codex may export them before a hook has started the relay), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
 
 ## Commands
 
@@ -132,6 +132,8 @@ terma coach off               # turn it off; it stays off across updates
 ```
 
 In OpenCode 2, a `terma coach` command typed in the agent takes effect but shows no reply, because OpenCode 2's prompt hook can only rewrite the prompt. Run `terma coach` in a terminal to see the options or confirm a change.
+
+OpenCode 1 downloads a package the first time it starts with any plugin, so start it once online after `terma setup`. If npm can't be reached before that download has finished, each start can take over a minute. OpenCode 2 is not affected.
 
 Set `TERMA_COACH=off` to keep it off in one environment without changing the saved setting.
 

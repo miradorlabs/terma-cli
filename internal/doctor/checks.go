@@ -208,6 +208,9 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 			Detail: "the local relay on " + addr + " delivers to the " + relay.Environment + " environment, not this profile's " + env + ", so it forwards none of this profile's sessions",
 			Fix:    "terma setup"}
 	}
+	if relay.TokenUnusable {
+		return Check{Status: Fail, Detail: "the local relay's token is empty or unreadable, so it refuses what the agents export", Fix: "terma setup"}
+	}
 	mine := func(e agents.Agent) bool {
 		if len(selected) == 0 {
 			return reg.IsSupported(e.Name())
@@ -240,6 +243,11 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	if !running && relay.LastFailure != "" {
 		return Check{Status: Warn, Detail: "the local relay last failed to start: " + relay.LastFailure, Fix: "terma setup"}
 	}
+	if relay.ServiceInstalled && relay.ServiceUnavailable && (!relay.ServiceCurrent || running && relay.HookStarted) {
+		return Check{Status: Warn,
+			Detail: "the relay service cannot run here, because systemd is not running; a hook starts the relay when an agent needs it",
+			Fix:    "terma setup --relay-service off"}
+	}
 	if relay.ServiceInstalled && !relay.ServiceCurrent {
 		return Check{Status: Warn,
 			Detail: "the relay service was written by an earlier terma, or for another binary or environment, so the system may not start this relay",
@@ -271,6 +279,9 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no project is chosen, so no session is forwarded", Fix: "terma setup"}
 	case !keys.has("", projectID) && !slices.ContainsFunc(reg.With[agents.RelayExporter](), func(e agents.RelayExporter) bool { return keys.has(e.Name(), projectID) }):
 		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or key for this project on this machine, so its sessions wait", Fix: signInFix}
+	}
+	if !relay.ServiceInstalled && !relay.ServiceUnavailable {
+		state += "; with no relay service, what an agent exports before its first hook can be lost (`terma setup --relay-service on` keeps the relay running)"
 	}
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }

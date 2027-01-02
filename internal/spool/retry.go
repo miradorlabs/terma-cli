@@ -92,6 +92,19 @@ func (s *Spool) NextAttempt() time.Time {
 	return next
 }
 
+func (s *Spool) NextRetry(after time.Time) time.Time {
+	next := s.NextAttempt()
+	if !after.Before(next) {
+		next = time.Time{}
+	}
+	for _, at := range s.RetryWindows(after) {
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	return next
+}
+
 func (s *Spool) recordFailure(now time.Time) {
 	wait := minBackoff
 	if _, prev := s.backoff(); prev > 0 {

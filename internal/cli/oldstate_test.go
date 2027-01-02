@@ -134,6 +134,20 @@ func stillSeeded(t *testing.T, files map[string]string) {
 	}
 }
 
+func TestTeardownDoesNotCountWhatAnEarlierTermaQueued(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	sandboxMachine(t)
+	seedV03State(t, f)
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil {
+		t.Fatalf("teardown: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "Not sent yet") || strings.Contains(out, "had not been sent") {
+		t.Fatalf("teardown read an earlier terma's queue, and offered to send it:\n%s", out)
+	}
+}
+
 func TestRefusedSetupLeavesTerma03Intact(t *testing.T) {
 	for _, tc := range []struct {
 		name             string

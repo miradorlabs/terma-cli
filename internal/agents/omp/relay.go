@@ -1,12 +1,9 @@
 package omp
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io/fs"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,9 +21,11 @@ var (
 	legacyPaths   = []string{filepath.Join("extensions", "terma-relay.ts"), filepath.Join("hooks", "pre", "terma.ts")}
 )
 
+func (Agent) TooOld(ctx context.Context) error { return agents.RefuseOld(tooOld(ctx)) }
+
 func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
-	if why, old := tooOld(ctx); old {
-		return agents.RelayResult{}, errors.New(why)
+	if err := a.TooOld(ctx); err != nil {
+		return agents.RelayResult{}, err
 	}
 	dir, err := ompAgentDir()
 	if err != nil {
@@ -145,27 +144,7 @@ func removeOwn(dir string, rels []string) ([]string, error) {
 	var ro readOnlySet
 	for _, rel := range rels {
 		path := filepath.Join(dir, rel)
-		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		var deleted bool
-		err := relayexport.WithTemplateLock(path, func() error {
-			data, err := os.ReadFile(path)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			if !bytes.HasPrefix(data, []byte("// Terma ")) {
-				return nil
-			}
-			if err := config.RemoveExternalFile(path); err != nil {
-				return err
-			}
-			deleted = true
-			return nil
-		})
+		deleted, err := relayexport.RemoveOwn(path)
 		if err := ro.keep(err); err != nil {
 			return removed, errors.Join(append(ro, err)...)
 		}
@@ -188,6 +167,7 @@ func (Agent) HookPluginInstalled() bool {
 var (
 	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
+	_ agents.MinimumVersioned  = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )

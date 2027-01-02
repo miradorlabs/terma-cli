@@ -101,20 +101,24 @@ func SpawnFrom(exe, stateDir, version string) {
 	if err != nil {
 		return
 	}
+	_ = os.Remove(filepath.Join(dir, RunFile))
 	unlock()
-	if info, err := os.Stat(filepath.Join(dir, ErrorFile)); err == nil && time.Since(info.ModTime()) < RetryAfter {
+	if failedJustNow(dir) {
 		return
 	}
 	if start(dir, exe) != nil {
 		return
 	}
-	addr := Addr(dir)
 	for deadline := time.Now().Add(StartWait); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if conn, err := net.DialTimeout("tcp", addr, 50*time.Millisecond); err == nil {
-			_ = conn.Close()
+		if failedJustNow(dir) || recordedPID(dir) != 0 {
 			return
 		}
 	}
+}
+
+func failedJustNow(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, ErrorFile))
+	return err == nil && time.Since(info.ModTime()) < RetryAfter
 }
 
 func Supersede(stateDir, version string) { supersede("", stateDir, version) }
@@ -318,7 +322,7 @@ const ServiceStartWait = 5 * time.Second
 func AwaitRelay(dir string, wait time.Duration) bool {
 	addr := Addr(dir)
 	for deadline := time.Now().Add(wait); ; time.Sleep(20 * time.Millisecond) {
-		if Running(dir) {
+		if _, ok := RunningRelay(dir); ok {
 			if conn, err := net.DialTimeout("tcp", addr, 50*time.Millisecond); err == nil {
 				_ = conn.Close()
 				return true

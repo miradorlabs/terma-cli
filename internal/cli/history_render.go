@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
@@ -18,6 +21,11 @@ func hasNewHistoryFailures(sum history.Summary) bool {
 		}
 	}
 	return false
+}
+
+func signInInterrupted(cfg *config.Config) bool {
+	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
+	return err == nil && cred.RefreshInterrupted(time.Now())
 }
 
 func renderHistoryProgress(w io.Writer, ev history.ProgressEvent) {
@@ -74,6 +82,12 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSessions[k]))
 		}
 		fmt.Fprintf(w, "Skipped sessions: %s\n", strings.Join(parts, ", "))
+		if sum.SkippedSessions[history.SkipAlreadyHeld] > 0 {
+			fmt.Fprintln(w, "already_held counts sessions your project holds in full or in part. Parts from before terma was recording them are not sent.")
+		}
+		if n := sum.ChangedSinceUpload; n > 0 {
+			fmt.Fprintf(w, "%d of the already_done session(s) changed after their upload. What was added is not sent again; your project has it only if the agent was connected to terma at the time.\n", n)
+		}
 	}
 	if keys := history.SortedSkipKeys(sum.SkippedSegments); len(keys) > 0 {
 		parts := make([]string, 0, len(keys))

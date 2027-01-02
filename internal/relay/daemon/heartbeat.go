@@ -35,7 +35,10 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 		}
 	}
 	for deadline := time.Now().Add(wait); ; time.Sleep(250 * time.Millisecond) {
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/heartbeat?reason="+semconv.TermaRelayHeartbeatReasonSetup, nil)
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/heartbeat?reason="+semconv.TermaRelayHeartbeatReasonSetup, nil)
+		if reqErr != nil {
+			return false, reqErr.Error()
+		}
 		req.Header.Set("Authorization", "Bearer "+token)
 		resp, err = client.Do(req)
 		if err == nil || time.Now().After(deadline) || ctx.Err() != nil {

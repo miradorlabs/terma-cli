@@ -2,6 +2,7 @@ package gitx
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +21,28 @@ const Timeout = 2 * time.Second
 var ErrNotRepo = errors.New("not a git repository")
 
 var errNoCommit = errors.New("no commit at HEAD")
+
+const AutoCommentChar = "auto"
+
+func MessageSettings(ctx context.Context, dir string) (commentChar, cleanup, template string) {
+	out, _ := run(ctx, dir, "config", "--get-regexp", `^(core\.comment(char|string)|commit\.(cleanup|template))$`)
+	for line := range strings.SplitSeq(out, "\n") {
+		switch key, value, _ := strings.Cut(line, " "); key {
+		case "commit.cleanup":
+			cleanup = value
+		case "commit.template":
+			template = value
+		default:
+			commentChar = value
+		}
+	}
+	if rest, ok := strings.CutPrefix(template, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			template = filepath.Join(home, rest)
+		}
+	}
+	return cmp.Or(commentChar, "#"), cleanup, template
+}
 
 func run(ctx context.Context, dir string, args ...string) (string, error) {
 	return runWithin(ctx, Timeout, dir, args...)

@@ -66,7 +66,7 @@ func (app *App) newSetupCommand() *cobra.Command {
   6. Writes the agents' machine-wide hooks, so a session in a repository the policy
      lists is collected for your project, and nothing anywhere else. git's
      configuration is not touched: where the policy asks for commit stamping, the
-     first agent session in such a repository installs three hooks in its own
+     first agent session in such a repository installs terma's hooks in its own
      .git/hooks, chaining to any hook already there. Nothing is written into a
      repository's working tree or committed files.
 
@@ -81,11 +81,11 @@ rotate it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runSetup(cmd, f) },
 	}
-	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
+	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents and those chosen earlier ticked")
 	cmd.Flags().StringVar(&f.org, "org", "", "your personal organization, by name or id (setup refuses any other)")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
 	cmd.Flags().BoolVar(&f.deviceAuth, "device-auth", false, "sign in from a browser on another device: print the sign-in URL and read the 6-character code it shows, typed here")
-	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
+	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine, and keep those chosen earlier")
 	cmd.Flags().StringVar(&f.relayService, "relay-service", "", "run the local relay as a background service: on or off (default: on, or your last choice)")
 	cmd.Flags().StringVar(&f.relayAddr, "relay-addr", "", "move the local relay to this loopback address (default "+claim.DefaultAddr+", or the one recorded)")
 	cmd.Flags().BoolVarP(&f.verbose, "verbose", "v", false, "show each step and what it wrote")
@@ -149,6 +149,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			return errors.New("--relay-addr moves the relay every agent uses: run `terma setup --relay-addr " + f.relayAddr + "` without --harness")
 		}
 	}
+	if _, err := app.readSetupRecords(); err != nil {
+		return fmt.Errorf("nothing was set up: %w", err)
+	}
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
 	recorded := false
@@ -208,10 +211,10 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			return cfg, err
 		},
-		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
-			names, err := app.chooseHarnesses(cmd, f)
+		ChooseAgents: func(ctx context.Context, cfg *config.Config) ([]string, error) {
+			names, err := app.chooseHarnesses(cmd, f, cfg.Harnesses)
 			if err == nil {
-				err = app.relayRefusal(ctx, names)
+				err = app.tooOldToConnect(ctx, names)
 			}
 			if err != nil {
 				return nil, err
@@ -235,6 +238,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 		ConnectRelay: func(ctx context.Context, names []string) error {
 			phase("Starting the relay…")
+			moved := f.relayAddr != "" && app.relayMoves(f.relayAddr)
 			if f.relayAddr != "" {
 				if err := app.moveRelay(f.relayAddr); err != nil {
 					return err
@@ -251,8 +255,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				warn: func(label, what string) {
 					ui.Warn(label, what)
 				},
-				then:   ui.Then,
-				detail: ui.Detail(),
+				then:       ui.Then,
+				detail:     ui.Detail(),
+				relayMoved: moved,
 			})
 			if err != nil {
 				ui.drop("Agents")

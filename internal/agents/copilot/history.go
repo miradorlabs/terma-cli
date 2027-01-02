@@ -290,11 +290,11 @@ func copilotDetached(dir *os.Root, file string) (bool, error) {
 }
 
 func openCopilotRoot(path string) (*os.Root, error) {
-	info, err := os.Lstat(path)
+	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+	if !info.IsDir() {
 		return nil, errCopilotNotDir
 	}
 	root, err := os.OpenRoot(path)

@@ -186,7 +186,10 @@ func (s *Store) missing() bool {
 
 func (s *Store) create() (unlock func(), held bool, err error) {
 	for range 3 {
-		if err := os.MkdirAll(s.dir, dirMode); err != nil {
+		if err = mkdirAll(s.dir, dirMode); err != nil {
+			if folderVanished(err) {
+				continue
+			}
 			return nil, false, err
 		}
 		if unlock, held = s.acquire(); held || !s.missing() {
@@ -194,7 +197,7 @@ func (s *Store) create() (unlock func(), held bool, err error) {
 		}
 		unlock()
 	}
-	return func() {}, false, nil
+	return func() {}, false, err
 }
 
 func (s *Store) acquire() (unlock func(), held bool) {
@@ -961,7 +964,7 @@ func writeFile(path string, data []byte) (err error) {
 		if err == nil {
 			err = config.WriteFileAtomicNoSync(path, data, fileMode)
 		}
-		if !errors.Is(err, fs.ErrNotExist) {
+		if !folderVanished(err) {
 			return err
 		}
 	}

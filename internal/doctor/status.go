@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -32,44 +33,8 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		rep.Rows = append(rep.Rows, Row{label, fmt.Sprintf(format, args...)})
 	}
 	cfg, p := env.Config, env.Probes
-	authOK := true
-	switch {
-	case cfg.APIKey != "":
-		add("Account", "server key (TERMA_API_KEY)")
-	case p.Credential == nil:
-		authOK = false
-		add("Account", "not signed in — run `terma setup`")
-	default:
-		if cred, err := p.Credential(); err == nil && cred.SignInAfterUpdate {
-			authOK = false
-			add("Account", "not signed in — terma was updated and now signs in once per person: run `terma setup`")
-		} else if err == nil && cred.Retired {
-			authOK = false
-			add("Account", "this sign-in is retired — run `%s`", RetiredFix)
-		} else if err == nil && cred.Locked {
-			authOK = false
-			add("Account", "credentials unreadable: the system keychain is locked or unavailable")
-		} else if err != nil && cfg.ServerKeySignIn {
-			authOK = false
-			add("Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`")
-		} else if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
-			authOK = false
-			add("Account", "%v", damaged)
-		} else if err != nil {
-			authOK = false
-			add("Account", "not signed in — run `terma setup`")
-		} else if cred.Interrupted {
-			authOK = false
-			add("Account", "%s, but the sign-in was interrupted and what is collected waits here — run `terma setup`", cmp.Or(cred.Email, "signed in"))
-		} else if cred.ServerKey != "" && cred.OtherEnvironment {
-			authOK = false
-			add("Account", "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`")
-		} else if cred.ServerKey != "" {
-			add("Account", "server key %s in %s", cred.ServerKey, cmp.Or(cfg.OrganizationName, cred.OrganizationID))
-		} else {
-			add("Account", "%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage())
-		}
-	}
+	account, authOK := SignIn(cfg, p)
+	add("Account", "%s", account)
 	rep.Rows = append(rep.Rows, machineRows(cfg, env.Routing != nil)...)
 	now := time.Now()
 	if env.Routing != nil {
@@ -96,7 +61,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				add("Hooks", "%s", hooks.Detail)
 			}
 			if admission.Status == Pass {
-				work, err := workRows(env.StateDir, root, gitDir)
+				work, err := workRows(env, now)
 				if err != nil {
 					return LocalReport{}, err
 				}
@@ -125,7 +90,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			add("Hooks", "%s", hooks.Detail)
 		}
 		if admission.Status == Pass {
-			work, err := workRows(env.StateDir, root, gitDir)
+			work, err := workRows(env, now)
 			if err != nil {
 				return LocalReport{}, err
 			}
@@ -178,9 +143,14 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				backendOK = false
 			}
 			if projectID != "" {
-				if key := keyOf(p.Keys, projectID); key != "" {
-					line += ", sent with " + key
-				} else {
+				key := keyOf(p.Keys, projectID)
+				switch {
+				case key != "" && authOK:
+					line += heldOrSent(s, key)
+				case key != "":
+					line += ", waiting for a working sign-in"
+					backendOK = false
+				default:
 					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
 					backendOK = false
 				}
@@ -221,6 +191,51 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 	return rep, nil
 }
 
+func SignIn(cfg *config.Config, p Probes) (detail string, ok bool) {
+	if cfg.APIKey != "" {
+		return "server key (TERMA_API_KEY)", true
+	}
+	if p.Credential == nil {
+		return "not signed in — run `terma setup`", false
+	}
+	cred, err := p.Credential()
+	damaged, isDamaged := errors.AsType[*config.DamagedFileError](err)
+	switch {
+	case err == nil && cred.SignInAfterUpdate:
+		return "not signed in — terma was updated and now signs in once per person: run `terma setup`", false
+	case err == nil && cred.Retired:
+		return "this sign-in is retired — run `" + RetiredFix + "`", false
+	case err == nil && cred.Locked:
+		return "credentials unreadable: the system keychain is locked or unavailable", false
+	case err != nil && cfg.ServerKeySignIn:
+		return "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`", false
+	case isDamaged:
+		return damaged.Error(), false
+	case err != nil:
+		return "not signed in — run `terma setup`", false
+	case cred.ServerKey == "" && cred.OtherEnvironment:
+		return "signed in against a different environment — run `terma setup`", false
+	case cred.Interrupted:
+		return cmp.Or(cred.Email, "signed in") + ", but the sign-in was interrupted and what is collected waits here — run `terma setup`", false
+	case cred.ServerKey != "" && cred.OtherEnvironment:
+		return "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`", false
+	case cred.ServerKey != "":
+		return "server key " + cred.ServerKey + " in " + cmp.Or(cfg.OrganizationName, cred.OrganizationID), true
+	}
+	return fmt.Sprintf("%s in %s%s, credentials %s", cmp.Or(cred.Email, "signed in"), cmp.Or(cfg.OrganizationName, cred.OrganizationID), cred.Origin(), cred.Storage()), true
+}
+
+func heldOrSent(s SpoolState, key string) string {
+	const held = "held until the sign-in that recorded them is back"
+	switch {
+	case s.Held == 0:
+		return ", sent with " + key
+	case s.Held >= s.Queued:
+		return ", " + held
+	}
+	return fmt.Sprintf(", %d %s, the rest sent with %s", s.Held, held, key)
+}
+
 const captureOff = "the collection policy has not been refreshed for over a week"
 
 func machineRows(cfg *config.Config, routed bool) []Row {
@@ -242,14 +257,14 @@ func machineRows(cfg *config.Config, routed bool) []Row {
 	return rows
 }
 
-func workRows(stateDir, root, gitDir string) ([]Row, error) {
-	storeDir, err := termaproject.StoreDir(stateDir, root, gitDir)
+func workRows(env Env, now time.Time) ([]Row, error) {
+	storeDir, err := termaproject.StoreDir(env.StateDir, env.Root, env.GitDir)
 	if err != nil {
 		return nil, err
 	}
 	var rows []Row
 	store := session.Open(storeDir)
-	if active, fresh := store.Active(time.Now(), 4*time.Hour); active != nil && fresh {
+	if active, fresh := store.Active(now, 4*time.Hour); active != nil && fresh {
 		rows = append(rows, Row{"Session", cmp.Or(active.ToolLabel(), "an agent") + " session active"})
 	}
 	if manifests, _ := store.Manifests(); len(manifests) > 0 {
@@ -260,7 +275,7 @@ func workRows(stateDir, root, gitDir string) ([]Row, error) {
 				sessions++
 			}
 		}
-		if pending > 0 {
+		if pending > 0 && commitsClearEdits(env, now) {
 			rows = append(rows, Row{"Uncommitted", fmt.Sprintf("%d %s edited by agents in %d %s", pending, pick(pending == 1, "file", "files"), sessions, pick(sessions == 1, "session", "sessions"))})
 		}
 	}
@@ -275,12 +290,22 @@ func repoPolicyRows(reg *agents.Registry, root string) []Row {
 			continue
 		}
 		st, err := local.Status()
-		if err != nil || st.ManagedKeys == 0 {
+		if err != nil || st.ManagedKeys == 0 || isUserConfig(h, st.ConfigPath) {
 			continue
 		}
 		rows = append(rows, Row{"Local", fmt.Sprintf("%s ships %s from this repository (%s)", h.DisplayName(), shipment(st), gitx.Relativize(root, st.ConfigPath))})
 	}
 	return rows
+}
+
+func isUserConfig(h harness.Harness, path string) bool {
+	user, err := h.ConfigPath()
+	if err != nil {
+		return false
+	}
+	a, aerr := os.Stat(user)
+	b, berr := os.Stat(path)
+	return aerr == nil && berr == nil && os.SameFile(a, b)
 }
 
 func keyOf(keys Keys, projectID string) string {

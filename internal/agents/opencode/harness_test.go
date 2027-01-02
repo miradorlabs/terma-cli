@@ -248,6 +248,23 @@ func TestOpenCodeDetectDoesNotFailWhenAbsent(t *testing.T) {
 	}
 }
 
+func TestRefreshPluginLeavesAPluginThatIsNotTermas(t *testing.T) {
+	h, path := opencodeIn(t)
+	own := "const CONFIG = {\"version\":1,\"endpoint\":\"https://example.com\"};\nexport const Mine = async () => ({});\n"
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(own), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, changed, err := h.RefreshPlugin(); err != nil || changed {
+		t.Errorf("changed=%v err=%v", changed, err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != own {
+		t.Errorf("the person's own plugin was replaced:\n%s", got)
+	}
+}
+
 func TestRefreshPluginKeepsItsConfiguration(t *testing.T) {
 	h, path := opencodeIn(t)
 	h.hook = []string{filepath.Join(t.TempDir(), "terma"), "hook"}

@@ -2,6 +2,10 @@ package agents
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -26,9 +30,22 @@ type RelayExporter interface {
 	RelayPointed(addr string) (pointed, known bool)
 }
 
-type RelayRefuser interface {
-	RelayExporter
-	RelayRefusal(ctx context.Context) error
+type ForeignFileError struct{ Path string }
+
+func (e *ForeignFileError) Error() string {
+	return e.Path + " is not terma's, so it was left as it is"
+}
+
+type MinimumVersioned interface {
+	Agent
+	TooOld(ctx context.Context) error
+}
+
+func RefuseOld(why string, old bool) error {
+	if !old {
+		return nil
+	}
+	return errors.New(why)
 }
 
 type RelayChecker interface {
@@ -89,6 +106,25 @@ type StatusLineState struct {
 type StateKeeper interface {
 	Agent
 	StateDirs() []string
+}
+
+type HomeEnv interface {
+	Agent
+	HomeEnv() map[string]string
+}
+
+func EnvDirs(names ...string) map[string]string {
+	dirs := make(map[string]string, len(names))
+	for _, name := range names {
+		dir := strings.TrimSpace(os.Getenv(name))
+		if dir != "" {
+			if abs, err := filepath.Abs(dir); err == nil {
+				dir = abs
+			}
+		}
+		dirs[name] = dir
+	}
+	return dirs
 }
 
 type Notifier interface {

@@ -15,7 +15,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -42,6 +41,9 @@ func (app *App) newTeardownCommand() *cobra.Command {
      events not yet delivered, and the projects' collection policies, which the next
      setup fetches again.
 
+It first says how many hook events and telemetry records are still waiting to be
+sent, and at the end how many it deleted.
+
 Your sign-in is kept, so ` + "`terma setup`" + ` sets this machine up again in seconds,
 with the relay's token as it was: agents still running keep reporting without a restart.
 --sign-out also revokes the sign-in, and the next setup mints a new token. On a
@@ -51,6 +53,9 @@ key itself is revoked in the Terma web app.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if signOut {
 				cfg, err := app.loadConfig()
+				if damaged, ok := errors.AsType[*config.DamagedFileError](err); ok {
+					return fmt.Errorf("%s cannot be read, so nothing was changed: move it aside, then run `terma teardown --sign-out` again", damaged.Path)
+				}
 				if err != nil {
 					return err
 				}
@@ -58,6 +63,8 @@ key itself is revoked in the Terma web app.`,
 					return errNoSessionWithAPIKey
 				}
 			}
+			out := cmd.OutOrStdout()
+			app.warnUndelivered(out)
 			if !assumeYes {
 				question := "Restore your agents' settings and stop terma's relay on this machine?"
 				if signOut {
@@ -68,11 +75,10 @@ key itself is revoked in the Terma web app.`,
 					return err
 				}
 				if !ok {
-					fmt.Fprintln(cmd.OutOrStdout(), "Cancelled. Nothing was changed.")
+					fmt.Fprintln(out, "Cancelled. Nothing was changed.")
 					return nil
 				}
 			}
-			out := cmd.OutOrStdout()
 			if err := app.undoSetup(cmd.Context(), out, !signOut); err != nil {
 				return err
 			}
@@ -100,72 +106,39 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if ctx.Err() != nil {
 		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
-	warned := map[string]bool{}
-	warn := func(label, what string) {
-		if !warned[what] {
-			warned[what] = true
-			fmt.Fprintf(out, "! %s: %s\n", label, what)
-		}
+	homes, err := app.readSetupRecords()
+	if err != nil {
+		return fmt.Errorf("nothing was torn down: %w", err)
 	}
-	readOnly := func(label string, err error) bool {
-		ros, ok := config.ReadOnlyErrors(err)
-		for _, ro := range ros {
-			warn(label, readOnlyRemoveHint(ro.Path, true))
-		}
-		return ok
-	}
-	if err := app.releaseDeselected(ctx, nil, relayReport{
-		ok:       func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
-		warn:     warn,
-		then:     func(step string) { fmt.Fprintln(out, step) },
-		teardown: true,
-	}); err != nil {
+	restore := app.newAgentRestore(out)
+	if err := app.inEveryAgentHome(homes, func() error { return restore.run(ctx) }); err != nil {
 		return err
 	}
-	for _, s := range app.agents.With[agents.StatusLiner]() {
-		restored, err := s.RemoveStatusLine()
-		switch {
-		case readOnly(s.DisplayName()+" status line", err):
-		case err != nil:
-			return fmt.Errorf("restore %s status line: %w", s.DisplayName(), err)
-		case restored:
-			fmt.Fprintf(out, "Restored the %s status line.\n", s.DisplayName())
-		}
+	app.nameUnvisitedConfigs(out, restore.visited)
+	if n := len(restore.warned); n > 0 {
+		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", n)
 	}
-	for _, n := range app.agents.With[agents.Notifier]() {
-		restored, err := n.RemoveNotifier()
-		switch {
-		case readOnly(n.DisplayName()+" notifier", err):
-		case err != nil:
-			return fmt.Errorf("restore %s notifier: %w", n.DisplayName(), err)
-		case restored:
-			fmt.Fprintf(out, "Restored the %s notifier.\n", n.DisplayName())
-		}
-	}
-
-	say := func(what string) { fmt.Fprintln(out, strings.TrimSpace(what)) }
-	ro, err := app.globalMode().Remove(say)
-	for _, h := range ro {
-		warn(h.Display, readOnlyRemoveHint(h.Path, true))
-	}
-	if err != nil {
-		return fmt.Errorf("restore machine-wide hooks: %w", err)
-	}
-	if len(warned) > 0 {
-		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
-	}
-	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
 	}
-	if removed, err := daemon.RemoveService(ctx, app.stateDir); err != nil {
+	if err := app.inEveryAgentHome(homes, func() error {
+		removed, err := daemon.RemoveService(ctx, app.stateDir)
+		if removed {
+			fmt.Fprintln(out, "Removed the relay service.")
+		}
+		return err
+	}); err != nil {
 		return fmt.Errorf("remove the relay service: %w", err)
-	} else if removed {
-		fmt.Fprintln(out, "Removed the relay service.")
+	}
+	if len(restore.warned) == 0 {
+		if err := app.removeSetupRecords(); err != nil {
+			return err
+		}
 	}
 	dir := claim.Dir(app.stateDir)
+	daemon.Stop(dir)
+	lost := app.undelivered()
 	if _, err := os.Stat(dir); err == nil {
-		daemon.Stop(dir)
 		if err := os.RemoveAll(dir); err != nil {
 			return fmt.Errorf("remove the relay's state: %w", err)
 		}
@@ -182,6 +155,8 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	}
 	if err := app.removeHookState(keepToken); err != nil {
 		fmt.Fprintf(out, "Warning: %v; run `terma teardown` again to finish.\n", err)
+	} else if lost.any() {
+		fmt.Fprintf(out, "Deleted %s that had not been sent.\n", lost)
 	}
 	return nil
 }
@@ -262,9 +237,9 @@ func (app *App) removeProfileRoutingState(profile string) error {
 }
 
 func (app *App) removeHookState(keepToken bool) error {
-	var keep []string
+	keep := []string{config.RecordsDirFile}
 	if keepToken {
-		keep = relayIdentity
+		keep = keptWithoutState
 	}
 	if err := app.removeState(keep...); err != nil {
 		return fmt.Errorf("remove terma's state: %w", err)
@@ -285,6 +260,11 @@ func (app *App) retireRelayToken(keep bool) error {
 }
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")
+
+const (
+	sessionLeftToExpire = "it is gone from this machine, but may stay valid on the server until it expires"
+	signedOutHereOnly   = "Signed out on this machine only."
+)
 
 func (app *App) signOut(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
@@ -316,9 +296,11 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		}
 		return err
 	})
+	done := "Signed out."
 	if cred != nil {
 		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v).\n", err)
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v): %s.\n", err, sessionLeftToExpire)
+			done = signedOutHereOnly
 		}
 	}
 	legacy := auth.HasLegacySignIns(app.dir)
@@ -335,7 +317,8 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return nil
 	case errors.Is(err, auth.ErrNotLoggedIn):
 	case secret.IsUnavailable(err) || errors.Is(err, auth.ErrTokensUnreadable):
-		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v).\n", err)
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v): %s.\n", err, sessionLeftToExpire)
+		done = signedOutHereOnly
 		if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
 			return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))
 		} else if err != nil {
@@ -345,6 +328,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return err
 	}
 	app.retireLegacySessions(cmd.Context(), cfg.AuthURL)
-	fmt.Fprintln(out, "Signed out.")
+	fmt.Fprintln(out, done)
 	return nil
 }

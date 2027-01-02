@@ -112,6 +112,7 @@ Every command is safe to run again.`,
 		app.newToolsCommand(),
 		app.newCoachCommand(),
 	)
+	refuseUnknownSubcommands(root)
 	return root
 }
 
@@ -218,6 +219,8 @@ type progressSpinner interface {
 type App struct {
 	dir, stateDir        string
 	agentsFor            func(configDir string) *agents.Registry
+	recordsDir           string
+	recordsErr           error
 	agents               *agents.Registry
 	version              string
 	flags                globalFlags
@@ -290,7 +293,8 @@ func (app *App) updateClient() *selfupdate.Client {
 }
 
 func (app *App) configure(dir, stateDir string) {
-	app.dir, app.stateDir, app.agents = dir, stateDir, app.agentsFor(dir)
+	app.dir, app.stateDir = dir, stateDir
+	app.resolveRecords()
 }
 
 func (app *App) Execute() int {

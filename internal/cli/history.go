@@ -47,8 +47,9 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 		Short: "Send past local sessions that your project does not already hold",
 		Long: `Discovers past local coding agent sessions, splits each session by its
 recorded working directory, routes each part through your project's policy,
-skips sessions the project already holds, and uploads the rest tagged as
-historical, newest first.
+skips sessions the project already holds, in full or in part, and uploads the
+rest tagged as historical, newest first. A session is uploaded once: what is
+added to it later is not sent by another upload.
 
 By default every past session is included (--since all). Sessions modified
 within the last hour (--active-window) are skipped as still in progress.
@@ -226,9 +227,13 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			stream.progress(ev)
 		}
 	} else if !asJSON && !dryRun && args.sup == nil {
-		errOut := cmd.ErrOrStderr()
+		errOut, hinted := cmd.ErrOrStderr(), false
 		progress = func(ev history.ProgressEvent) {
 			renderHistoryProgress(errOut, ev)
+			if ev.Kind == history.ProgressRetryWait && !hinted && !serverKey && signInInterrupted(cfg) {
+				hinted = true
+				fmt.Fprintln(errOut, "  the sign-in was interrupted, so this upload may not get through: stop it, run `terma setup`, and upload again")
+			}
 		}
 	}
 	keepalive, progress := historyKeepalive(uploadCtx, progress)

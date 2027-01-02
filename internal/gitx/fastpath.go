@@ -100,17 +100,23 @@ func LinkedWorktreeFS(gitDir string) (name, mainRoot string, ok bool) {
 }
 
 func CommentCharFS(gitDir string) string {
-	value := ""
-	for _, path := range globalConfigPaths() {
-		if v, ok := configValue(path, "core", "commentchar"); ok {
-			value = v
-		}
-	}
-	if v, ok := configValue(filepath.Join(CommonDirFS(gitDir), "config"), "core", "commentchar"); ok {
-		value = v
-	}
-	if value == "" || value == "auto" {
+	value := repositoryValueFS(gitDir, "core", "commentchar", "commentstring")
+	if value == "" || value == AutoCommentChar {
 		return "#"
+	}
+	return value
+}
+
+func CommitCleanupFS(gitDir string) string { return repositoryValueFS(gitDir, "commit", "cleanup") }
+
+func repositoryValueFS(gitDir, section string, keys ...string) string {
+	value := ""
+	for _, path := range append(globalConfigPaths(), filepath.Join(CommonDirFS(gitDir), "config")) {
+		for _, key := range keys {
+			if v, ok := configValue(path, section, key); ok {
+				value = v
+			}
+		}
 	}
 	return value
 }

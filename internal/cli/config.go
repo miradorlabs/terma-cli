@@ -167,6 +167,14 @@ deployment and switch between them.`,
 			if apiURL == "" && authURL == "" && appURL == "" && otlpURL == "" {
 				return fmt.Errorf("nothing to set — pass --api-url, --auth-url, --app-url, or --otlp-url")
 			}
+			for _, endpoint := range []struct{ name, value string }{{"api", apiURL}, {"auth", authURL}, {"app", appURL}, {"otlp", otlpURL}} {
+				if endpoint.value == "" {
+					continue
+				}
+				if err := config.CheckEndpoint(endpoint.name, endpoint.value); err != nil {
+					return err
+				}
+			}
 			cfg, err := app.loadConfig()
 			if err != nil {
 				return err

@@ -95,6 +95,9 @@ policy withholds or no longer collects.`,
 				app.flushInBackground(cmd.Context())
 				return nil
 			}
+			if err := app.textOnly(cmd); err != nil {
+				return err
+			}
 			res, err := app.flushSpool(cmd.Context(), force, minInterval)
 			if quiet {
 				return nil

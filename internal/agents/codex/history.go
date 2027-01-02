@@ -59,7 +59,8 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			}
 			continue
 		}
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+		throughLink := dir + string(filepath.Separator)
+		err := filepath.WalkDir(throughLink, func(path string, d fs.DirEntry, walkErr error) error {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -227,7 +228,11 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if !info.Mode().IsRegular() {
 		return nil
 	}
-	br := bufio.NewReaderSize(f, 64<<10)
+	return p.read(ctx, f, file.Path)
+}
+
+func (p *codexHistoryParser) read(ctx context.Context, r io.Reader, path string) error {
+	br := bufio.NewReaderSize(r, 64<<10)
 	var scratch []byte
 	var offset int64
 	for {
@@ -236,16 +241,15 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		}
 		line, n, over, rerr := pisession.ReadLineScratch(br, &scratch, codexLineMax)
 		if over {
-			return fmt.Errorf("%s: %w", file.Path, errLineTooLong)
+			return fmt.Errorf("%s: %w", path, errLineTooLong)
 		}
 		if len(line) > 0 {
 			if err := p.handleLine(line, offset); err != nil {
-				if _, syntax := errors.AsType[*json.SyntaxError](err); syntax && !json.Valid(line) && truncatedMessage(line) {
-					if _, peekErr := br.Peek(1); errors.Is(peekErr, io.EOF) {
-						break
-					}
+				if json.Valid(line) || !lastLine(br, rerr) {
+					return err
 				}
-				return err
+				p.multiCwd = p.multiCwd || mayMoveSession(line)
+				break
 			}
 		}
 		offset += n
@@ -259,51 +263,54 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	return p.finish()
 }
 
-func truncatedMessage(line []byte) bool {
-	dec := json.NewDecoder(bytes.NewReader(line))
-	if tok, _ := dec.Token(); tok != json.Delim('{') {
-		return false
+func lastLine(br *bufio.Reader, readErr error) bool {
+	if errors.Is(readErr, io.EOF) {
+		return true
 	}
-	var kind string
+	_, err := br.Peek(1)
+	return errors.Is(err, io.EOF)
+}
+
+func mayMoveSession(torn []byte) bool {
+	for _, kind := range []string{"session_meta", "turn_context", "thread_settings_applied"} {
+		if bytes.Contains(torn, []byte(`"`+kind+`"`)) {
+			return true
+		}
+	}
+	var line json.RawMessage
+	if cut, ok := errors.AsType[*json.SyntaxError](json.Unmarshal(torn, &line)); !ok || cut.Offset < int64(len(torn)) || bytes.Count(torn, []byte(`"timestamp"`)) > 1 {
+		return true
+	}
+	dec := json.NewDecoder(bytes.NewReader(torn))
+	if tok, _ := dec.Token(); tok != json.Delim('{') {
+		return true
+	}
+	kind := ""
 	for dec.More() {
 		key, _ := dec.Token()
 		switch key {
 		case "type":
-			if dec.Decode(&kind) != nil || kind != "event_msg" && kind != "response_item" {
-				return false
+			if dec.Decode(&kind) != nil {
+				return true
 			}
-		case "timestamp":
-			var ts string
-			if dec.Decode(&ts) != nil {
-				return false
-			}
-		case "ordinal":
-			var ordinal *uint64
-			if dec.Decode(&ordinal) != nil || ordinal == nil {
+			if kind != "event_msg" {
 				return false
 			}
 		case "payload":
 			if tok, _ := dec.Token(); tok != json.Delim('{') || kind == "" {
-				return false
+				return true
 			}
 			field, _ := dec.Token()
-			if kind == "response_item" {
-				var item string
-				return field == "type" && dec.Decode(&item) == nil && item == "message"
-			}
-			if field == "type" {
-				var event string
-				if dec.Decode(&event) != nil || event != "agent_message" && event != "user_message" {
-					return false
-				}
-				field, _ = dec.Token()
-			}
-			return field == "message"
+			var event string
+			return field != "message" && (field != "type" || dec.Decode(&event) != nil)
 		default:
-			return false
+			var skipped json.RawMessage
+			if dec.Decode(&skipped) != nil {
+				return true
+			}
 		}
 	}
-	return false
+	return true
 }
 
 var _ agents.HistorySource = Agent{}

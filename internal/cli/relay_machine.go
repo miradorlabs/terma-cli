@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -18,15 +16,20 @@ import (
 )
 
 type relayReport struct {
-	ok       func(label, what string)
-	warn     func(label, what string)
-	then     func(step string)
-	detail   io.Writer
-	teardown bool
+	ok         func(label, what string)
+	warn       func(label, what string)
+	then       func(step string)
+	detail     io.Writer
+	teardown   bool
+	relayMoved bool
 }
 
 func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, scoped bool, r relayReport) error {
 	targets := app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(agents), func(n string) bool { return !app.agents.IsSupported(n) }))
+	homes, err := app.readSetupRecords()
+	if err != nil {
+		return err
+	}
 	if !scoped {
 		if err := app.releaseDeselected(ctx, targets, r); err != nil {
 			return err
@@ -35,19 +38,54 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	if len(agents) == 0 {
 		return nil
 	}
+	if err := app.recordSetup(homes); err != nil {
+		return fmt.Errorf("record the agents' folders: %w", err)
+	}
 	dir, err := daemon.Dir(app.stateDir)
 	if err != nil {
 		return err
 	}
+	unusable := app.relayTokenUnusable()
 	token, err := app.ensureRelayToken()
 	if err != nil {
 		return err
 	}
+	if unusable {
+		daemon.Stop(dir)
+	}
+	damaged := daemon.AddrDamaged(dir)
+	if damaged {
+		if err := app.moveRelay(claim.DefaultAddr); err != nil {
+			return err
+		}
+		r.warn("Relay", "its saved address was damaged, so it is back on "+claim.DefaultAddr)
+	}
 	addr := daemon.Addr(dir)
-	err = app.pointAgentsAtRelay(ctx, targets, addr, token, func(agent, detail string) {
-		r.ok(agent, "sends to the local relay"+detail)
-	}, r.then, r.warn)
-	if err != nil {
+	point := func(names []string) error {
+		return app.pointAgentsAtRelay(ctx, names, addr, token, func(agent, detail string) {
+			r.ok(agent, "sends to the local relay"+detail)
+		}, r.then, r.warn)
+	}
+	if scoped && (unusable || damaged) {
+		cfg, err := app.loadConfig()
+		if err != nil {
+			return err
+		}
+		for _, name := range app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(cfg.Harnesses), func(n string) bool {
+			return !app.agents.IsSupported(n) || slices.Contains(targets, n)
+		})) {
+			if err := point([]string{name}); err != nil {
+				r.warn(strings.Join(app.adapterDisplayNames([]string{name}), ""), fmt.Sprintf("does not have the relay's new address or token (%v): fix that, then run `terma setup` again", err))
+			}
+		}
+	}
+	if unusable || damaged || r.relayMoved {
+		current, keys := app.agentHome()
+		for _, other := range otherAgentHomes(homes, current, keys) {
+			r.then("Agents that run with " + other + " still have the relay's old address or token: run `terma setup` with the same environment.")
+		}
+	}
+	if err := point(targets); err != nil {
 		return err
 	}
 	env := ""
@@ -62,6 +100,11 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 		}
 	})
 	return nil
+}
+
+func (app *App) relayTokenUnusable() bool {
+	token, _ := daemon.Token(app.stateDir)
+	return !wholeRelayToken(token) && claim.Enabled(app.stateDir)
 }
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
@@ -94,15 +137,8 @@ func (app *App) releaseDeselected(ctx context.Context, targets []string, r relay
 }
 
 func checkRelayAddr(addr string) error {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return fmt.Errorf("--relay-addr %q: want host:port (%w)", addr, err)
-	}
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return fmt.Errorf("--relay-addr %q: the relay listens on a loopback address, such as 127.0.0.1:4319", addr)
-	}
-	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
-		return fmt.Errorf("--relay-addr %q: want a port from 1 to 65535", addr)
+	if err := daemon.CheckAddr(addr); err != nil {
+		return fmt.Errorf("--relay-addr %q: %w", addr, err)
 	}
 	return nil
 }

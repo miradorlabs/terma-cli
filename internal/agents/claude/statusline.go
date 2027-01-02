@@ -348,7 +348,7 @@ func loadStatusLineRecord(dir, configPath string) (*statusLineRecord, error) {
 	if err != nil {
 		return nil, err
 	}
-	return recs[configPath], nil
+	return recs[config.PathKey(recs, configPath)], nil
 }
 
 func updateStatusLineRecords(dir string, edit func(map[string]*statusLineRecord)) error {
@@ -363,15 +363,15 @@ func updateStatusLineRecords(dir string, edit func(map[string]*statusLineRecord)
 }
 
 func saveStatusLineRecord(dir, configPath string, rec *statusLineRecord) error {
-	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { recs[configPath] = rec })
+	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { recs[config.PathKey(recs, configPath)] = rec })
 }
 
 func restoreStatusLineRecord(dir, configPath string, before *statusLineRecord, cause error) error {
 	err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) {
 		if before == nil {
-			delete(recs, configPath)
+			delete(recs, config.PathKey(recs, configPath))
 		} else {
-			recs[configPath] = before
+			recs[config.PathKey(recs, configPath)] = before
 		}
 	})
 	if err != nil {
@@ -381,7 +381,7 @@ func restoreStatusLineRecord(dir, configPath string, before *statusLineRecord, c
 }
 
 func deleteStatusLineRecord(dir, configPath string) error {
-	if err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) }); err != nil {
+	if err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, config.PathKey(recs, configPath)) }); err != nil {
 		return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	return nil

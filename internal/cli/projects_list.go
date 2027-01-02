@@ -25,6 +25,7 @@ type projectsView struct {
 	Organizations []orgRow `json:"organizations"`
 	Unlisted      string   `json:"unlisted,omitempty"`
 	state         routing.State
+	notSending    string
 }
 
 type orgRow struct {

@@ -28,6 +28,8 @@ type agentRow struct {
 	Connected   bool   `json:"connected"`
 	History     bool   `json:"history"`
 	SetupFlag   string `json:"setup_flag"`
+
+	selectable bool
 }
 
 func (app *App) newAgentsCommand() *cobra.Command {
@@ -92,6 +94,7 @@ func (app *App) discoverAgents() agentsView {
 				continue
 			}
 			_, readsHistory := a.(agents.HistorySource)
+			selectable := app.agents.IsSelectable(a.Name())
 			setupFlag := ""
 			if supported {
 				setupFlag = a.Name()
@@ -101,9 +104,10 @@ func (app *App) discoverAgents() agentsView {
 				DisplayName: a.DisplayName(),
 				Supported:   supported,
 				Installed:   agentInstalled(a),
-				Connected:   supported && doctor.AgentConnected(a, connOpts),
+				Connected:   selectable && doctor.AgentConnected(a, connOpts),
 				History:     supported && readsHistory,
 				SetupFlag:   setupFlag,
+				selectable:  selectable,
 			})
 		}
 	}
@@ -119,10 +123,13 @@ func renderAgentsTable(w io.Writer, v agentsView) error {
 	rows := make([][]string, 0, len(v.Agents))
 	for _, a := range v.Agents {
 		status := "coming soon"
-		if a.Supported {
+		if a.selectable {
 			status = "not connected"
 			if a.Connected {
 				status = "connected"
+			}
+			if !a.Supported {
+				status += " (hooks only)"
 			}
 		}
 		rows = append(rows, []string{a.DisplayName, a.Name, status, yesNo(a.Installed), yesNo(a.History)})

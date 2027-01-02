@@ -86,14 +86,17 @@ type Relay struct {
 	Version                          string
 	Earlier                          bool
 	ServiceInstalled, ServiceCurrent bool
+	ServiceUnavailable               bool
 	OutboxLosses                     map[string]int
 	OutboxLossAt                     time.Time
 	Token                            string
+	TokenUnusable                    bool
 }
 
 type SpoolState struct {
 	Open        bool
 	Queued      int
+	Held        int
 	WriteErr    error
 	NextAttempt time.Time
 	Windows     map[string]time.Time

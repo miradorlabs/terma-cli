@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -137,7 +138,7 @@ func TestStreamingReadBatchHandlesOversizedEmptyAndPartialLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b, err := s.readBatch(2, 0, time.Now())
+			b, err := s.readBatch(batchLimits{events: 2}, 0, time.Now())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -242,7 +243,7 @@ func TestReadBatchRespectsByteLimitAndEmptyFile(t *testing.T) {
 	if err := os.WriteFile(s.path(), nil, fileMode); err != nil {
 		t.Fatal(err)
 	}
-	empty, err := s.readBatch(10, 0, time.Now())
+	empty, err := s.readBatch(batchLimits{events: 10}, 0, time.Now())
 	if err != nil || len(empty.Events) != 0 || empty.Consumed != 0 || empty.Size != 0 || empty.Prefix != sha256.Sum256(nil) {
 		t.Fatalf("empty readBatch = %+v err=%v", empty, err)
 	}
@@ -259,7 +260,7 @@ func TestReadBatchRespectsByteLimitAndEmptyFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	limited, err := s.readBatch(10, firstSize+10, time.Now())
+	limited, err := s.readBatch(batchLimits{events: 10}, firstSize+10, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,5 +269,33 @@ func TestReadBatchRespectsByteLimitAndEmptyFile(t *testing.T) {
 	}
 	if want := sha256.Sum256(raw[:firstSize]); limited.Prefix != want {
 		t.Fatalf("limited prefix mismatch: got %x want %x", limited.Prefix, want)
+	}
+}
+
+func TestMarkupIsQueuedAtItsOwnSizeAndOldLinesStillRead(t *testing.T) {
+	t.Parallel()
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Bind("acct")
+	want := `<a href="x">&</a>`
+	old, err := json.Marshal(Event{Name: "old", Account: "acct", Time: time.Now(), Attrs: map[string]any{"text": want}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.path(), append(old, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(Event{Name: "new", Attrs: map[string]any{"text": want}}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(s.path())
+	if err != nil || bytes.Count(data, []byte(`\u003c`)) != 2 || !bytes.Contains(data, []byte(`<a href=\"x\">&</a>`)) {
+		t.Fatalf("queue (%v): %s", err, data)
+	}
+	events, err := s.Peek(10)
+	if err != nil || len(events) != 2 || events[0].Attrs["text"] != want || events[1].Attrs["text"] != want {
+		t.Fatalf("read back %+v (%v)", events, err)
 	}
 }

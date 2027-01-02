@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -70,7 +71,7 @@ func TestLargeSessionMetaKeepsParent(t *testing.T) {
 	}
 }
 
-func TestCodexOnlySkipsBrokenMessagesAtEnd(t *testing.T) {
+func TestCodexOnlySkipsBrokenRecordsAtEnd(t *testing.T) {
 	const prefix = `{"type":"session_meta","payload":{"cwd":"/work"}}` + "\n" +
 		`{"type":"event_msg","payload":{"type":"user_message","message":"keep me"}}` + "\n"
 	for _, tc := range []struct {
@@ -80,19 +81,27 @@ func TestCodexOnlySkipsBrokenMessagesAtEnd(t *testing.T) {
 		{`{"type":"event_msg","payload":{"message":"a"`, true},
 		{`{"timestamp":"now","ordinal":42,"type":"event_msg","payload":{"type":"user_message","message":"broken`, true},
 		{`{"ordinal":3,"type":"response_item","payload":{"type":"message","id":"m","role":"assistant","content":[{"text":"torn`, true},
-		{`{"ordinal":3,"type":"response_item","payload":{"type":"function_call","name":"torn`, false},
+		{`{"ordinal":3,"type":"response_item","payload":{"type":"function_call","name":"torn`, true},
 		{`{"type":"response_item","payload":{"type":"message","content":[` + "\n" + prefix, false},
-		{`{"ordinal":null,"type":"event_msg","payload":{"message":"broken`, false},
-		{`{"ordinal":"invalid","type":"event_msg","payload":{"message":"broken`, false},
-		{`{"ordinal":1,"type":"turn_context","payload":{"cwd":"/private"`, false},
+		{`{"ordinal":null,"type":"event_msg","payload":{"message":"broken`, true},
+		{`{"ordinal":"invalid","type":"event_msg","payload":{"message":"broken`, true},
+		{`{"ordinal":1,"type":"turn_context","payload":{"cwd":"/private"`, true},
 		{"  \t\r\n", true},
 		{`{"type":"event_msg","payload":{"message":"session_meta"` + "\n", true},
 		{`{"timestamp":"now","type":"event_msg","payload":{"type":"agent_message","message":"session_meta`, true},
 		{`{"type":"event_msg","payload":{"message":"a"` + "\n" + prefix, false},
-		{`{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"cwd":`, false},
-		{`{"type":"session_meta","payload":{"message":"a"`, false},
-		{`{"type":"turn_context","payload":{"cwd":"/private"`, false},
-		{`{"payload":{"message":"a"`, false},
+		{`{"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"cwd":`, true},
+		{`{"type":"session_meta","payload":{"message":"a"`, true},
+		{`{"type":"turn_context","payload":{"cwd":"/private"`, true},
+		{`{"payload":{"message":"a"`, true},
+		{`{"timestamp":"2026-12-29T10:00:00Z","type":"event_msg","pay`, true},
+		{`{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":1`, true},
+		{"\x00\x00\x00\x00", true},
+		{`{"timestamp":"now","type":"event_msg","pay` + "\n" + prefix, false},
+		{`{"timestamp":"now","type":"event_msg","pay` + prefix, false},
+		{"\x00\x00\x00\x00\n" + prefix, false},
+		{`{"type":"turn_context","payload":{"cwd":3}}`, false},
+		{"null", false},
 	} {
 		path := writeCodexRollout(t, t.TempDir(), "rollout-end.jsonl", prefix+tc.last, 0600)
 		for _, scan := range []bool{true, false} {
@@ -101,8 +110,72 @@ func TestCodexOnlySkipsBrokenMessagesAtEnd(t *testing.T) {
 				got += seg.RecordCount
 				return nil
 			})
-			if (err == nil) != tc.ok || tc.ok && got < 2 {
+			if (err == nil) != tc.ok || tc.ok && got != 2 {
 				t.Errorf("scan=%t final=%q got=%d err=%v", scan, tc.last, got, err)
+			}
+		}
+	}
+}
+
+func TestCodexTornEndReadsLikeTheCompleteLinesBeforeIt(t *testing.T) {
+	complete := strings.Join([]string{
+		`{"timestamp":"2026-12-01T10:00:00Z","type":"session_meta","payload":{"id":"cut","cwd":"/work"}}`,
+		`{"timestamp":"2026-12-01T10:00:01Z","type":"event_msg","payload":{"type":"user_message","message":"keep me"}}`,
+		`{"timestamp":"2026-12-01T10:00:02Z","type":"response_item","payload":{"type":"function_call","call_id":"c","name":"exec_command","arguments":"{}"}}`,
+		`{"timestamp":"2026-12-01T10:00:03Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c","output":"done"}}`,
+	}, "\n") + "\n"
+	const next = `{"timestamp":"2026-12-01T10:00:04Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":7,"output_tokens":3}}}}`
+	for _, scan := range []bool{true, false} {
+		read := func(body string) string {
+			path := writeCodexRollout(t, t.TempDir(), "rollout-cut.jsonl", body, 0600)
+			b, err := json.Marshal(readCodexShapes(t, agents.HistoryFile{SessionID: "cut", Path: path}, true, scan))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		want := read(complete)
+		for cut := 1; cut < len(next); cut++ {
+			if got := read(complete + next[:cut]); got != want {
+				t.Fatalf("scan=%t cut after %q:\n got %s\nwant %s", scan, next[:cut], got, want)
+			}
+		}
+		if read(complete+next) == want {
+			t.Fatalf("scan=%t the complete record adds nothing, so the cuts prove nothing", scan)
+		}
+	}
+}
+
+func TestCodexTornMoveWithholdsTheThreadTitle(t *testing.T) {
+	const prefix = `{"type":"session_meta","payload":{"cwd":"/work"}}` + "\n" +
+		`{"type":"event_msg","payload":{"type":"user_message","message":"keep me"}}` + "\n"
+	for torn, withheld := range map[string]bool{
+		"": false,
+		`{"timestamp":"now","ordinal":4,"type":"response_item","payload":{"type":"function_call","na`:        false,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","in`:                          false,
+		`{"timestamp":"now","type":"turn_context","payload":{"cwd":"/priv`:                                   true,
+		`{"timestamp":"now","type":"turn_con`:                                                                true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_set`:                                true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"thread_settings_applied","thread_sett`:     true,
+		`{"timestamp":"now","type":"response_item","payload":{"ty{"type":"turn_context","payload":{"cwd":"`:  true,
+		`{"timestamp":"now","type":"response_item","payload":{"ty{"type":"turn_con`:                          true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","in{"timestamp":"now","type"`: true,
+		`{"timestamp":"now","type":"response_item","payload":{"timestamp":"now","type":"turn_con`:            true,
+		`{"timestamp":"now","type":"event_msg","payload":{"type":"token_count","info":{"timestamp":"now","t`: true,
+		"\x00\x00": true,
+	} {
+		for _, scan := range []bool{true, false} {
+			asked := 0
+			p := newCodexHistoryParser("s", true, scan, func(agents.HistorySegment) error { return nil })
+			p.readTitle = func() (threadTitle, bool) {
+				asked++
+				return threadTitle{Name: "title"}, true
+			}
+			if err := p.read(t.Context(), strings.NewReader(prefix+torn), "rollout.jsonl"); err != nil {
+				t.Fatal(err)
+			}
+			if (asked == 0) != withheld {
+				t.Errorf("scan=%t title withheld=%t after %q, want %t", scan, asked == 0, torn, withheld)
 			}
 		}
 	}

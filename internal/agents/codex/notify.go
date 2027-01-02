@@ -108,7 +108,7 @@ func updateCodexNotifyRecord(dir string, edit func(*codexNotifyRecord)) error {
 
 func clearCodexNotifyChain(dir, configPath string) error {
 	return updateCodexNotifyRecord(dir, func(rec *codexNotifyRecord) {
-		delete(rec.Chains, configPath)
+		delete(rec.Chains, config.PathKey(rec.Chains, configPath))
 	})
 }
 
@@ -141,7 +141,7 @@ func loadCodexNotifyChainFor(dir, configPath string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rec.Chains[configPath], nil
+	return rec.Chains[config.PathKey(rec.Chains, configPath)], nil
 }
 
 func runPreviousNotify(ctx context.Context, dir, payload string) error {

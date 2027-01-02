@@ -62,7 +62,7 @@ func (a Agent) WhenHooksOff() map[string]agents.Handler {
 
 func (Agent) Renders() map[string]agents.RenderHandler {
 	return map[string]agents.RenderHandler{antigravityStatusLineEvent: func(ctx context.Context, env hookrun.Env) int {
-		renderer, err := statusLineRenderer(env.ConfigDir)
+		renderer, err := statusLineRenderer(env.RecordsDir())
 		if err != nil {
 			env.Logf("status line record: %v", err)
 		}
