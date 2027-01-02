@@ -3,6 +3,33 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2027-01-02T07:52:15.720983814Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1128 −314 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -812,27 +812,508 @@\n \n The following table compares Gemini Neon with other models across standard benchmarks. Bold values mark the highest score in each row.\n \n-| Category | Benchmark | Gemini Neon | Claude Opus 5.5 | GPT-6.2 Sol |\n-| :--- | :--- | :--- | :--- | :--- |\n-| Capability indices | AA Index v5.0.1 | **61** | 59 | 57 |\n-| Capability indices | Vals Index v2.2 | **70.9%** | 70.1% | 66.1% |\n-| Agentic coding | CursorBench 4.1 (score) | **65.4%** | 58.1% | - |\n-| Agentic coding | Terminal-Bench 4.1 (cheating-adjusted accuracy) | 65.2% | **65.8%** | 61.5% |\n-| Agentic coding | FrontierCode 2.0 (main score) | 46.2% | **47.3%** | 43.8% |\n-| Agentic coding | SWE-sweep (provider harness) | **39.0%** | 10.1% | 8.3% |\n-| Agentic coding | SWE-sweep (Mini-SWE harness) | **12.8%** | 3.6% | 11.6% |\n-| Knowledge work | AutomationBench | **56.3%** | 42.5% | 41.3% |\n-| Knowledge work | Agents' Last Exam v1.1 | **75.8%** | 71.6% | 73.0% |\n-| Science and math | RiemannBench | **84.0%** | 80.0% | 80.0% |\n-| Science and math | Terminal-Bench-Science 0.1 | **70.5%** | 63.3% | 68.0% |\n-| Reasoning | HLE-Diamond | **71.3%** | 67.9% | 64.0% |\n-| Multimodal understanding | MKA (Climb WSR) | **56.5%** | 53.0% | 52.7% |\n-| Multimodal understanding | Chartography | 73.5% | 66.3% | **75.1%** |\n-| Multimodal understanding | LVBench | **89.0%** | 83.7% | 87.6% |\n-| Long context | GraphWalks (256k to 1M, BFS F1) | **95.2%** | 66.8% | 80.1% |\n-| Cybersecurity | CWE-Bench v2 | **70.7%** | 67.1% | 66.0% |\n-| Cybersecurity | SEC-bench Pro | **90.5%** | - | 88.3% |\n-| Cybersecurity | WebExploitBench v1.2 | **51.3%** | 37.1% | - |\n+<table>\n+<thead>\n+<tr>\n+<th>\n+\n+Category\n+\n+</th>\n+<th>\n+\n+Benchmark\n+\n+</th>\n+<th>\n+\n+Gemini Neon\n+\n+</th>\n+<th>\n+\n+Claude Opus 5.5\n+\n+</th>\n+<th>\n+\n+GPT-6.2 Sol\n+\n+</th>\n+</tr>\n+</thead>\n+<tbody>\n+<tr>\n+<th>\n+\n+Capability indices\n+\n+</th>\n+<th>\n+\n+AA Index v5.0.1\n+\n+</th>\n+<th>\n+\n+**61**\n+\n+</th>\n+<th>\n+\n+59\n+\n+</th>\n+<th>\n+\n+57\n+\n+</th>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Vals Index v2.2\n+\n+</td>\n+<td>\n+\n+**70.9%**\n+\n+</td>\n+<td>\n+\n+70.1%\n+\n+</td>\n+<td>\n+\n+66.1%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Agentic coding\n+\n+</td>\n+<td>\n+\n+CursorBench 4.1 (score)\n+\n+</td>\n+<td>\n+\n+**65.4%**\n+\n+</td>\n+<td>\n+\n+58.1%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench 4.1 (cheating-adjusted accuracy)\n+\n+</td>\n+<td>\n+\n+65.2%\n+\n+</td>\n+<td>\n+\n+**65.8%**\n+\n+</td>\n+<td>\n+\n+61.5%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+FrontierCode 2.0 (main score)\n+\n+</td>\n+<td>\n+\n+46.2%\n+\n+</td>\n+<td>\n+\n+**47.3%**\n+\n+</td>\n+<td>\n+\n+43.8%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+SWE-sweep (provider harness)\n+\n+</td>\n+<td>\n+\n+**39.0%**\n+\n+</td>\n+<td>\n+\n+10.1%\n+\n+</td>\n+<td>\n+\n+8.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+SWE-sweep (Mini-SWE harness)\n+\n+</td>\n+<td>\n+\n+**12.8%**\n+\n+</td>\n+<td>\n+\n+3.6%\n+\n+</td>\n+<td>\n+\n+11.6%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Knowledge work\n+\n+</td>\n+<td>\n+\n+AutomationBench\n+\n+</td>\n+<td>\n+\n+**56.3%**\n+\n+</td>\n+<td>\n+\n+42.5%\n+\n+</td>\n+<td>\n+\n+41.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Agents' Last Exam v1.1\n+\n+</td>\n+<td>\n+\n+**75.8%**\n+\n+</td>\n+<td>\n+\n+71.6%\n+\n+</td>\n+<td>\n+\n+73.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Science and math\n+\n+</td>\n+<td>\n+\n+RiemannBench\n+\n+</td>\n+<td>\n+\n+**84.0%**\n+\n+</td>\n+<td>\n+\n+80.0%\n+\n+</td>\n+<td>\n+\n+80.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench-Science 0.1\n+\n+</td>\n+<td>\n+\n+**70.5%**\n+\n+</td>\n+<td>\n+\n+63.3%\n+\n+</td>\n+<td>\n+\n+68.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Reasoning\n+\n+</td>\n+<td>\n+\n+HLE-Diamond\n+\n+</td>\n+<td>\n+\n+**71.3%**\n+\n+</td>\n+<td>\n+\n+67.9%\n+\n+</td>\n+<td>\n+\n+64.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Multimodal understanding\n+\n+</td>\n+<td>\n+\n+MKA (Climb WSR)\n+\n+</td>\n+<td>\n+\n+**56.5%**\n+\n+</td>\n+<td>\n+\n+53.0%\n+\n+</td>\n+<td>\n+\n+52.7%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Chartography\n+\n+</td>\n+<td>\n+\n+73.5%\n+\n+</td>\n+<td>\n+\n+66.3%\n+\n+</td>\n+<td>\n+\n+**75.1%**\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+LVBench\n+\n+</td>\n+<td>\n+\n+**89.0%**\n+\n+</td>\n+<td>\n+\n+83.7%\n+\n+</td>\n+<td>\n+\n+87.6%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Long context\n+\n+</td>\n+<td>\n+\n+GraphWalks (256k to 1M, BFS F1)\n+\n+</td>\n+<td>\n+\n+**95.2%**\n+\n+</td>\n+<td>\n+\n+66.8%\n+\n+</td>\n+<td>\n+\n+80.1%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Cybersecurity\n+\n+</td>\n+<td>\n+\n+CWE-Bench v2\n+\n+</td>\n+<td>\n+\n+**70.7%**\n+\n+</td>\n+<td>\n+\n+67.1%\n+\n+</td>\n+<td>\n+\n+66.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+SEC-bench Pro\n+\n+</td>\n+<td>\n+\n+**90.5%**\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+<td>\n+\n+88.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+WebExploitBench v1.2\n+\n+</td>\n+<td>\n+\n+**51.3%**\n+\n+</td>\n+<td>\n+\n+37.1%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+</tbody>\n+</table>\n \n Cybersecurity benchmark results reflect performance when accessed through the [Fairwind Program](https://deepmind.google/fairwind-program/) rather than the standard public endpoint.\n See the [Gemini Neon evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-neon) for details.\n",
+          "stats": {
+            "added_chars": 1128,
+            "removed_chars": 314
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-30T06:21:09.120229948Z",
       "event": "changed",
       "changes": [
@@ -1705,62 +1732,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-23T15:14:29.913232916Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+3390 −42 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -240,6 +240,190 @@\n \n     {% /section %}\n \n-  * [Pricing](/docs/pricing#gemini-4-neon)\n+  * See [Pricing](/docs/models/gemini-4-neon#pricing) below.\n {% /table %}\n+\n+## Pricing  {% id=\"pricing\" %}\n+\n+{% callout type=\"note\" %}\n+  Gemini 4 Neon is not available on the Free tier. Every token the model processes is counted and billed, including thinking tokens and internal tool system instructions and function declarations when using grounding.\n+\n+{% /callout %}\n+\n+{% tabs %}\n+  {% tab title=\"Standard\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $3.00\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $15.00\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.15   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Grounding with Google Search{% sup %}*{% /sup %}\n+  * Not available\n+  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n+  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+\n+  ---\n+\n+  * Grounding with Google Maps\n+  * Not available\n+  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n+  search queries.\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n+    more queries to Google Search. You will be charged for each individual search\n+    query performed.\n+    \n+\n+  {% /tab %}\n+\n+  {% tab title=\"Batch\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $1.50\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $7.50\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.075   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% /tab %}\n+\n+  {% tab title=\"Flex\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $1.50\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $7.50\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.075   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% /tab %}\n+\n+  {% tab title=\"Priority\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $5.40\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $27.00\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.27   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Grounding with Google Search{% sup %}*{% /sup %}\n+  * Not available\n+  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n+  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+\n+  ---\n+\n+  * Grounding with Google Maps\n+  * Not available\n+  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n+  search queries.\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n+    more queries to Google Search. You will be charged for each individual search\n+    query performed.\n+    \n+\n+  {% /tab %}\n+\n+{% /tabs %}\n \n",
-          "stats": {
-            "added_chars": 3390,
-            "removed_chars": 42
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+3553 −861 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -25,9 +25,9 @@\n \n ## New model  {% id=\"new-model\" %}\n \n-| Model | Model ID | Thinking levels | Paid tier price |\n+| Model | Model ID | Thinking levels | Pricing |\n | :--- | :--- | :--- | :--- |\n-| Gemini 4 Neon | `gemini-4-neon` | `low`, `medium`, `high` (default), `xhigh` | $3.00 / 1M input, $15.00 / 1M output |\n+| Gemini 4 Neon | `gemini-4-neon` | `low`, `medium`, `high` (default), `xhigh` | See [Pricing](/docs/whats-new-gemini-4-neon#pricing) below. |\n \n For full specifications, see the [Gemini 4 Neon model page](/docs/models/gemini-4-neon) and [Latest Gemini models](/docs/latest-model).\n \n@@ -351,16 +351,189 @@\n \n ## Pricing  {% id=\"pricing\" %}\n \n-Gemini 4 Neon is available on the paid tier of the Gemini API only. It uses flat pricing across the full 1M context window:\n+{% callout type=\"note\" %}\n+  Gemini 4 Neon is not available on the Free tier. Every token the model processes is counted and billed, including thinking tokens and internal tool system instructions and function declarations when using grounding.\n \n-* **Input tokens:** $3.00 per 1M tokens\n-  *   **Cached input tokens:** Implicit caching discounts cached input by 95%, to $0.15 per 1M tokens.\n+{% /callout %}\n \n-* **Output tokens, including thinking tokens:** $15.00 per 1M tokens\n+{% tabs %}\n+  {% tab title=\"Standard\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n \n-We count and bill every token the model processes, including thinking tokens and internal tool system instructions and function declarations when using grounding. Grounding with Google Search remains billed per query.\n+  ---\n \n-For complete tier details and rate limits, see the [pricing page](/docs/pricing#gemini-4-neon) and [rate limits page](/docs/rate-limits).\n+  * Input price\n+  * Not available\n+  * $3.00\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $15.00\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.15   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Grounding with Google Search{% sup %}*{% /sup %}\n+  * Not available\n+  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n+  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+\n+  ---\n+\n+  * Grounding with Google Maps\n+  * Not available\n+  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n+  search queries.\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n+    more queries to Google Search. You will be charged for each individual search\n+    query performed.\n+    \n+\n+  {% /tab %}\n+\n+  {% tab title=\"Batch\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $1.50\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $7.50\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.075   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% /tab %}\n+\n+  {% tab title=\"Flex\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $1.50\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $7.50\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.075   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% /tab %}\n+\n+  {% tab title=\"Priority\" %}\n+  {% table %}\n+  * Feature\n+  * Free Tier\n+  * Paid Tier, per 1M tokens in USD\n+\n+  ---\n+\n+  * Input price\n+  * Not available\n+  * $5.40\n+\n+  ---\n+\n+  * Output price (including thinking tokens)\n+  * Not available\n+  * $27.00\n+\n+  ---\n+\n+  * Context caching price\n+  * Not available\n+  * $0.27   \n+  Implicit caching only (explicit caching is not supported).\n+\n+  ---\n+\n+  * Grounding with Google Search{% sup %}*{% /sup %}\n+  * Not available\n+  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n+  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n+\n+  ---\n+\n+  * Grounding with Google Maps\n+  * Not available\n+  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n+  search queries.\n+\n+  ---\n+\n+  * Used to improve our products\n+  * Not available\n+  * [No](/docs/terms)\n+  {% /table %}\n+\n+  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n+    more queries to Google Search. You will be charged for each individual search\n+    query performed.\n+    \n+\n+  {% /tab %}\n+\n+{% /tabs %}\n+\n+For rate limits, see the [rate limits page](/docs/rate-limits).\n \n ## Other models  {% id=\"other-models\" %}\n \n",
-          "stats": {
-            "added_chars": 3553,
-            "removed_chars": 861
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-18T20:37:18.20454344Z",
-      "last": "2026-11-20T12:41:24.916039967Z",
-      "steps": 4
+      "last": "2026-11-23T15:14:29.913232916Z",
+      "steps": 5
     }
   ]
 }

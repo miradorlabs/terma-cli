@@ -3,6 +3,33 @@
   "id": "gemini-helium",
   "steps": [
     {
+      "at": "2027-01-02T07:52:15.720983814Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+695 −261 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -706,19 +706,316 @@\n \n The following table compares Gemini Helium with other models across standard benchmarks. Bold values mark the highest score in each row.\n \n-| Category | Benchmark | Gemini Helium | Gemini Hydrogen | GPT-6.1 Terra | Claude Sonnet 5.5 |\n-| :--- | :--- | :--- | :--- | :--- | :--- |\n-| General capabilities | AA Index v5.1 | **55** | 50 | 47 | 52 |\n-| Agentic coding | SWE-sweep (mini-SWE) | **9.1%** | 5.3% | 6.2% | 6.1% |\n-| Agentic coding | SWE-sweep (Antigravity CLI) | **18.9%** | 13.5% | - | - |\n-| Agentic coding | Terminal-Bench 4.1 (cheating-adjusted, Antigravity CLI for Gemini) | 60.0% | 59.7% | 53.3% | **63.9%** |\n-| Knowledge work | Agents' Last Exam v1.1 (ALE Claw) | **74.3%** | 67.3% | 65.0% | 68.8% |\n-| Knowledge work | AutomationBench v1.5 (Pass^5) | **52.0%** | 44.0% | 24.0% | 35.0% |\n-| Multimodal understanding | MKA (Climb WSR) | **53.8%** | 53.4% | 43.8% | 52.0% |\n-| Multimodal understanding | Video-MME-v2 (group score) | **64.6%** | 64.1% | 56.7% | 49.0% |\n-| Long context | GraphWalks (256k to 1M, BFS F1) | **86.8%** | 58.5% | 76.0% | 77.9% |\n-| Science and reasoning | Terminal-Bench-Science 0.1 (native harness) | **61.0%** | 52.9% | 58.3% | 59.9% |\n-| Science and reasoning | HLE-Diamond | **64.7%** | 58.8% | 47.3% | 53.3% |\n+<table>\n+<thead>\n+<tr>\n+<th>\n+\n+Category\n+\n+</th>\n+<th>\n+\n+Benchmark\n+\n+</th>\n+<th>\n+\n+Gemini Helium\n+\n+</th>\n+<th>\n+\n+GPT-6.1 Terra\n+\n+</th>\n+<th>\n+\n+Claude Sonnet 5.5\n+\n+</th>\n+</tr>\n+</thead>\n+<tbody>\n+<tr>\n+<th>\n+\n+General capabilities\n+\n+</th>\n+<th>\n+\n+AA Index v5.1\n+\n+</th>\n+<th>\n+\n+**55**\n+\n+</th>\n+<th>\n+\n+47\n+\n+</th>\n+<th>\n+\n+52\n+\n+</th>\n+</tr>\n+<tr>\n+<td>\n+\n+Agentic coding\n+\n+</td>\n+<td>\n+\n+SWE-sweep (mini-SWE)\n+\n+</td>\n+<td>\n+\n+**9.1%**\n+\n+</td>\n+<td>\n+\n+6.2%\n+\n+</td>\n+<td>\n+\n+6.1%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+SWE-sweep (Antigravity CLI)\n+\n+</td>\n+<td>\n+\n+**18.9%**\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench 4.1 (cheating-adjusted, Antigravity CLI for Gemini)\n+\n+</td>\n+<td>\n+\n+60.0%\n+\n+</td>\n+<td>\n+\n+53.3%\n+\n+</td>\n+<td>\n+\n+**63.9%**\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Knowledge work\n+\n+</td>\n+<td>\n+\n+Agents' Last Exam v1.1 (ALE Claw)\n+\n+</td>\n+<td>\n+\n+**74.3%**\n+\n+</td>\n+<td>\n+\n+65.0%\n+\n+</td>\n+<td>\n+\n+68.8%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+AutomationBench v1.5 (Pass^5)\n+\n+</td>\n+<td>\n+\n+**52.0%**\n+\n+</td>\n+<td>\n+\n+24.0%\n+\n+</td>\n+<td>\n+\n+35.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Multimodal understanding\n+\n+</td>\n+<td>\n+\n+MKA (Climb WSR)\n+\n+</td>\n+<td>\n+\n+**53.8%**\n+\n+</td>\n+<td>\n+\n+43.8%\n+\n+</td>\n+<td>\n+\n+52.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Video-MME-v2 (group score)\n+\n+</td>\n+<td>\n+\n+**64.6%**\n+\n+</td>\n+<td>\n+\n+56.7%\n+\n+</td>\n+<td>\n+\n+49.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Long context\n+\n+</td>\n+<td>\n+\n+GraphWalks (256k to 1M, BFS F1)\n+\n+</td>\n+<td>\n+\n+**86.8%**\n+\n+</td>\n+<td>\n+\n+76.0%\n+\n+</td>\n+<td>\n+\n+77.9%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Science and reasoning\n+\n+</td>\n+<td>\n+\n+Terminal-Bench-Science 0.1 (native harness)\n+\n+</td>\n+<td>\n+\n+**61.0%**\n+\n+</td>\n+<td>\n+\n+58.3%\n+\n+</td>\n+<td>\n+\n+59.9%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+HLE-Diamond\n+\n+</td>\n+<td>\n+\n+**64.7%**\n+\n+</td>\n+<td>\n+\n+47.3%\n+\n+</td>\n+<td>\n+\n+53.3%\n+\n+</td>\n+</tr>\n+</tbody>\n+</table>\n \n See the [Gemini Helium evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-helium) for details.\n \n",
+          "stats": {
+            "added_chars": 695,
+            "removed_chars": 261
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-30T06:21:09.120229948Z",
       "event": "changed",
       "changes": [

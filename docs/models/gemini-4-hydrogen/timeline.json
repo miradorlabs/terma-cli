@@ -3,6 +3,33 @@
   "id": "gemini-4-hydrogen",
   "steps": [
     {
+      "at": "2027-01-02T07:52:15.720983814Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+640 −154 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -706,18 +706,293 @@\n \n The following table compares Gemini Hydrogen with other models across standard benchmarks. Bold values mark the highest score in each row.\n \n-| Category | Benchmark | Gemini Hydrogen | Claude Sonnet 5.5 | GPT-6.1 Terra |\n-| :--- | :--- | :--- | :--- | :--- |\n-| Agentic coding | SWE-sweep (Antigravity CLI for Gemini) | **13.5%** | 3.1% | 5.8% |\n-| Agentic coding | Terminal-Bench 4.1 (cheating-adjusted, mini-SWE-agent vision for Gemini) | 57.0% | **63.9%** | - |\n-| Knowledge work | Agents' Last Exam v1.1 (score, Antigravity CLI for Gemini) | **71.6%** | 60.4% | 69.8% |\n-| Knowledge work | AutomationBench-AA | **76.1%** | 71.8% | 60.2% |\n-| Knowledge work | Vending-Bench 2 (bank balance, USD) | **$14,549** | $11,165 | $9,107 |\n-| Computer use | OSWorld-2.1 (offline subset) | 77.6% | **83.9%** | 74.2% |\n-| Multimodal understanding | MKA (Climb WSR accuracy) | **53.4%** | 52.0% | 43.8% |\n-| Multimodal understanding | Chartography | **66.6%** | 61.6% | 63.2% |\n-| Science and math | Terminal-Bench-Science 0.1 (mini-SWE-agent vision for Gemini) | 51.4% | **59.9%** | 58.3% |\n-| Reasoning | HLE-Diamond | **58.8%** | 53.3% | 47.3% |\n+<table>\n+<thead>\n+<tr>\n+<th>\n+\n+Category\n+\n+</th>\n+<th>\n+\n+Benchmark\n+\n+</th>\n+<th>\n+\n+Gemini Hydrogen\n+\n+</th>\n+<th>\n+\n+Claude Sonnet 5.5\n+\n+</th>\n+<th>\n+\n+GPT-6.1 Terra\n+\n+</th>\n+</tr>\n+</thead>\n+<tbody>\n+<tr>\n+<th>\n+\n+Agentic coding\n+\n+</th>\n+<th>\n+\n+SWE-sweep (Antigravity CLI for Gemini)\n+\n+</th>\n+<th>\n+\n+**13.5%**\n+\n+</th>\n+<th>\n+\n+3.1%\n+\n+</th>\n+<th>\n+\n+5.8%\n+\n+</th>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench 4.1 (cheating-adjusted, mini-SWE-agent vision for Gemini)\n+\n+</td>\n+<td>\n+\n+57.0%\n+\n+</td>\n+<td>\n+\n+**63.9%**\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Knowledge work\n+\n+</td>\n+<td>\n+\n+Agents' Last Exam v1.1 (score, Antigravity CLI for Gemini)\n+\n+</td>\n+<td>\n+\n+**71.6%**\n+\n+</td>\n+<td>\n+\n+60.4%\n+\n+</td>\n+<td>\n+\n+69.8%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+AutomationBench-AA\n+\n+</td>\n+<td>\n+\n+**76.1%**\n+\n+</td>\n+<td>\n+\n+71.8%\n+\n+</td>\n+<td>\n+\n+60.2%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Vending-Bench 2 (bank balance, USD)\n+\n+</td>\n+<td>\n+\n+**$14,549**\n+\n+</td>\n+<td>\n+\n+$11,165\n+\n+</td>\n+<td>\n+\n+$9,107\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Computer use\n+\n+</td>\n+<td>\n+\n+OSWorld-2.1 (offline subset)\n+\n+</td>\n+<td>\n+\n+77.6%\n+\n+</td>\n+<td>\n+\n+**83.9%**\n+\n+</td>\n+<td>\n+\n+74.2%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Multimodal understanding\n+\n+</td>\n+<td>\n+\n+MKA (Climb WSR accuracy)\n+\n+</td>\n+<td>\n+\n+**53.4%**\n+\n+</td>\n+<td>\n+\n+52.0%\n+\n+</td>\n+<td>\n+\n+43.8%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Chartography\n+\n+</td>\n+<td>\n+\n+**66.6%**\n+\n+</td>\n+<td>\n+\n+61.6%\n+\n+</td>\n+<td>\n+\n+63.2%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Science and math\n+\n+</td>\n+<td>\n+\n+Terminal-Bench-Science 0.1 (mini-SWE-agent vision for Gemini)\n+\n+</td>\n+<td>\n+\n+51.4%\n+\n+</td>\n+<td>\n+\n+**59.9%**\n+\n+</td>\n+<td>\n+\n+58.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Reasoning\n+\n+</td>\n+<td>\n+\n+HLE-Diamond\n+\n+</td>\n+<td>\n+\n+**58.8%**\n+\n+</td>\n+<td>\n+\n+53.3%\n+\n+</td>\n+<td>\n+\n+47.3%\n+\n+</td>\n+</tr>\n+</tbody>\n+</table>\n \n See the [Gemini Hydrogen evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-hydrogen) for details.\n \n",
+          "stats": {
+            "added_chars": 640,
+            "removed_chars": 154
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-30T06:21:09.120229948Z",
       "event": "changed",
       "changes": [
@@ -1870,41 +1897,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-16T14:58:16.292875039Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+236 −222 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -1,7 +1,7 @@\n > ## AI Agent Context\n-> Get the complete documentation index at: https://aistudio.google.com/llms.txt\n-> Use this file to discover all available pages.\n-> For the full documentation in a single file, fetch: https://aistudio.google.com/llms-full.txt\n+> - Full documentation index: https://aistudio.google.com/llms.txt\n+> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n+> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n \n # Gemini 4 Hydrogen\n \n",
-          "stats": {
-            "added_chars": 236,
-            "removed_chars": 222
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-12T17:53:06.258113706Z",
-      "last": "2026-11-16T14:49:24.634293327Z",
-      "steps": 8
+      "last": "2026-11-16T14:58:16.292875039Z",
+      "steps": 9
     }
   ]
 }

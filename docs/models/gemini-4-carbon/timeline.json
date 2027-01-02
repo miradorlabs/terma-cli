@@ -3,6 +3,33 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2027-01-02T07:52:15.720983814Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1184 −289 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -812,25 +812,552 @@\n \n The following table compares Gemini Carbon with other models across standard benchmarks. Bold values mark the highest score in each row.\n \n-| Category | Benchmark | Gemini Carbon | GPT-6 Astra | Claude Opus 5.5 | Claude Fable 5.1 |\n-| :--- | :--- | :--- | :--- | :--- | :--- |\n-| General capabilities | AA Index v5.0 | **59** | 57 | 58 | 49 |\n-| General capabilities | Vals Index v2.2 | **70.4%** | 65.0% | 70.2% | - |\n-| Agentic coding | SWE-sweep (mini-SWE) | **9.6%** | 9.5% | 3.6% | 2.9% |\n-| Agentic coding | FrontierSWE 2 | 61.2% | **65.5%** | 62.3% | 56.3% |\n-| Agentic coding | Terminal-Bench 4.0 (AA) | **65.2%** | 59.1% | 59.6% | 52.0% |\n-| Computer use | Agents' Last Exam v1.1 (score) | **77.4%** | 73.1% | 71.6% | - |\n-| Computer use | OSWorld-2.1 (offline subset) | 81.5% | 80.9% | **87.2%** | 76.8% |\n-| Knowledge work | AutomationBench (Zapier) | **53.9%** | 41.4% | 42.5% | 31.4% |\n-| Knowledge work | Vending-Bench 2 (bank balance, USD) | **$16,484** | $15,515 | $9,235 | $5,422 |\n-| Multimodal understanding | Chartography | **72.5%** | 71.0% | 66.3% | 46.2% |\n-| Multimodal understanding | Blueprint-Bench 2 (similarity score) | **58.6%** | 49.7% | 51.2% | 41.9% |\n-| Long context | GraphWalks (256k to 1M, BFS F1) | **96.2%** | 71.8% | 66.8% | 65.0% |\n-| Science and math | RiemannBench | **80.0%** | 72.0% | 69.6% | 65.6% |\n-| Science and math | Terminal-Bench-Science 0.1 (AA) | **64.8%** | 63.3% | 59.0% | 43.3% |\n-| Cybersecurity | CWE-bench | **71.0%** | 68.0% | 67.0% | 58.0% |\n-| Cybersecurity | ExploitGym | **54.8%** | 42.4% | 34.5% | - |\n-| Cybersecurity | SEC-bench Pro | **88.2%** | 85.4% | - | - |\n+<table>\n+<thead>\n+<tr>\n+<th>\n+\n+Category\n+\n+</th>\n+<th>\n+\n+Benchmark\n+\n+</th>\n+<th>\n+\n+Gemini Carbon\n+\n+</th>\n+<th>\n+\n+GPT-6 Astra\n+\n+</th>\n+<th>\n+\n+Claude Opus 5.5\n+\n+</th>\n+<th>\n+\n+Claude Fable 5.1\n+\n+</th>\n+</tr>\n+</thead>\n+<tbody>\n+<tr>\n+<th>\n+\n+General capabilities\n+\n+</th>\n+<th>\n+\n+AA Index v5.0\n+\n+</th>\n+<th>\n+\n+**59**\n+\n+</th>\n+<th>\n+\n+57\n+\n+</th>\n+<th>\n+\n+58\n+\n+</th>\n+<th>\n+\n+49\n+\n+</th>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Vals Index v2.2\n+\n+</td>\n+<td>\n+\n+**70.4%**\n+\n+</td>\n+<td>\n+\n+65.0%\n+\n+</td>\n+<td>\n+\n+70.2%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Agentic coding\n+\n+</td>\n+<td>\n+\n+SWE-sweep (mini-SWE)\n+\n+</td>\n+<td>\n+\n+**9.6%**\n+\n+</td>\n+<td>\n+\n+9.5%\n+\n+</td>\n+<td>\n+\n+3.6%\n+\n+</td>\n+<td>\n+\n+2.9%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+FrontierSWE 2\n+\n+</td>\n+<td>\n+\n+61.2%\n+\n+</td>\n+<td>\n+\n+**65.5%**\n+\n+</td>\n+<td>\n+\n+62.3%\n+\n+</td>\n+<td>\n+\n+56.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench 4.0 (AA)\n+\n+</td>\n+<td>\n+\n+**65.2%**\n+\n+</td>\n+<td>\n+\n+59.1%\n+\n+</td>\n+<td>\n+\n+59.6%\n+\n+</td>\n+<td>\n+\n+52.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Computer use\n+\n+</td>\n+<td>\n+\n+Agents' Last Exam v1.1 (score)\n+\n+</td>\n+<td>\n+\n+**77.4%**\n+\n+</td>\n+<td>\n+\n+73.1%\n+\n+</td>\n+<td>\n+\n+71.6%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+OSWorld-2.1 (offline subset)\n+\n+</td>\n+<td>\n+\n+81.5%\n+\n+</td>\n+<td>\n+\n+80.9%\n+\n+</td>\n+<td>\n+\n+**87.2%**\n+\n+</td>\n+<td>\n+\n+76.8%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Knowledge work\n+\n+</td>\n+<td>\n+\n+AutomationBench (Zapier)\n+\n+</td>\n+<td>\n+\n+**53.9%**\n+\n+</td>\n+<td>\n+\n+41.4%\n+\n+</td>\n+<td>\n+\n+42.5%\n+\n+</td>\n+<td>\n+\n+31.4%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Vending-Bench 2 (bank balance, USD)\n+\n+</td>\n+<td>\n+\n+**$16,484**\n+\n+</td>\n+<td>\n+\n+$15,515\n+\n+</td>\n+<td>\n+\n+$9,235\n+\n+</td>\n+<td>\n+\n+$5,422\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Multimodal understanding\n+\n+</td>\n+<td>\n+\n+Chartography\n+\n+</td>\n+<td>\n+\n+**72.5%**\n+\n+</td>\n+<td>\n+\n+71.0%\n+\n+</td>\n+<td>\n+\n+66.3%\n+\n+</td>\n+<td>\n+\n+46.2%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Blueprint-Bench 2 (similarity score)\n+\n+</td>\n+<td>\n+\n+**58.6%**\n+\n+</td>\n+<td>\n+\n+49.7%\n+\n+</td>\n+<td>\n+\n+51.2%\n+\n+</td>\n+<td>\n+\n+41.9%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Long context\n+\n+</td>\n+<td>\n+\n+GraphWalks (256k to 1M, BFS F1)\n+\n+</td>\n+<td>\n+\n+**96.2%**\n+\n+</td>\n+<td>\n+\n+71.8%\n+\n+</td>\n+<td>\n+\n+66.8%\n+\n+</td>\n+<td>\n+\n+65.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Science and math\n+\n+</td>\n+<td>\n+\n+RiemannBench\n+\n+</td>\n+<td>\n+\n+**80.0%**\n+\n+</td>\n+<td>\n+\n+72.0%\n+\n+</td>\n+<td>\n+\n+69.6%\n+\n+</td>\n+<td>\n+\n+65.6%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+Terminal-Bench-Science 0.1 (AA)\n+\n+</td>\n+<td>\n+\n+**64.8%**\n+\n+</td>\n+<td>\n+\n+63.3%\n+\n+</td>\n+<td>\n+\n+59.0%\n+\n+</td>\n+<td>\n+\n+43.3%\n+\n+</td>\n+</tr>\n+<tr>\n+<td>\n+\n+Cybersecurity\n+\n+</td>\n+<td>\n+\n+CWE-bench\n+\n+</td>\n+<td>\n+\n+**71.0%**\n+\n+</td>\n+<td>\n+\n+68.0%\n+\n+</td>\n+<td>\n+\n+67.0%\n+\n+</td>\n+<td>\n+\n+58.0%\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+ExploitGym\n+\n+</td>\n+<td>\n+\n+**54.8%**\n+\n+</td>\n+<td>\n+\n+42.4%\n+\n+</td>\n+<td>\n+\n+34.5%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+<tr>\n+<td></td>\n+<td>\n+\n+SEC-bench Pro\n+\n+</td>\n+<td>\n+\n+**88.2%**\n+\n+</td>\n+<td>\n+\n+85.4%\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+<td>\n+\n+\\-\n+\n+</td>\n+</tr>\n+</tbody>\n+</table>\n \n Cybersecurity benchmark results reflect performance when accessed through the [Fairwind Program](https://deepmind.google/fairwind-program/) rather than the standard public endpoint.\n See the [Gemini Carbon evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-4-carbon) for details.\n",
+          "stats": {
+            "added_chars": 1184,
+            "removed_chars": 289
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-30T06:21:09.120229948Z",
       "event": "changed",
       "changes": [
@@ -1794,62 +1821,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-12-01T17:17:11.428169726Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/overview",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "overview"
-          ],
-          "title": "Model page changed (+124 −894 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -261,22 +261,19 @@\n \n   * Input price\n   * Not available\n-  * $2.00 through November 30, 2026.   \n-  $4.00 starting December 1, 2026.\n+  * $4.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $10.00 through November 30, 2026.   \n-  $20.00 starting December 1, 2026.\n+  * $20.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.10 through November 30, 2026.   \n-  $0.20 starting December 1, 2026.   \n+  * $0.20   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -317,22 +314,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -354,22 +348,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -391,22 +382,19 @@\n \n   * Input price\n   * Not available\n-  * $3.60 through November 30, 2026.   \n-  $7.20 starting December 1, 2026.\n+  * $7.20\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $18.00 through November 30, 2026.   \n-  $36.00 starting December 1, 2026.\n+  * $36.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.18 through November 30, 2026.   \n-  $0.36 starting December 1, 2026.   \n+  * $0.36   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n",
-          "stats": {
-            "added_chars": 124,
-            "removed_chars": 894
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+124 −894 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -437,22 +437,19 @@\n \n   * Input price\n   * Not available\n-  * $2.00 through November 30, 2026.   \n-  $4.00 starting December 1, 2026.\n+  * $4.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $10.00 through November 30, 2026.   \n-  $20.00 starting December 1, 2026.\n+  * $20.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.10 through November 30, 2026.   \n-  $0.20 starting December 1, 2026.   \n+  * $0.20   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -493,22 +490,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -530,22 +524,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -567,22 +558,19 @@\n \n   * Input price\n   * Not available\n-  * $3.60 through November 30, 2026.   \n-  $7.20 starting December 1, 2026.\n+  * $7.20\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $18.00 through November 30, 2026.   \n-  $36.00 starting December 1, 2026.\n+  * $36.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.18 through November 30, 2026.   \n-  $0.36 starting December 1, 2026.   \n+  * $0.36   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n",
-          "stats": {
-            "added_chars": 124,
-            "removed_chars": 894
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-25T10:52:30.735737521Z",
-      "steps": 11
+      "last": "2026-12-01T17:17:11.428169726Z",
+      "steps": 12
     }
   ]
 }
